@@ -7,7 +7,7 @@
 | 检查 | 结果与限制 |
 | --- | --- |
 | `swift test -j 4` | Linux 上 101 项通过，含自动发现与手选的授权边界、候选排序、模型返回的紧急度和打扰时机、过期请求、静默约束、项目、许可及自选卡片 |
-| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51957438708) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51957447255) 首轮接手构建分别通过了 100 项 Swift 测试，包含 macOS 专项。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后原生 WebKit 中的卡片等高与提示出现前后宽度检查。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
+| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51957438708) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51957447255) 首轮接手构建分别通过了 100 项 Swift 测试，包含 macOS 专项。[发布构建](https://github.com/Geeprox/Dockit/actions/runs/51959825277)在 Intel 上通过了补全后的 102 项测试。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后原生 WebKit 中的卡片等高与提示出现前后宽度检查。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
 | `python3 Checks/native_bridge.py` | 隔离目录中的 DockitTabs 通过模拟 Chrome 消息、连接隔离、标题变更、一次性切换和回执检查 |
 | `node Checks/chrome.mjs` | 模拟 Chrome 标签、授权和窗口事件，运行真实扩展后台与已编译的本机桥。覆盖同名标签、排除站点、撤权、切换失败和候选数上限 |
 | `python3 Checks/popup.py` | 用模拟扩展接口打开实际弹窗，在 Chromium / WebKit 中检查首次拒绝、再授权、站点排除和关闭 |
@@ -57,6 +57,18 @@ for test in attention daily workbench targets browser; do
   DOCKIT_BROWSER=webkit python3 "Checks/$test.py" "$url" || exit 1
 done
 ```
+
+## 检查已经发布的 DMG
+
+在 GitHub Actions 中打开「Dockit macOS」的「Run workflow」。可选 Apple Silicon 上的 `macos-15` 或 `macos-26`。只需构建和运行代码时，保留标签与摘要为空。要另测公开下载的版本，请一起填写 `release_tag` 和从发布记录核对过的 `dmg_sha256`。例如，0.10 第一个预览版使用以下命令。
+
+```sh
+gh workflow run macos.yml --ref main -f mac=macos-26 \
+  -f release_tag=v0.10.0-preview.1 \
+  -f dmg_sha256=a3ad57c7c83e59a997ed50fbbe02e441d9aaacabada349cf9eec019ba10f2990
+```
+
+检查会先比对公开文件的 SHA-256，验证磁盘映像，再只读挂载，复制到临时应用目录并卸载映像。随后核对标识、版本、签名和三个可执行文件的架构，再用 `--verify-layout` 实际启动。此流程不会发布版本。它不覆盖从浏览器下载所附加的隔离属性、Gatekeeper 首次打开提示和个人账户的权限交互。
 
 ## Mac 实机清单
 

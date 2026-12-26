@@ -4,6 +4,20 @@ on:
     branches: [main]
     tags: ['v0.10.0-preview.*']
   workflow_dispatch:
+    inputs:
+      mac:
+        type: choice
+        description: Apple Silicon runner
+        options: [macos-15, macos-26]
+        default: macos-15
+      release_tag:
+        description: Optional published tag for a separate DMG launch check
+        required: false
+        type: string
+      dmg_sha256:
+        description: Expected public DMG SHA-256 when a tag is supplied
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -12,12 +26,18 @@ jobs:
   build:
     # Build both architectures on the Intel pool. Manual runs exercise the
     # same packaged application on Apple Silicon when that pool is available.
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-15' || 'macos-15-intel' }}
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && (inputs.mac == 'macos-26' && 'macos-26' || 'macos-15') || 'macos-15-intel' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Launch a verified public DMG on a clean Mac
+        if: github.event_name == 'workflow_dispatch' && (inputs.release_tag != '' || inputs.dmg_sha256 != '')
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          DMG_SHA256: ${{ inputs.dmg_sha256 }}
+        run: python3 Checks/release_dmg.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
