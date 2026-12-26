@@ -13,10 +13,10 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -40,7 +40,7 @@ jobs:
           subprocess.run(["dist/Dockit.app/Contents/MacOS/Dockit", "--verify-layout"], check=True, timeout=40)
           PY
       - name: Save the preview
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Dockit-macOS
           path: |
@@ -57,7 +57,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: Dockit-macOS
       - name: Publish the checked preview build

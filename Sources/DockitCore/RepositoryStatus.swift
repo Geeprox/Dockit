@@ -59,7 +59,7 @@ public struct RepositoryRoot: Codable, Equatable, Sendable {
         // Consult cached mount metadata before opening the selection. Refuse nested shares too.
         let count = getfsstat(nil, 0, MNT_NOWAIT)
         guard count > 0 && count < 4096 else { throw RepositoryIssue.unavailable }
-        var volumes = [statfs](repeating: statfs(), count: Int(count) + 8)
+        var volumes = Array<statfs>(repeating: .init(), count: Int(count) + 8)
         let size = Int32(volumes.count * MemoryLayout<statfs>.stride)
         let found = getfsstat(&volumes, size, MNT_NOWAIT)
         guard found > 0 && found < volumes.count else { throw RepositoryIssue.unavailable }
