@@ -20,9 +20,24 @@ cache.mkdir(parents=True, exist_ok=True)
 for artifact, expected in pins.items():
     file = cache / (artifact + '.jar')
     if not file.exists():
-        url = (f'https://www.jetbrains.com/intellij-repository/releases/com/jetbrains/intellij/'
-               f'platform/{artifact}/{release}/{artifact}-{release}.jar')
-        subprocess.run(['curl', '-fsSL', '--retry', '3', '--max-time', '90', '-o', file, url], check=True)
+        path = f'com/jetbrains/intellij/platform/{artifact}/{release}/{artifact}-{release}.jar'
+        # The second origin is the CDN used by the JetBrains repository for this
+        # release. Both downloads must match the same checked-in digest.
+        origins = ('https://www.jetbrains.com/intellij-repository/releases/',
+                   'https://d2cico3c979uwg.cloudfront.net/')
+        with tempfile.TemporaryDirectory(dir=cache) as folder:
+            download = Path(folder) / 'download.jar'
+            for origin in origins:
+                status = subprocess.run(['curl', '-fsSL', '--proto', '=https', '--retry', '2',
+                                         '--connect-timeout', '12', '--max-time', '90',
+                                         '-o', download, origin + path])
+                if status.returncode == 0:
+                    if hashlib.sha256(download.read_bytes()).hexdigest() != expected:
+                        raise RuntimeError('IntelliJ API checksum mismatch for ' + artifact)
+                    download.replace(file)
+                    break
+            else:
+                raise RuntimeError('Unable to download the pinned IntelliJ API for ' + artifact)
     if hashlib.sha256(file.read_bytes()).hexdigest() != expected:
         raise RuntimeError('IntelliJ API checksum mismatch for ' + artifact)
 compiler = ['javac', '--release', '17']
