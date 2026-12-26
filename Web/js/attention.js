@@ -27,12 +27,13 @@ function inlineSource(active){
  if(!t||narrow())return null;
  const p=active.find(p=>p.id===t.app);
  if(!p||!(p.action==='app'||p.id==='codex')||usesDial(p.id))return null;
- if(active.reduce((n,p)=>n+p.width+13,46)+82>innerWidth/.76)return null;
+ const extra=(p.id==='codex'?0:75)+(active.some(q=>q.id==='codex')&&sideMeter()?79:0);
+ if(active.reduce((n,p)=>n+p.width+13,46)+extra>innerWidth/.76)return null;
  return t
 }
 function sourceLabel(t){return t.app==='chrome'?'Chrome':names(t.app)}
 function taskCount(d){return d.tasks.filter(t=>!t.waiting).length}
-function sideMeter(){return !narrow()&&!folded('codex')&&(!native||prefs.codex||state.codex.remaining!=null||state.codex.tasks.length)}
+function sideMeter(){return !narrow()&&!folded('codex')&&(!native||prefs.codex)}
 function meterMarkup(d){
  const tasks=taskCount(d);
  const level=d.remaining==null?'–':Math.round(d.remaining);
@@ -55,6 +56,9 @@ function dockButton(p){
  const cls='item id-'+p.id.split('.')[0]+(folded(p.id)?' compact':'');
  const props=`data-id="${esc(p.id)}" style="width:${p.width+(meter?79:open?75:0)}px"`;
  const name=`aria-label="${esc(p.name)}" aria-haspopup="dialog"`;
+ if(native&&p.id==='chrome'&&!open){
+   return `<div role="group" class="${cls} watched" ${name} ${props}><button class="source-icon" data-action="item" data-arg="chrome" aria-label="Chrome">${innerTile(p)}</button><button class="tab-count" data-action="tabs" aria-label="查看已关注的标签页" ${state.tabs?.length?'':'hidden'}>${state.tabs?.length||''}</button></div>`
+ }
  if(!open&&!meter)return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`;
  return `<div role="group" class="${cls} readout-card${meter?' code-meter':''}${open?' hosting':''}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(open?inlineItem:null,meter)}</div></div>`
 }
@@ -157,6 +161,11 @@ function overlaysFor(app,hot){
  }
  const build=progressFor(app);
  if(build&&build.progress<100)return `<progress class="build-progress" max="100" value="${build.progress}" aria-label="构建进度"></progress>`;
+ if(app==='idea'&&state.idea){
+   const phase=state.idea.phase;
+   if(phase==='running')return '<span role="progressbar" aria-label="正在构建" class="build-progress build-live"></span>';
+   if(phase==='failed'||phase==='succeeded')return `<span class="build-result ${phase}" aria-label="${ideStatus()}">${icon(phase==='failed'?'x':'check',14)}</span>`
+ }
  if(!hot)return '';
  const samples=state.loadSamples.get(app)||[];
  const max=Math.max(100,...samples);

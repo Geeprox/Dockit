@@ -53,7 +53,21 @@ def new_page(browser, url, mock=False):
 def demo(page, url):
     find = page.locator
     press = page.keyboard.press
+    def geometry():
+        return page.evaluate("""() => [...document.querySelectorAll('#dock, #dock .item, #dock .tile')]
+            .map(el=>{let r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]})""")
+    base=geometry()
+    assert base[0][3]==98
+    assert all(abs(a[1]-base[0][1]-13)<.01 and a[3]==72 for a in base[1:])
+    assert base[1][0]-base[0][0]==13 and base[0][0]+base[0][2]-base[-1][0]-base[-1][2]==13
+    for cell in ['.id-chrome','.id-codex .brief-copy','.id-clock','.id-weather']:
+        find(cell).hover()
+        page.wait_for_timeout(290)
+        assert geometry()==base,cell
+    page.mouse.move(10,60)
     expect(find('.id-codex .reading')).to_have_text('37%')
+    assert find('.id-codex').bounding_box()['width']==151
+    print('PASS stable 72 pt cards, 12 pt inner gutters and no magnification')
     expect(find('.hosting .jobs')).to_have_text('2')
     expect(find('.hosting')).not_to_contain_text('测试')
     find('.brief-copy').click()
@@ -121,6 +135,11 @@ def demo(page, url):
         assert page.evaluate('''[dock, ...document.querySelectorAll('.item,#peek,#bar')].every(el=>{
           const b=el.getBoundingClientRect();return !b.width||(b.left>=-1&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1)
         })'''), width
+        assert page.evaluate("""() => {
+          const sizes=[...document.querySelectorAll('#dock .item, #dock .tile, #dock .tile>*:first-child')]
+            .map(el=>el.getBoundingClientRect().height).filter(n=>n>0);
+          return Math.max(...sizes)-Math.min(...sizes)<0.15
+        }"""),width
     print('PASS desktop roller and responsive tray at 9 widths')
 
 
@@ -128,14 +147,15 @@ def simulated(page):
     find = page.locator
     def send(event, data):
         page.evaluate('([name,data])=>dockitReceive(name,data)', [event, data])
-    send('ready', dict(prefs={}, hasKey=True, model='fixture'))
+    send('ready', dict(prefs={'codex':True}, hasKey=True, model='fixture'))
     send('apps', dict(installed=['chrome', 'messages', 'idea', 'codex'],
                       art={}, apps=[], running=['chrome', 'codex']))
     overlay = dict(id='idea', presentation='overlay', name='IDE', value='构建', progress=74, overlayApp='idea')
     sample = dict(external=[overlay], hot=[], cpu=21, mem=65, top=[], codex=dict(tasks=[], remaining=37))
     send('sample', sample)
     expect(find('.id-idea progress')).to_have_attribute('value', '74')
-    send('sample', dict(sample, external=[]))
+    sample['external']=[]
+    send('sample', sample)
     expect(find('.id-idea progress')).to_have_count(0)
     codex = dict(id='a', lane='now', label='Codex', title='等待确认', app='codex',
                  priority=2.95, actionable=True, kind='app.needsInput')
@@ -189,7 +209,59 @@ def simulated(page):
     send('spaceResult', dict(text='未检测到桌面切换'))
     expect(find('.space-meta')).to_contain_text('未检测到桌面切换')
     expect(find('.space-keys button').last).to_be_enabled()
-    print('PASS simulated native overlay, stable target, invalidation, return and Space failure')
+    send('spaceResult',dict(access=False,text='需授权'))
+    find('.access-link').click()
+    assert page.evaluate("outputs.some(m=>m.action==='connect'&&m.service==='access')")
+    page.keyboard.press('Escape')
+    find('.space-grip').hover()
+    page.mouse.wheel(0,70)
+    expect(find('.space-keys button').last).to_be_disabled()
+    assert page.evaluate("outputs.filter(m=>m.action==='space').map(m=>m.direction)") == [-1,1]
+    send('spaceResult',dict(ok=True,direction=1,text='桌面已切换'))
+    page.keyboard.press('Escape')
+    print('PASS simulated native overlay, stable target, invalidation, return and Space feedback')
+    page.mouse.move(10,60)
+    send('cleared',{})
+    watched=dict(id=42,title='PR <fix> & "Review"',active=False)
+    links=dict(registered=True,access=True,tabs=[watched],idea=dict(id='x',phase='running',count=1))
+    send('connections',links)
+    expect(find('.id-idea .build-live')).to_be_visible()
+    expect(find('.tab-count')).to_have_text('1')
+    find('.tab-count').click()
+    expect(find('.tab-row')).to_have_text(watched['title'])
+    find('.tab-row').click()
+    assert page.evaluate("outputs.find(m=>m.action==='openTab')")==dict(action='openTab',id=42,title=watched['title'])
+    page.mouse.move(10,60)
+    links['idea']['phase']='failed'
+    send('connections',links)
+    expect(find('.id-idea .failed')).to_be_visible()
+    expect(find('.brief-go')).to_have_attribute('data-arg','local.idea.x')
+    send('connections',dict(registered=True,access=True,tabs=[]))
+    expect(find('.tab-count')).to_be_hidden()
+    expect(find('.brief-go')).to_have_count(0)
+    sample['codex'].update(tasks=[dict(id='wait',waiting=True,title='本机任务'),dict(id='run',waiting=False,title='本机任务')])
+    send('sample',sample)
+    expect(find('.brief-go')).to_have_attribute('data-arg','local.codex.wait')
+    expect(find('.id-codex .jobs')).to_have_text('1')
+    send('cleared',{})
+    expect(find('.brief-go')).to_have_attribute('data-arg','local.codex.wait')
+    analyze(codex)
+    sample['codex']['tasks']=[]
+    send('sample',sample)
+    expect(find('.brief-go')).to_have_attribute('data-arg','a')
+    send('cleared',{})
+    expect(find('.brief-go')).to_have_count(0)
+    for layout in ['all','dev','focus','design']:
+        for split in [False,True]:
+            assert page.evaluate("""([mode,split])=>{
+              prefs.mode=mode;prefs.segmented=split;renderDock();
+              const bounds=dock.getBoundingClientRect()
+              return [...document.querySelectorAll('#dock .item, #dock .tile, #dock .tile>*:first-child')].every(el=>{
+                const r=el.getBoundingClientRect()
+                return !r.width||(Math.abs(r.height-72)<.1 && Math.abs(r.top-bounds.top-13)<.1)
+              })
+            }""",[layout,split]),(layout,split)
+    print('PASS tab selection, IDE events, local Codex requests, independent AI opt-out, 4 modes and split trays')
 
 
 with serve() as url, sync_playwright() as playwright:

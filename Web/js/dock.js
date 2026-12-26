@@ -150,7 +150,7 @@ function reportRects(live=false){
 }
 let lastDrag=0;
 dock.addEventListener('pointerdown',e=>{
- const el=e.target.closest('[data-id]');if(!el||el.dataset.id==='mode'||el.classList.contains('readout-card')||e.button!==0)return;
+ const el=e.target.closest('[data-id]');if(!el||el.dataset.id==='mode'||e.target.closest('.brief,.tab-count')||e.button!==0)return;
  const id=el.dataset.id, start=e.clientX;
  function drag(ev){
    if(!state.drag&&Math.abs(start-ev.clientX)<9)return;

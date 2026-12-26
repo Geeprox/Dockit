@@ -19,10 +19,10 @@ function codexCard(){
  const reset=remainingTime(d.reset);
  const label=d.minutes?(d.minutes%60===0?d.minutes/60+' 小时':d.minutes+' 分钟'):'当前窗口';
  const meter=d.remaining==null?note(prefs.codex?(d.error||'正在读取本机额度…'):'开启后会查询 Codex 本地客户端的额度，并在本机读取近期会话文件末尾的起止事件。不会上传会话内容。'):`<div class="quota"><div><span>${label}剩余额度</span><strong>${percent(d.remaining)}</strong></div><span class="level"><i style="width:${d.remaining}%"></i></span><div class="secondary"><span>${reset}</span><span>${d.secondary==null?'':'周剩余 '+percent(d.secondary)}</span></div></div>`;
- const visibleCount=native&&!prefs.codex?'本机任务未连接':d.tasks.length+' 个任务运行中';
- const tasks=d.tasks.map((t,i)=>act('task',ring(t.progress)+`<span>${esc(t.title)}</span><span class="progress">${t.progress!=null?percent(t.progress):'运行中'}</span>`,i,'task')).join('');
+ const visibleCount=native&&!prefs.codex?'本机任务未连接':taskCount(d)+' 个任务运行中'+(d.tasks.some(t=>t.waiting)?' · '+d.tasks.filter(t=>t.waiting).length+' 个待确认':'');
+ const tasks=d.tasks.map((t,i)=>act('task',ring(t.progress)+`<span>${esc(t.title)}</span><span class="progress">${t.waiting?'待确认':t.progress!=null?percent(t.progress):'运行中'}</span>`,i,'task')).join('');
  return top+meter+`<div class="task-title"><i class="online"></i>${visibleCount}</div>`+tasks+
-   (native?(!prefs.codex?act('toggle','连接本机 Codex','codex','btn primary full'):note('本机 · '+(d.status||'仅显示已观察到的任务'))):'');
+   (native?(!prefs.codex?act('toggle','连接本机 Codex','codex','btn primary full'):note((d.source||'本机')+' · '+(d.status||'仅显示已观察到的任务'))+act('connect','重新读取额度','codex','btn full')):'');
 }
 function systemCard(){
  const list=state.top.slice(0,5).map(t=>act('process',`<span>${esc(t.name)}</span><b class="${state.hot.includes(t.id)?'orange':''}">${percent(t.cpu)}</b><span>${t.mem?.toFixed(1)} GB</span>`,t.id,'proc',!native||!t.id||t.id.startsWith("pid-"))).join('');
@@ -39,7 +39,7 @@ function weatherCard(){
  `<label class="line">城市<select id="city" aria-label="城市">${Object.keys(cities).map(c=>'<option '+(prefs.city===c?'selected':'')+'>'+c+'</option>').join('')}</select></label>`+note(state.weatherStatus||(w?.sample?'示例天气 · 点击刷新或选择城市获取实况。':w?'Open-Meteo · 当地时间 '+w.time:'点击刷新以使用 Open-Meteo 获取所选城市的天气。'));
 }
 const settingsCard=()=>head('Dockit 设置','',brandIcon('dockit'))+
- go('open','工作模式','moon','mode')+go('open','系统负载','pulse','system')+go('open','小组件与应用','widgets','plugins')+go('open','OpenAI 智能','spark','ai')+
+ (native?go('open','应用连接','widgets','connections'):'')+go('open','工作模式','moon','mode')+go('open','系统负载','pulse','system')+go('open','小组件与应用','widgets','plugins')+go('open','OpenAI 智能','spark','ai')+
  sub('外观')+`<div class="finishes">${['ocean','graphite','peach'].map((f,i)=>act('finish','<i></i>'+['冰川','石墨','晚霞'][i],f,'finish '+f+(prefs.finish===f?' chosen':''))).join('')}</div>
  <label class="line">大小<input type="range" min=".78" max="1.18" step=".02" value="${prefs.size}" aria-label="大小" id="size"></label>`+
  toggle('toggle','分组玻璃底座',prefs.segmented,'segmented')+toggle('toggle','过渡与状态动效',prefs.motion,'motion')+toggle('toggle','在图标旁显示优先事项',prefs.peek,'peek')+toggle('toggle','高负载动效',prefs.showHeat,'showHeat')+
@@ -94,6 +94,7 @@ function aiCard(){
 }
 function cardHTML(name){
  switch(name){
+  case 'connections':return connectionsCard();
   case 'codex':return codexCard();
   case 'spaces':return spaceCard();
   case 'system':return systemCard();
@@ -112,7 +113,7 @@ function cardHTML(name){
   case 'folder':return fileFan();
   case 'task':{
     const t=state.codex.tasks[state.task];
-    return head('任务详情',round('open','left','返回','codex'))+note(t?.title||'任务已结束')+(t?row('进度',t.progress==null?'运行中':percent(t.progress)):'')+act('launchApp','打开 Codex　↗','codex','btn primary full')
+    return head('任务详情',round('open','left','返回','codex'))+note(t?.title||'任务已结束')+(t?row('进度',t.waiting?'待确认':t.progress==null?'运行中':percent(t.progress)):'')+act('launchApp','打开 Codex　↗','codex','btn primary full')
   }
   case 'demo':return head('演示场景','',icon('play'))+go('replay','只看应用与进度','widgets','quiet')+go('replay','Codex 等待确认','code','test')+go('replay','同时有审核即将到期','bell','rush')+go('replay','专注时暂缓打断','moon','focus')+go('build',state.overlays[0]?.progress===100?'重新构建':'完成 IntelliJ 构建','check')+go('welcome','重播启动动效','spark')+go('open','预览圆形组件','clock','dials')+go('moonPreview','预览月升专注','moon')+go('skyPreview','预览天光变化','sun')+go('demoScene','切换表盘材质','clock','clock')+go('quotaDemo','切换 Codex 额度','pulse')+go('demoScene','最近下载','open','folder')+go('demoScene','设计调色板','design','palette')+go('inbox','展开接手提醒','spark')+go('demoFocus','专注时切换工作','moon')+go('heat',state.simHot?'负载恢复正常':'Chrome 持续高负载','pulse')+go('complete','Codex 完成一个任务','check')+go('context','切换到设计工作','design')+note('浏览器使用示例应用和任务，实况天气可手动更新。');
   case 'context':return head('切换到设计模式？','',brandIcon('figma'))+note('你正在 Figma 中处理界面。切换后会使用你保存的设计布局。')+`<div class="suggested-dock">${modePreview('design')}</div>`+foot('close','暂不切换','accept','切换模式','design');
@@ -175,6 +176,7 @@ function show(name,anchor=plugins.has(name)?name:''){
  panel.scrollTop=0;updatePanel(name);
  if(!reduce()&&name!=='folder'&&name!=='dials')panel.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:318,easing:'cubic-bezier(.2,.8,.2,1)'});
  if(name==='launch')$('#search').focus();
+ if(name==='connections'&&native)reportRects();
  setTimeout(reportRects,345);
 }
 function closeFly(){fly.hidden=true;state.fly='';$$('#bar .active').forEach(el=>el.classList.remove('active'));syncPeek();reportRects()}
@@ -191,7 +193,7 @@ function menu(name,node,x,y){
   mode:Object.entries(modes).map(([id,[label,g]])=>act('mode',icon(g)+label+(prefs.mode===id?icon('check'):''),id)).join('')+go('open','模式设置','gear','mode')
  };
  const p=plugins.get(name);
- fly.innerHTML=menus[name]||((name==='codex'?go('open','额度和任务','code','codex'):'')+go('open','接手提醒','bell','inbox')+(p?act('item',esc(p.name)+icon('open'),name):'')+(canFold(name)?act('compact',folded(name)?'展开为小组件':circularIds.includes(name)?'收为圆形组件':'收为图标',name):'')+(p&&!fixed(p.id)&&name!=='more'?act('plugin','从'+modes[prefs.mode][0]+'模式隐藏',name):'')+go('open','切换桌面','widgets','spaces')+go('open','工作模式','moon','mode')+go('open','小组件','widgets','plugins')+go('open','Dockit 设置','gear','settings'));
+ fly.innerHTML=menus[name]||((native?go('open','应用连接','widgets','connections'):'')+(name==='codex'?go('open','额度和任务','code','codex'):'')+go('open','接手提醒','bell','inbox')+(p?act('item',esc(p.name)+icon('open'),name):'')+(canFold(name)?act('compact',folded(name)?'展开为小组件':circularIds.includes(name)?'收为圆形组件':'收为图标',name):'')+(p&&!fixed(p.id)&&name!=='more'?act('plugin','从'+modes[prefs.mode][0]+'模式隐藏',name):'')+go('open','切换桌面','widgets','spaces')+go('open','工作模式','moon','mode')+go('open','小组件','widgets','plugins')+go('open','Dockit 设置','gear','settings'));
  fly.hidden=false;node?.classList.add('active');
  fly.style.left=clamped(x??node.getBoundingClientRect().left,7,innerWidth-fly.offsetWidth-7)+'px';
  fly.style.top=clamped(y??35,7,innerHeight-fly.offsetHeight-9)+'px';

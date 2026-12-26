@@ -67,7 +67,7 @@ const state={
   model:'gpt-6-luna',hasKey:false,aiStatus:'',suggestion:null,front:'',permissions:false,
   open:'',anchor:'',fly:'',task:null,menu:'',drag:null,simHot:false,focusUntil:0,chromeConnected:false
 };
-const appNames={spaces:'切换桌面',idea:'IntelliJ IDEA',finder:'访达',safari:'Safari',messages:'信息',chrome:'Google Chrome',figma:'Figma',codex:'Codex',weather:'天气',clock:'时钟',system:'系统负载',folder:'下载',trash:'废纸篓',inbox:'接手提醒',settings:'Dockit 设置',mode:'工作模式',plugins:'小组件',help:'使用指南',demo:'演示场景',dials:'圆形组件',launch:'打开应用',ai:'OpenAI 智能',more:'更多应用'};
+const appNames={connections:'应用连接',spaces:'切换桌面',idea:'IntelliJ IDEA',finder:'访达',safari:'Safari',messages:'信息',chrome:'Google Chrome',figma:'Figma',codex:'Codex',weather:'天气',clock:'时钟',system:'系统负载',folder:'下载',trash:'废纸篓',inbox:'接手提醒',settings:'Dockit 设置',mode:'工作模式',plugins:'小组件',help:'使用指南',demo:'演示场景',dials:'圆形组件',launch:'打开应用',ai:'OpenAI 智能',more:'更多应用'};
 const tileSize=72;
 const plugins=new Map();
 function register(id,name,group,width,draw,action=id,modes=['all','dev','design','focus']){
@@ -127,7 +127,7 @@ function activePlugins(){
     const limited=tray.reduce((sum,p)=>sum+(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79,0)>capacity;
     if(!limited){state.moreApps=[];return tray}
     let budget=capacity-1;
-    const priority=p=>fixed(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
+    const priority=p=>fixed(p.id)||['chrome','idea','codex'].includes(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
     const kept=new Set();
     for(const p of [...tray].sort((a,b)=>priority(a)-priority(b))){
        const cost=(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79;

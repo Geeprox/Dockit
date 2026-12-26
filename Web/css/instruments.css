@@ -8,12 +8,15 @@
 #dock .code-meter .water-icon:after{box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #edf3ffb0}
 #dock .water-icon img.art{translate:0;transform:none}
 #dock .water-icon .water{
+ background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#dock .water-icon .water:before{
+ content:"";position:absolute;inset:0;mix-blend-mode:multiply;
  background:linear-gradient(to bottom,transparent 5px,#4295ff52 70%,#3a68ffad);
  box-shadow:inset 0 -3px 4px #4564ff47,inset 0 -1px 1px #d8eaff;
  -webkit-backdrop-filter:none;backdrop-filter:none}
-#dock .water-icon .water .meniscus{height:86px!important;top:-7px!important;color:#478efc4c;animation-duration:6.8s}
-#dock .water-icon .water .meniscus+.meniscus{color:#71adff46;animation-duration:9.4s}
-#dock .water-icon .water path{stroke:#fff;stroke-width:1.15;stroke-opacity:.72}
+#dock .id-codex .water-icon .water .meniscus{height:86px;top:-7px;color:#478efc1c;animation-duration:6.8s}
+#dock .water-icon .water .meniscus+.meniscus{color:#71adff21;animation-duration:9.4s}
+#dock .water-icon .water path{stroke:#fff;stroke-width:1.15;stroke-opacity:.85}
 #dock .readout-card .brief{position:relative;flex:1;height:100%;display:flex;justify-content:center;align-items:center;gap:5px;padding-right:10px;font-variant-numeric:tabular-nums}
 .readout-card .brief-copy,.readout-card .quota-copy{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;flex:1;gap:4px;color:#253865}
 .readout-card .brief strong{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;font-size:18px;letter-spacing:-.7px;font-weight:600;line-height:1}
@@ -44,3 +47,31 @@
 .pending-caption svg{color:#c57000;flex:none}
 #dock .readout-card .running{display:block}
 
+
+.build-live:before{position:absolute;content:"";top:0;height:100%;width:41%;left:30%;border-radius:inherit;background:#fff;box-shadow:0 0 4px #fff}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm) .build-live:before{animation:building 1.15s ease-in-out infinite alternate}
+}
+@keyframes building{from{transform:translateX(-72%)}to{transform:translateX(72%)}}
+.build-result{position:absolute;display:grid;place-items:center;right:3px;bottom:3px;width:20px;height:20px;color:white;border:1.4px solid #fff;border-radius:50%;background:linear-gradient(#52d880,#179653);box-shadow:0 2px 3px #19244459}
+.build-result svg{stroke-width:3}
+.build-result.failed{background:linear-gradient(#ff9f55,#eb6334)}
+#dock.inspecting .build-result{visibility:hidden}
+#panel .connection{display:flex;align-items:center;gap:11px;width:100%;text-align:left;min-height:52px;border-radius:13px;padding:6px 10px;font-size:15px;font-weight:550;letter-spacing:-.1px}
+.connection small{margin-left:auto;font-size:12px;font-weight:450;color:var(--secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%}
+.connection>svg{color:var(--secondary);opacity:.8}
+.connection:hover,.connection[aria-expanded=true]{background:#6383b115}
+.connection .small-icon,.spaces-mark{display:grid;place-items:center;width:31px;height:31px}
+.spaces-mark{border-radius:9px;background:linear-gradient(#70b7ff,#2375ee);color:white}
+.service-body{padding:0 10px 10px}
+.service-body .line.tab-row{display:flex;align-items:center;font-size:13px}
+.service-body .line.tab-row span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.service-body .line.tab-row svg{flex:none}
+.space-meta .access-link{color:#0866d0}
+
+#dock .watched .source-icon{display:block;width:100%;height:100%;border-radius:24%}
+#dock .watched .tab-count{position:absolute;top:0;right:0;z-index:2;display:grid;place-items:center;min-width:21px;height:21px;padding-inline:4px;border-radius:11px;background:linear-gradient(#fff,#e7f0ff);color:#2853a2;box-shadow:0 1px 3px #123b7054,inset 0 1px 1px #fff;font-size:13px;line-height:1;font-weight:650}
+#dock .watched .tab-count:hover{background:#fff}
+#tip .tab-summary{font-size:12px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weather-add{display:grid;place-items:center;border-radius:50%;width:28px;height:28px;border:1px solid #ffffff95;color:white;background:#fff2}
+#dock .code-meter .brief-go:before{background:radial-gradient(ellipse at var(--glint,50%) 0%,#fffbef,#ffe2ad)}

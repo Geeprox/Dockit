@@ -53,7 +53,7 @@ const symbols={
 let artSequence=0;
 function art(id) {
   const source = state.art[id] || (id==='codex'?'assets/codex-app.png':id==='idea'?'assets/idea.png':null);
-  if (source) return `<img class="art" draggable="false" alt="" src="${source}">`;
+  if (source) return `<img class="art${state.art[id]?' system-art':''}" draggable="false" alt="" src="${source}">`;
   if (id==='dockit') return '<img class="art" alt="" src="assets/dockit.svg">';
   if(!symbols[id])return icon(id,24);
   const suffix='-'+(++artSequence);

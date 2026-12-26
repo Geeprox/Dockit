@@ -85,7 +85,7 @@ background:linear-gradient(168deg,#ffffff1e 0%,#ffffff05 38%,#d7deff11 71%,#fff3
 }
 .calm *,.calm *:before,.calm *:after{animation:none!important;transition:none!important}
 @media (max-width:719px){#dock .id-clock{order:2}#dock{gap:10px}#dock .item{width:48px!important;height:48px}#dock .id-codex{height:62px}#dock .id-weather{height:62px}}
-.more-apps{display:grid;place-items:center;background:#fff2;height:54px;margin-top:6px}
+.more-apps{display:grid;place-items:center;background:#fff2;height:100%;border-radius:24%}
 .native .id-run .art,.native .id-monitor .art{width:118%;height:118%;margin:-9% 0 0 -9%}
 .native #dock{background:linear-gradient(161deg,#ffffff34,#cfe8ff19);border-radius:34px}
 .c-logo{isolation:isolate;border-radius:23%;overflow:hidden}

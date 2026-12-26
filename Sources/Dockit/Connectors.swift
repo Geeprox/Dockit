@@ -40,6 +40,7 @@ enum Connectors {
         NSWorkspace.shared.activateFileViewerSelecting([file])
     }
     static func accessibility() {
+        if !CGPreflightPostEventAccess() { _ = CGRequestPostEventAccess() }
         NSWorkspace.shared.open(URL(string:"x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
     }
 }

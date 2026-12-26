@@ -39,6 +39,8 @@ function describeTile(el,id){
  const d=state.codex,w=state.weather;
  const build=progressFor(id);if(build)text+='，'+build.value+' '+percent(build.progress);
  if(id==='codex')text+='，'+(d.remaining==null?'暂无额度数据':'剩余 '+percent(d.remaining))+'，'+taskCount(d)+' 项运行中';
+ if(id==='chrome'&&state.tabs?.length)text+='，已关注 '+state.tabs.length+' 个标签页';
+ if(id==='idea'&&state.idea)text+='，'+ideStatus();
  if(id==='system')text+='，CPU '+percent(state.cpu);
  if(id==='weather'&&w){
    text+='，'+w.city+' '+temp(w.temp)+'°，'+weatherCue(w)+'。按上方向键查看逐小时预报';
@@ -161,7 +163,7 @@ function inspectHour(i){
 function weatherTile(){
  const w=state.weather||{code:1,day:true};
  return `<span class="widget vista" data-sky="${sceneKind(w)}" data-code="${cloudiness(w)}">
- ${landscape()}<span class="city">${esc(w.city||'天气')}</span><b class="degrees">${temp(w.temp)}°</b><span class="outlook">${esc(weatherCue(state.weather))}</span></span>`
+ ${landscape()}<span class="city">${esc(w.city||'天气')}</span><b class="degrees">${w.temp==null?'<span class="weather-add">'+icon('plus',17)+'</span>':temp(w.temp)+'°'}</b><span class="outlook">${esc(weatherCue(state.weather))}</span></span>`
 }
 function hourStrip(w){
  if(!w?.hours||w.hours.length<2)return '';

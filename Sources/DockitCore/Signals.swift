@@ -28,6 +28,8 @@ public struct IDEBuild: Decodable {
 
 /// Read only whitelisted metadata. No messages, tool arguments, paths or command output are surfaced.
 public struct Activity {
+    // Retain only parsed state, never the session data. Unchanged files need no further reads.
+    private var cache: [UUID:(modified:Date,tail:Tail)] = [:]
     public var tasks: [[String:Any]] = []
     public var quota: UsageSnapshot?
     public init() {}
@@ -94,7 +96,7 @@ public struct Activity {
         state.waiting = state.active && !pending.isEmpty
         return state
     }
-    public static func recent(in root: URL, now: Date = Date()) -> Activity {
+    public static func recent(in root: URL, now: Date = Date(), previous: Activity? = nil) -> Activity {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"en_US_POSIX")
         formatter.dateFormat = "yyyy/MM/dd"
@@ -116,14 +118,21 @@ public struct Activity {
         }.sorted { $0.1 > $1.1 }
         var result = Activity()
         let limit: UInt64 = 1048576
-        for (url,_,id) in files.prefix(16) {
-            guard let file = try? FileHandle(forReadingFrom:url) else { continue }
-            defer { try? file.close() }
-            guard let size = try? file.seekToEnd() else { continue }
-            do { try file.seek(toOffset:size > limit ? size - limit : 0) } catch { continue }
-            guard let data = try? file.read(upToCount:Int(limit)) else { continue }
-            let tail = inspect(data,now:now)
-            if let quota = tail.quota, quota.recordedAt > (result.quota?.recordedAt ?? .distantPast) {
+        for (url,modified,id) in files.prefix(16) {
+            let tail: Tail
+            if let saved = previous?.cache[id], saved.modified == modified {
+                tail = saved.tail
+            } else {
+                guard let file = try? FileHandle(forReadingFrom:url) else { continue }
+                defer { try? file.close() }
+                guard let size = try? file.seekToEnd() else { continue }
+                do { try file.seek(toOffset:size > limit ? size - limit : 0) } catch { continue }
+                guard let data = try? file.read(upToCount:Int(limit)) else { continue }
+                tail = inspect(data,now:now)
+            }
+            result.cache[id] = (modified,tail)
+            if let quota = tail.quota, (-5...180).contains(now.timeIntervalSince(quota.recordedAt)),
+               quota.recordedAt > (result.quota?.recordedAt ?? .distantPast) {
                 result.quota = quota
             }
             guard tail.active else { continue }

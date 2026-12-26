@@ -27,6 +27,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private var observedTabs: Snapshot?
     private var lastConnectionState = Data()
     private var refreshPending = false
+    private var lastActivity = Activity()
     private var sessions: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")
     }
@@ -125,6 +126,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private func handle(_ action:String,_ obj:[String:Any]) {
         switch action {
         case "ready":
+            lastConnectionState = Data()
             hasKey = KeyVault.read() != nil
             surface.send("ready",["prefs":prefs,"hasKey":hasKey,"model":Intelligence.model])
             if flags.codex { codex.start() }
@@ -142,7 +144,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             prefs = next
             UserDefaults.standard.set(next,forKey:"prefs")
             if flags.codex != previous.codex {
-                if flags.codex { codex.start() } else { codex.stop() }
+                if flags.codex { codex.start() } else { codex.stop(); lastActivity = Activity() }
                 tick()
             }
             if invalidate { resetAnalysis() }
@@ -232,7 +234,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         let start = Date()
         spaceRequest = (direction,start)
         for event in [down,up] {
-            event.flags = .maskControl
+            event.flags = [.maskControl,.maskNumericPad,.maskSecondaryFn]
             event.post(tap:.cghidEventTap)
         }
         DispatchQueue.main.asyncAfter(deadline:.now()+1.3) { [weak self] in
@@ -251,10 +253,10 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         collecting = true
         surface.send("apps",apps.collect())
         syncConnections()
-        let appMap = apps.apps, track = flags.codex, root = sessions
+        let appMap = apps.apps, track = flags.codex, root = sessions, prior = lastActivity
         Task {
             let sample = await Task.detached(priority:.utility) {
-                return (Probes.processes(), Probes.memory(), track ? Activity.recent(in:root) : Activity(), Probes.widgets())
+                return (Probes.processes(), Probes.memory(), track ? Activity.recent(in:root, previous:prior) : Activity(), Probes.widgets())
             }.value
             defer {
                 collecting = false
@@ -277,6 +279,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 payload["mem"] = sample.1
             }
             let activity = flags.codex && track ? sample.2 : Activity()
+            lastActivity = activity
             var usage: [String:Any] = ["tasks":activity.tasks, "error":codex.status,
                                       "status":"仅统计近 10 分钟能确认起止状态的本机任务"]
             let liveUsage = codex.snapshot.flatMap { value in

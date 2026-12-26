@@ -53,6 +53,7 @@ function spaceResult(data){
  if(state.open!=='spaces')return;
  paintSpace(data.text||'');
  const roller=$('.space-roll');
+ if(data.access===false)$('.space-meta span').innerHTML=act('connect','点此允许辅助功能','access','access-link');
  if(data.ok&&!reduce()){
    for(const tape of roller.querySelectorAll('.space-tape')){
     tape.animate([{translate:'0 0'},{translate:'0 '+(-data.direction*50)+'px',offset:.64},{translate:'0 0'}],
@@ -60,17 +61,21 @@ function spaceResult(data){
    }
  }
 }
-panel.addEventListener('wheel',e=>{
- if(state.open!=='spaces'||e.ctrlKey||!e.deltaY)return;
+function scrollSpaces(e){
+ const grip=!!e.target.closest('.space-grip');
+ if((!grip&&state.open!=='spaces')||state.review||e.ctrlKey||e.metaKey||e.altKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
  e.preventDefault();
  const now=performance.now();
- if(now-lastWheel>180)wheelSum=0;
- lastWheel=now;
- if(now<spaceEdge)return;
+ const gap=now-lastWheel;lastWheel=now;
+ if(gap>170)wheelSum=0;
+ if(now<spaceEdge||(gap<=170&&wheelSum===null))return;
  wheelSum+=e.deltaY*(e.deltaMode?24:1);
  if(Math.abs(wheelSum)<25)return;
- stepSpace(Math.sign(wheelSum));wheelSum=0;spaceEdge=now+410
-},{passive:false});
+ if(grip&&state.open!=='spaces')show('spaces');
+ stepSpace(Math.sign(wheelSum));wheelSum=null;spaceEdge=now+410
+}
+panel.addEventListener('wheel',scrollSpaces,{passive:false});
+dock.addEventListener('wheel',scrollSpaces,{passive:false});
 document.addEventListener('keydown',e=>{
  if(state.open!=='spaces'||e.ctrlKey||e.metaKey||e.altKey)return;
  if(!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight'].includes(e.key))return;

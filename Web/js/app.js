@@ -69,7 +69,7 @@ function itemAction(id){
  const p=plugins.get(id);
  if(!p)return;
  if(state.open&&state.anchor===id){closePanel();return}
- if(id==='codex'&&native&&state.installed?.has('codex')){post('launch',{id});closePanel();return}
+ if(id==='codex'&&native&&prefs.codex&&state.installed?.has('codex')){post('launch',{id});closePanel();return}
  if(id==='folder'){showDownloads();return}
  if(id==='more'){show('more',id);return}
  if(p.action==='app'){
@@ -94,8 +94,18 @@ function onAction(action,arg,node){
  switch(action){
  case 'menu':menu(arg,node);break;
  case 'open':show(arg);break;
+ case 'service':
+   service=service===arg?'':arg;updatePanel('connections');break;
+ case 'connect':
+   if(native)post('connect',{service:arg});
+   if(arg==='codex')toast('正在刷新 Codex 额度…');
+   break;
+ case 'tabs':service='chrome';show('connections','chrome');break;
+ case 'tab':
+   if(native)post('openTab',{id:Number(arg),title:node.dataset.title});
+   closePanel();break;
  case 'step':stepSpace(Number(arg));break;
- case 'item':itemAction(arg);break;
+ case 'item':if(!node?.classList.contains('source-icon')||Date.now()-lastDrag>250)itemAction(arg);break;
  case 'close':closePanel();break;
  case 'mode':requestMode(arg);break;
  case 'leaveFocus':leaveFocus();break;
@@ -147,7 +157,9 @@ function onAction(action,arg,node){
  case 'reviewSettings':foldReview(true);show('ai','inbox');break;
  case 'key':case 'forget':case 'directory':case 'addApp':post(action);break;
  case 'toggle':
-   prefs[arg]=!prefs[arg];apply(arg==='segmented');
+   prefs[arg]=!prefs[arg];
+   if(native&&arg==='codex'&&!prefs.codex){state.codex={tasks:[]};syncLocalNotices()}
+   apply(arg==='segmented');
    if(native&&arg==='auto'&&prefs.auto&&!prefs.ai)toast('开启自动分析或手动分析后生效');
    break;
  case 'plugin':
@@ -235,7 +247,7 @@ document.addEventListener('contextmenu',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!e.defaultPrevented){if(state.review)foldReview();else if(state.fly)closeFly();else if(!modeNotice.hidden)dismissModeNotice();else if(!recall.hidden)hideRecall();else if(!state.open&&(!peek.hidden||inlineItem)&&firstNow()){mutedPeek=keyOf(firstNow());updateSlot(true);syncPeek()}else closePanel()}
  if(e.metaKey&&e.key===','){e.preventDefault();show('settings')}
- if(e.target.closest('#dock')&&['ArrowLeft','ArrowRight'].includes(e.key)){
+ if(!e.defaultPrevented&&e.target.closest('#dock')&&['ArrowLeft','ArrowRight'].includes(e.key)){
    const nodes=$$('#dock button:not(:disabled)').filter(n=>n.offsetWidth);
    nodes[(nodes.indexOf(e.target)+(e.key==='ArrowLeft'?-1:1)+nodes.length)%nodes.length].focus()
  }

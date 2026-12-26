@@ -57,8 +57,8 @@ function showRecall(t,until){
  recall.hidden=false;
  placePeek();reportRects();
  if(!reduce()){
-   recall.animate([{opacity:0,translate:'0 6px',scale:'.94'},{opacity:1,translate:'0 0',scale:'1'}],{duration:230,delay:150,fill:'backwards',easing:'cubic-bezier(.18,.78,.24,1)'});
-   nodeFor('inbox')?.querySelector('.dockit-mark')?.animate([{opacity:.2,scale:'.8'},{opacity:1,scale:'1.04',offset:.68},{opacity:1,scale:'1'}],{duration:310,delay:110,fill:'backwards',easing:'ease-out'})
+   recall.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:230,delay:150,fill:'backwards',easing:'cubic-bezier(.18,.78,.24,1)'});
+   nodeFor('inbox')?.querySelector('.dockit-mark')?.animate([{opacity:.3},{opacity:1}],{duration:310,delay:110,fill:'backwards',easing:'ease-out'})
  }
  clearTimeout(recallTimer);
  recallTimer=setTimeout(function expire(){
@@ -134,8 +134,8 @@ function syncPeek(force=false){
        {clipPath:'inset(-30% -20% -30% -20% round 23px)',opacity:1}
      ],{duration:330,easing:'cubic-bezier(.16,.73,.22,1)'});
      peek.querySelectorAll('.small-icon,.summary,.expand').forEach((el,i)=>el.animate([
-       {transform:'translateY(7px) scale(.98)',opacity:0},
-       {transform:'translateY(-.4px) scale(1)',opacity:1,offset:.64},
+       {transform:'translateY(7px)',opacity:0},
+       {transform:'translateY(-.4px)',opacity:1,offset:.64},
        {transform:'none',opacity:1}
      ],{duration:270,delay:35+i*23,fill:'backwards',easing:'cubic-bezier(.16,.72,.23,1)'}))
    }
@@ -335,7 +335,7 @@ function playSwell(open,finish){
  reframe();
  for(const a of review.getAnimations())a.cancel();
  if(reduce()){finish?.();return}
- const a=review.animate([{opacity:0,translate:'0 8px',scale:'.975'},{opacity:1,translate:'0 0',scale:'1'}],
+ const a=review.animate([{opacity:0,translate:'0 8px'},{opacity:1,translate:'0 0'}],
    {direction:open?'normal':'reverse',duration:open?220:150,easing:'cubic-bezier(.15,.76,.26,1)'});
  if(finish)a.onfinish=finish
 }

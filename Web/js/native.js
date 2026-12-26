@@ -24,7 +24,7 @@ function refreshApps(data){
    knownIDs.add(id);
    register(id,name,0,tileSize,()=>appIcon(id),'app',pinned?['all','dev','design']:['all']);
  }
- register('more','更多应用',0,56,()=>'<span class="widget more-apps">'+icon('more',26)+'</span>','more');
+ register('more','更多应用',0,tileSize,()=>'<span class="widget more-apps">'+icon('more',26)+'</span>','more');
  refreshInventory();
 }
 function refreshAdvice(){
@@ -33,18 +33,8 @@ function refreshAdvice(){
 }
 function analyzeResult(data){
  state.analyzing=false;
- const incoming=data.queue;
- routeNotices(Date.now(),incoming);
- for(const t of incoming)updateDeadline(t,Date.now());
- const latest=new Map(incoming.map(t=>[keyOf(t),t]));
- for(const key of state.dismissed)if(!latest.has(key))state.dismissed.delete(key);
- state.snooze=state.snooze.flatMap(({t,until,focus})=>{
-   const key=keyOf(t),current=latest.get(key);
-   if(current?.lane!=='now')return [];
-   latest.delete(key);
-   return [{t:current,until,focus}]
- });
- state.queue=[...latest].filter(([key])=>!state.dismissed.has(key)).map(([,t])=>t);
+ state.modelEvents=data.queue;
+ mergeNotices();
  routeNotices();suggestMode(data.mode);
  state.aiStatus='建议使用'+modes[data.mode][0]+'模式，'+rowsFor('now').length+' 项需要现在处理。'+(Number.isFinite(data.requestMs)?'最近一次 API 请求耗时 '+data.requestMs+' 毫秒。':'');
  refreshInbox();
@@ -55,10 +45,12 @@ window.dockitReceive=(type,data)=>{
  switch(type){
  case 'leave':releaseHover();inspectResources(false);break;
  case 'option':inspectResources(!!data.down);break;
+ case 'connections':connectionsChanged(data);break;
  case 'spaceResult':spaceResult(data);break;
  case 'returnApp':if(data.name)offerReturn(data.name);else clearReturn();break;
  case 'invalidate':{
    const ids=new Set(data.ids);
+   state.modelEvents=(state.modelEvents||[]).filter(t=>!ids.has(t.id));
    state.queue=state.queue.filter(t=>!ids.has(t.id));
    state.snooze=state.snooze.filter(s=>!ids.has(s.t.id));refreshInbox();break
  }
@@ -71,7 +63,7 @@ window.dockitReceive=(type,data)=>{
    break;
  case 'apps':refreshApps(data);break;
  case 'sample':{
-   const {chromeConnected,codex,hot,cpu,mem,top}=data;
+   const {codex,hot,cpu,mem,top}=data;
    const external=data.external.filter(w=>w.presentation!=='overlay');
    const oldOverlays=state.overlays;
    state.overlays=data.external.filter(w=>w.presentation==='overlay'&&w.overlayApp);
@@ -79,12 +71,12 @@ window.dockitReceive=(type,data)=>{
     for(const id of new Set([...oldOverlays,...state.overlays].map(w=>w.overlayApp)))refreshItem(id)
    }
    const wasHot=state.hot,prev=JSON.stringify(state.codex);
-   state.chromeConnected=chromeConnected;
    if(cpu!=null){
      Object.assign(state,{cpu,mem,top,hot});trackLoad();
      state.history=[...state.history.slice(-39),cpu]
    }
-   state.codex=codex;
+   state.codex=prefs.codex?codex:{tasks:[]};
+   const usageChanged=prev!==JSON.stringify(state.codex);
    const layoutKey=JSON.stringify(external.map(p=>[p.id,p.name,p.presentation]));
    if(layoutKey!==lastExternal){
      lastExternal=layoutKey;addExternal(external);refreshInventory()
@@ -92,20 +84,22 @@ window.dockitReceive=(type,data)=>{
      const was=state.external;state.external=external;
      external.forEach((w,i)=>{if(JSON.stringify(w)!==JSON.stringify(was[i]))refreshItem('ext.'+w.id)});
      if(!inspectLoads&&(wasHot.length||state.hot.length))for(const id of new Set([...wasHot,...state.hot]))refreshItem(id);
-     if(prev!==JSON.stringify(codex))refreshItem('codex');
+     if(usageChanged)refreshItem('codex');
      refreshItem('system');
    }
    const danger=state.top.find(p=>state.hot.includes(p.id));
    if(prefs.showHeat&&danger&&!wasHot.includes(danger.id)&&!nodeFor(danger.id))toast(danger.name+' 持续占用较高资源');
-   updatePanel('codex');updatePanel('system');updatePanel('external');break
+   syncLocalNotices();
+   if(usageChanged){updatePanel('connections');updatePanel('codex')}
+   updatePanel('system');updatePanel('external');break
  }
  case 'show':show(data.name);break;
  case 'close':if(state.review)foldReview();else closePanel();break;
  case 'toast':toast(data.text);break;
  case 'key':
-   state.hasKey=data.hasKey;if(!data.hasKey){state.suggestion=null;state.aiStatus='';prefs.ai=false;state.analyzing=false;state.queue=[];state.snooze=[];refreshInbox()}
+   state.hasKey=data.hasKey;if(!data.hasKey){state.suggestion=null;state.aiStatus='';prefs.ai=false;state.analyzing=false;state.modelEvents=[];mergeNotices();refreshInbox()}
    refreshAdvice();break;
- case 'cleared':state.queue=[];state.snooze=[];state.dismissed.clear();state.analyzing=false;state.suggestion=null;state.aiStatus='';refreshInbox();refreshAdvice();break;
+ case 'cleared':state.modelEvents=[];mergeNotices();state.analyzing=false;state.suggestion=null;state.aiStatus='';refreshInbox();refreshAdvice();break;
  case 'analysis':analyzeResult(data);break;
  case 'aiError':state.suggestion=null;state.aiStatus=data.text;state.analyzing=false;refreshAdvice();if(data.manual!==false&&state.open!=='ai')toast(data.text);break
  }

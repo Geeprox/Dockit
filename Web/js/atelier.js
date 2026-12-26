@@ -106,6 +106,11 @@ function startGlance(id,tip,el){
  }else if(progressFor(id)){
   const w=progressFor(id);
   tip.textContent=names(id)+' · '+(w.progress===100?'构建成功':w.value+' '+percent(w.progress))
+ }else if(id==='chrome'&&state.tabs?.length){
+  tip.innerHTML=`<div class="glance-title">Chrome<small>关注 ${state.tabs.length}</small></div>`+
+     state.tabs.slice(0,3).map(t=>`<div class="tab-summary">${esc(t.title)}</div>`).join('')
+ }else if(id==='idea'&&state.idea){
+  tip.className='';tip.textContent='IntelliJ IDEA · '+ideStatus()
  }else if(id==='codex'){
   tip.innerHTML=quotaGlance(state.codex)
  }else if(id==='system'||(state.hot.includes(id)&&prefs.showHeat))tip.innerHTML=systemGlance(id);
@@ -165,5 +170,5 @@ function revealDownload(id){
 function showCompletion(){
  const target=nodeFor('codex')?.querySelector('.water-icon');
  if(!target||reduce())return;
- target.animate([{scale:1},{scale:1.055,offset:.38},{scale:1}],{duration:400,easing:'ease-out'})
+ target.animate([{filter:'brightness(1)'},{filter:'brightness(1.17)',offset:.38},{filter:'brightness(1)'}],{duration:400,easing:'ease-out'})
 }

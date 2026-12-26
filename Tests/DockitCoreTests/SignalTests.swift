@@ -41,11 +41,12 @@ final class SignalTests: XCTestCase {
         defer { try? fm.removeItem(at:folder) }
         let file = dir.appendingPathComponent("rollout-\(UUID().uuidString).jsonl")
         try Data((start+"\n"+wait).utf8).write(to:file)
-        let tasks = Activity.recent(in:folder).tasks
+        let activity = Activity.recent(in:folder)
+        let tasks = Activity.recent(in:folder, previous:activity).tasks
         XCTAssertEqual(tasks.count,1)
         XCTAssertEqual(tasks[0]["waiting"] as? Bool,true)
         XCTAssertFalse(String(describing:tasks).contains("private text"))
-        XCTAssertTrue(Activity.recent(in:folder,now:Date().addingTimeInterval(602)).tasks.isEmpty)
+        XCTAssertTrue(Activity.recent(in:folder,now:Date().addingTimeInterval(602),previous:activity).tasks.isEmpty)
     }
     func testBuildBatchCannotCrossRelaunchOrPersistForever() {
         func parse(_ phase:String, _ count:Int, offset:Double=0, since:Double = -5) -> IDEBuild? {

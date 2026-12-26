@@ -21,7 +21,7 @@ body.native #dock:not(.split),body.native .split .shell{background-color:var(--t
 #dock .item .tile{filter:drop-shadow(0 4px 4px #192e5f27) drop-shadow(0 1px .7px #24355d1c)}
 #dock .item:active .tile{filter:brightness(.94)}
 body.native #dock .app-icon:has(img):after{display:none}
-body.native #dock .app-icon img{width:122%;height:122%;margin:-11%}
+body.native #dock .app-icon img.system-art{width:122%;height:122%;margin:-11%}
 #dock .id-idea .app-icon:after{display:none}
 #dock .id-idea .app-icon{border-radius:23%;overflow:hidden}
 #dock .id-idea .art{object-fit:cover}
@@ -37,7 +37,7 @@ body.native #dock .app-icon img{width:122%;height:122%;margin:-11%}
 #dock .id-codex .reservoir{padding:0;gap:0;background:#fff;overflow:hidden;border-radius:24%;box-shadow:var(--inset)}
 #dock .water-icon{border-radius:24%;height:100%;width:100%;background:#fff}
 #dock .water-icon img{position:absolute;inset:0}
-.native #dock .water-icon img{width:122%;height:122%;inset:-11%}
+.native #dock .water-icon img.system-art{width:122%;height:122%;inset:-11%}
 #dock .water-icon .water{background:#418cf5a8;box-shadow:inset 0 -9px 11px #1158ef80;backdrop-filter:blur(1.2px) saturate(125%);-webkit-backdrop-filter:blur(1.2px) saturate(125%)}
 #dock .water-icon .meniscus{color:#649bff89;top:-6px;height:12px;animation-duration:4.6s;animation-iteration-count:infinite}
 #dock .water-icon .meniscus+.meniscus{top:-4px;color:#70c4ff73;animation-duration:6.6s}
@@ -114,7 +114,7 @@ body:not([data-finish=graphite]) #dock .priority{background:#077af4;color:white;
 #dock .id-clock .digital{font-size:9px}
 #dock .id-clock .hands circle:first-of-type{filter:drop-shadow(0 1px 2px #15203c3f)}
 #dock .id-codex .water-icon .meniscus{height:14px;top:-7px}
-body:not(.native) #dock .id-codex .water-icon img{width:96%;height:96%;inset:2%;translate:0 -2%}
+#dock .id-codex .water-icon img:not(.system-art){width:96%;height:96%;inset:2%}
 #dock .id-idea .build-progress{height:4px}
 
 #stage #dock:has(>.base-glass){background:none;box-shadow:none;border-color:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -135,7 +135,7 @@ body:not([data-finish=graphite]) #tip .metrics b{color:#142642}
 #dock .item .tile{height:var(--cell);width:100%}
 #dock .item .tile>.mini-dial{height:100%;width:100%}
 #dock .item .tile>.app-icon{display:grid;place-items:center}
-body.native #dock .app-icon img{margin:0;position:absolute;inset:-11%}
+body.native #dock .app-icon img.system-art{margin:0;position:absolute;inset:-11%}
 @media(max-width:719px){
  body:not(.native) #stage #dock:not(.split) .item{height:var(--cell)!important}
  body:not(.native) #stage #dock:not(.split) .item.compact{width:var(--cell)!important}
