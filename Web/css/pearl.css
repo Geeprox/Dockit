@@ -17,7 +17,7 @@ body.native #dock:not(.split),body.native .split .shell{background-color:var(--t
 #dock .app-icon{filter:none}
 #dock .running{width:5px;height:5px;bottom:-9px;background:white;box-shadow:0 1px 3px #00355e4a}
 #dock:not(.split) .divide{height:53px;margin:0 1px;border-color:#fff8;box-shadow:0 .5px .7px #394e801f}
-#dock .pod:has(+.divide):not(:has(.id-codex,.id-inbox,.id-palette,.id-ext))+.divide{display:none}
+#dock .pod:has(+.divide):not(:has(.id-codex,.id-inbox,.id-palette,.id-ext,.db-item))+.divide{display:none}
 #dock .item .tile{filter:drop-shadow(0 4px 4px #192e5f27) drop-shadow(0 1px .7px #24355d1c)}
 #dock .item:active .tile{filter:brightness(.94)}
 body.native #dock .app-icon:has(img):after{display:none}

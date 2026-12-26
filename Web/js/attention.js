@@ -56,6 +56,7 @@ function dockButton(p){
  const cls='item id-'+p.id.split('.')[0]+(folded(p.id)?' compact':'');
  const props=`data-id="${esc(p.id)}" style="width:${p.width+(meter?79:open?75:0)}px"`;
  const name=`aria-label="${esc(p.name)}" aria-haspopup="dialog"`;
+ if(p.optional)return deskButton(p,cls,props);
  if(native&&p.id==='chrome'&&!open){
    return `<div role="group" class="${cls} watched" ${name} ${props}><button class="source-icon" data-action="item" data-arg="chrome" aria-label="Chrome">${innerTile(p)}</button><button class="tab-count" data-action="tabs" aria-label="查看已关注的标签页" ${state.tabs?.length?'':'hidden'}>${state.tabs?.length||''}</button></div>`
  }

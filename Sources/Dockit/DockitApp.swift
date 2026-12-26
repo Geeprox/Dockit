@@ -15,6 +15,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     }
     private let surface = Surface()
     private let apps = Applications()
+    private lazy var workbench = Workbench(surface: surface, apps: apps)
     private let codex = CodexAccountUsage()
     private var meter = Monitor()
     private var downloadURLs: [URL] = []
@@ -56,7 +57,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         status.button?.image = NSImage(systemSymbolName:"water.waves", accessibilityDescription:"Dockit")
         status.button?.toolTip = "Dockit"
         let menu = NSMenu()
-        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("应用连接…","connections"),("小组件与应用","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
+        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("应用连接…","connections"),("卡片库…","library"),("排列与显示…","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
             let item = menu.addItem(withTitle:label,action:#selector(reveal(_:)),keyEquivalent:id == "settings" ? "," : "")
             item.representedObject = id; item.target = self
         }
@@ -78,7 +79,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         observers.forEach { $0.cancel() }
         settle?.cancel()
         inFlight?.cancel()
-        timer?.invalidate();codex.stop();NativeDock.apply(false)
+        timer?.invalidate();codex.stop();workbench.stop();NativeDock.apply(false)
     }
 
     @objc private func reveal(_ item:NSMenuItem) {
@@ -130,6 +131,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             hasKey = KeyVault.read() != nil
             surface.send("ready",["prefs":prefs,"hasKey":hasKey,"model":Intelligence.model])
             if flags.codex { codex.start() }
+            workbench.ready()
             tick()
             timer?.invalidate()
             timer = Timer.scheduledTimer(withTimeInterval:4,repeats:true) { [weak self] _ in
@@ -162,8 +164,13 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             } catch { toast("无法准备连接文件，请检查 Dockit 安装位置及写入权限。") }
         case "openTab":
             if let id = obj["id"] as? Int, let title = obj["title"] as? String {
+                guard obj["connection"] as? String == observedTabs?.connection.uuidString else {
+                    toast("Chrome 连接已变化，请重新选择标签页。"); return
+                }
                 focusTab(id:id,title:title)
             }
+        case "openThread":
+            if let id = obj["id"] as? String { focusThread(id, waitingOnly: false) }
         case "key","forget":updateKey(action == "forget")
         case "analyze":analyze(manual:true)
         case "take":if let id = obj["id"] as? String { focus(id) }
@@ -213,7 +220,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 pinned.insert(url.path,at:0)
                 UserDefaults.standard.set(pinned,forKey:"pinned");tick()
             }
-        default:break
+        default: workbench.handle(action, obj, downloads: downloadURLs)
         }
     }
     // Only offer relative navigation. Public macOS notifications expose no Space IDs.
@@ -252,6 +259,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         guard !collecting else { refreshPending = true; return }
         collecting = true
         surface.send("apps",apps.collect())
+        workbench.tick()
         syncConnections()
         let appMap = apps.apps, track = flags.codex, root = sessions, prior = lastActivity
         Task {
@@ -337,6 +345,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         }
     }
     @objc private func activityChanged(_ notification: Notification) {
+        workbench.activityChanged()
         if returnSource != nil && (NSWorkspace.shared.frontmostApplication?.bundleIdentifier != returnTarget || Date() >= returnUntil) {
             clearReturn()
         }
@@ -347,7 +356,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         returnTarget = nil
         surface.send("returnApp",[:])
     }
-    private func handoff(to target:String) {
+    private func prepareReturn(to target:String) {
         let foreground = NSWorkspace.shared.frontmostApplication
         clearReturn()
         if let source = foreground, source.processIdentifier != getpid(),
@@ -358,6 +367,9 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             returnUntil = Date().addingTimeInterval(15)
             surface.send("returnApp",["name":name])
         }
+    }
+    private func handoff(to target:String) {
+        prepareReturn(to:target)
         apps.activate(target)
     }
     private func enqueue() {
@@ -459,6 +471,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         observedTabs = browser
         var data: [String:Any] = [
             "registered":Connectors.registered,
+            "connection": browser?.connection.uuidString ?? "",
             "access":CGPreflightPostEventAccess(),
             "tabs":(browser?.tabs ?? []).map { ["id":$0.id,"title":$0.title,"active":$0.active ?? false] as [String:Any] }
         ]
@@ -476,6 +489,33 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         tabRequest = nil
         if receipt["ok"] as? Bool != true { toast("标签页已变更，请重新选择。") }
     }
+    // Only target UUIDs confirmed in a fresh local session scan. Open with the
+    // desktop app explicitly, regardless of the system's custom scheme handler.
+    private func focusThread(_ id: String, waitingOnly: Bool) {
+        guard flags.codex, let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id else { return }
+        let root = sessions
+        Task {
+            let valid = await Task.detached(priority: .userInitiated) {
+                Activity.recent(in: root).tasks.contains {
+                    $0["id"] as? String == id && (!waitingOnly || $0["waiting"] as? Bool == true)
+                }
+            }.value
+            guard valid && flags.codex else { toast("任务状态已更新。"); tick(); return }
+            guard let app = apps.urls["codex"], Bundle(url: app)?.bundleIdentifier == "com.openai.codex",
+                  let url = URL(string: "codex://threads/" + id) else {
+                toast("请回到运行 Codex 的终端继续。"); return
+            }
+            prepareReturn(to: "codex")
+            NSWorkspace.shared.open([url], withApplicationAt: app, configuration: .init()) { [weak self] opened, error in
+                if error != nil || opened == nil {
+                    Task { @MainActor in
+                        self?.toast("未能定位会话，已尝试打开 Codex。")
+                        self?.apps.activate("codex")
+                    }
+                }
+            }
+        }
+    }
     private func focus(_ id:String) {
         if id.hasPrefix("local.idea.") {
             guard let build = currentBuild(), build.phase == .failed, id == "local.idea." + build.id.uuidString else {
@@ -483,18 +523,8 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             }
             handoff(to:"idea"); return
         }
-        if id.hasPrefix("local.codex."), flags.codex {
-            let root = sessions
-            Task {
-                let valid = await Task.detached(priority:.userInitiated) {
-                    Activity.recent(in:root).tasks.contains {
-                        $0["waiting"] as? Bool == true && id == "local.codex." + ($0["id"] as? String ?? "")
-                    }
-                }.value
-                guard valid && flags.codex else { toast("任务状态已更新。"); tick(); return }
-                if apps.urls["codex"] != nil { handoff(to:"codex") }
-                else { toast("请回到运行 Codex 的终端继续。") }
-            }
+        if id.hasPrefix("local.codex.") {
+            focusThread(String(id.dropFirst("local.codex.".count)), waitingOnly: true)
             return
         }
         guard let candidate = latest[id], context().candidates.contains(candidate) else {

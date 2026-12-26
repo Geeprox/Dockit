@@ -46,7 +46,7 @@ window.dockitReceive=(type,data)=>{
  case 'leave':releaseHover();inspectResources(false);break;
  case 'option':inspectResources(!!data.down);break;
  case 'connections':connectionsChanged(data);break;
- case 'spaceResult':spaceResult(data);break;
+ case 'spaceResult':workSpaceResult(data);spaceResult(data);break;
  case 'returnApp':if(data.name)offerReturn(data.name);else clearReturn();break;
  case 'invalidate':{
    const ids=new Set(data.ids);
@@ -90,7 +90,7 @@ window.dockitReceive=(type,data)=>{
    const danger=state.top.find(p=>state.hot.includes(p.id));
    if(prefs.showHeat&&danger&&!wasHot.includes(danger.id)&&!nodeFor(danger.id))toast(danger.name+' 持续占用较高资源');
    syncLocalNotices();
-   if(usageChanged){updatePanel('connections');updatePanel('codex')}
+   if(usageChanged){ticketCheck();updatePanel('connections');updatePanel('codex');updatePanel('task');updatePanel('ticket')}
    updatePanel('system');updatePanel('external');break
  }
  case 'show':show(data.name);break;
@@ -102,5 +102,6 @@ window.dockitReceive=(type,data)=>{
  case 'cleared':state.modelEvents=[];mergeNotices();state.analyzing=false;state.suggestion=null;state.aiStatus='';refreshInbox();refreshAdvice();break;
  case 'analysis':analyzeResult(data);break;
  case 'aiError':state.suggestion=null;state.aiStatus=data.text;state.analyzing=false;refreshAdvice();if(data.manual!==false&&state.open!=='ai')toast(data.text);break
+ default:deskReceive(type,data)
  }
 };

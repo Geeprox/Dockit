@@ -36,6 +36,7 @@ function waves(){
 const resetAt=d=>d.reset?new Date(d.reset*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
 function describeTile(el,id){
  let text=names(id);
+ if(desks[id])text+='，'+deskDescription(id);
  const d=state.codex,w=state.weather;
  const build=progressFor(id);if(build)text+='，'+build.value+' '+percent(build.progress);
  if(id==='codex')text+='，'+(d.remaining==null?'暂无额度数据':'剩余 '+percent(d.remaining))+'，'+taskCount(d)+' 项运行中';

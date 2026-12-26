@@ -95,7 +95,8 @@ function systemGlance(id){
 function startGlance(id,tip,el){
  glance=id;
  tip.className='glance';
- if(inspectLoads&&state.top.some(t=>t.id===id))tip.innerHTML=systemGlance(id);
+ if(desks[id]){tip.className='';tip.textContent=deskDescription(id)}
+ else if(inspectLoads&&state.top.some(t=>t.id===id))tip.innerHTML=systemGlance(id);
  else if(id==='weather'&&state.weather){
   const w=state.weather;
   tip.innerHTML=hourlyGlance(w);
@@ -144,19 +145,20 @@ function endGlance(){
 }
 // The native bridge returns opaque indices only after a click. Never interpret a filename as a command.
 const sampleDownloads=['湖光 · 日落.png','Dockit 交互动效.mov','设计评审.pdf','App Icons.zip','调色板.fig'];
-function showDownloads(){
+function showDownloads(staging=false){
+ state.staging=staging;
  state.filesUnavailable=false;state.files=native?null:sampleDownloads;
  show('folder','folder');
  if(native)post('downloads')
 }
 function fileFan(){
  const files=state.files;
- const link=act('launchApp','在访达中打开下载'+icon('open',14),'folder','open-folder');
+ const link=state.staging?act('open',icon('left',14)+' 选择文件加入暂存夹','shelf','open-folder'):act('launchApp','在访达中打开下载'+icon('open',14),'folder','open-folder');
  if(!files?.length)return `<div class="fan-empty">${state.filesUnavailable?'无法读取下载目录，可在访达中查看':files?'没有可预览的下载项':'正在读取最近下载…'}</div>`+link;
  return `<div class="fan">${files.map((name,i)=>{
    const type=name.includes('.')?name.split('.').pop().slice(0,4).toUpperCase():'';
    const kind=({PDF:'pdf',PNG:'img',JPG:'img',JPEG:'img',HEIC:'img',ZIP:'zip',MOV:'mov',MP4:'mov',FIG:'fig'})[type]||'doc';
-   return `<button class="leaf" data-action="revealFile" data-arg="${i}" style="--i:${i};--x:${i*i*2.8}px;--tilt:${3+i*4.3}deg"><span>${esc(name)}</span><i class="paper ${kind}"><em>${esc(type)}</em></i></button>`
+   return `<button class="leaf" data-action="${state.staging?'stageDownload':'revealFile'}" data-arg="${i}" style="--i:${i};--x:${i*i*2.8}px;--tilt:${3+i*4.3}deg"><span>${esc(name)}</span><i class="paper ${kind}"><em>${esc(type)}</em></i></button>`
  }).join('')}${link}</div>`
 }
 function revealDownload(id){

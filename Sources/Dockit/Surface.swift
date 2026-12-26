@@ -9,8 +9,10 @@ final class DockPanel: NSPanel {
 @MainActor
 final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let panel = DockPanel(contentRect: .zero, styleMask:[.borderless, .nonactivatingPanel], backing:.buffered, defer:false)
+    let shelf = FileShelf()
+    private var shelfMouseDown: NSPoint?
     private var glass: [NSVisualEffectView] = []
-    private var web: WKWebView!
+    private var web: ShelfWebView!
     private var regions: [NSRect] = []
     var receive: (String, [String:Any]) -> Void = { _,_ in }
     private var timer: Timer?
@@ -25,7 +27,9 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.userContentController.add(self, name: "dockit")
-        web = WKWebView(frame:.zero,configuration:config)
+        web = ShelfWebView(frame:.zero,configuration:config)
+        web.shelf = shelf
+        web.shelfHover = { [weak self] on in self?.send("shelfHover", ["on": on]) }
         web.navigationDelegate = self
         web.setValue(false,forKey:"drawsBackground")
         panel.isOpaque = false
@@ -52,9 +56,19 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         }
         RunLoop.main.add(timer,forMode:.common)
         self.timer = timer
-        outside = NSEvent.addGlobalMonitorForEvents(matching:[.leftMouseDown,.rightMouseDown]) { [weak self] _ in
-            guard self?.expanded == true else { return }
-            self?.send("close")
+        outside = NSEvent.addGlobalMonitorForEvents(matching:[.leftMouseDown,.leftMouseUp,.rightMouseDown]) { [weak self] event in
+            guard let self, self.expanded else { return }
+            // Keep the native drop target mounted while a Finder drag is starting.
+            if event.type == .leftMouseDown && self.shelf.handleVisible {
+                self.shelfMouseDown = NSEvent.mouseLocation
+                return
+            }
+            if event.type == .leftMouseUp {
+                defer { self.shelfMouseDown = nil }
+                guard let p = self.shelfMouseDown, self.shelf.handleVisible,
+                      hypot(NSEvent.mouseLocation.x - p.x, NSEvent.mouseLocation.y - p.y) < 4 else { return }
+            }
+            self.send("close")
         }
     }
 
@@ -156,6 +170,9 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 guard rect.count == 4 else { return nil }
                 return NSRect(x:rect[0],y:panel.frame.height-rect[1]-rect[3],width:rect[2],height:rect[3])
             }
+            web.shelfTileRect = obj["shelfTileRect"] as? [Double]
+            shelf.place(in: panel.contentView, rect: expanded ? obj["shelfRect"] as? [Double] : nil)
+            if !shelf.handleVisible { shelfMouseDown = nil }
             layoutGlass(obj["trays"] as? Int ?? 1)
             hitTest(force:true)
         } else { receive(action,obj) }

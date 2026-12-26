@@ -10,6 +10,7 @@ function innerTile(p){
 }
 const nodeFor=id=>items.find(t=>t.id===id)?.el;
 function refreshItem(id){
+  if(desks[id]){refreshDesk(id);return}
   const root=nodeFor(id),el=root?.querySelector('.source-icon')||root, p=plugins.get(id);
   if(!el||!p)return;
   describeTile(el,id);
@@ -145,7 +146,7 @@ function reportRects(live=false){
    const rects=[...trays,...items.map(t=>t.el),panel,fly,peek,recall,modeNotice,returnPoint,...(state.review?[review]:[])].filter(n=>!n.hidden).map(n=>{
      const {x,y,width,height}=n.getBoundingClientRect();return [x,y,width,height];
    });
-   post('rects',{rects,trays:trays.length,expanded:!!(state.open||state.fly||state.review),spaces:state.open==='spaces'});
+   post('rects',{rects,...shelfGeometry(),trays:trays.length,expanded:!!(state.open||state.fly||state.review),spaces:state.open==='spaces'});
  },live===true?32:16);
 }
 let lastDrag=0;

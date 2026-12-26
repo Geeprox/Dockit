@@ -81,7 +81,7 @@ final class Applications {
     private var delivered = Set<String>()
     private let workspace = NSWorkspace.shared
     private func id(_ bundle: String) -> String {
-        Self.known[bundle] ?? "run." + Data(bundle.utf8).base64EncodedString().replacingOccurrences(of:"/",with:"_")
+        Self.key(for: bundle)
     }
     func collect() -> [String: Any] {
         live.removeAll(); apps.removeAll(); names.removeAll(); urls.removeAll()

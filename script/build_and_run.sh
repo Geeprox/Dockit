@@ -22,17 +22,19 @@ if [ "$MODE" = --package ]; then
   for arch in arm64 x86_64; do
     swift build -c release --arch "$arch"
     BIN="$(swift build -c release --arch "$arch" --show-bin-path)"
-    for tool in Dockit DockitTabs; do
+    for tool in Dockit DockitTabs DockitHook; do
       cp "$BIN/$tool" "$STAGE/$tool-$arch"
     done
   done
   lipo -create "$STAGE/Dockit-arm64" "$STAGE/Dockit-x86_64" -output "$C/MacOS/Dockit"
   lipo -create "$STAGE/DockitTabs-arm64" "$STAGE/DockitTabs-x86_64" -output "$C/Helpers/DockitTabs"
+  lipo -create "$STAGE/DockitHook-arm64" "$STAGE/DockitHook-x86_64" -output "$C/Helpers/DockitHook"
   cp dist/Dockit-IntelliJ.zip "$C/Resources/"
 else
   swift build
   BIN="$(swift build --show-bin-path)"
   cp "$BIN/Dockit" "$C/MacOS/Dockit"
+  cp "$BIN/DockitHook" "$C/Helpers/DockitHook"
   cp "$BIN/DockitTabs" "$C/Helpers/DockitTabs"
   if [ -f dist/Dockit-IntelliJ.zip ]; then cp dist/Dockit-IntelliJ.zip "$C/Resources/"; fi
 fi
@@ -55,8 +57,8 @@ cat > "$C/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleName</key><string>Dockit</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.8.0</string>
-<key>CFBundleVersion</key><string>8</string>
+<key>CFBundleShortVersionString</key><string>0.9.0</string>
+<key>CFBundleVersion</key><string>9</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>LSUIElement</key><true/>
@@ -64,6 +66,7 @@ cat > "$C/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+/usr/bin/codesign --force --options runtime --sign - "$C/Helpers/DockitHook"
 /usr/bin/codesign --force --options runtime --sign - "$C/Helpers/DockitTabs"
 /usr/bin/codesign --force --options runtime --sign - "$STAGE/Dockit.app"
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$STAGE/Dockit.app"
@@ -73,21 +76,21 @@ mv "$STAGE/Dockit.app" "$APP"
 if [[ "$STAGE" == "$PWD"/dist/.build.* ]]; then /bin/rm -rf "$STAGE"; fi
 case "$MODE" in
   --package)
-    for tool in "$APP/Contents/MacOS/Dockit" "$APP/Contents/Helpers/DockitTabs"; do
+    for tool in "$APP/Contents/MacOS/Dockit" "$APP/Contents/Helpers/DockitTabs" "$APP/Contents/Helpers/DockitHook"; do
       lipo "$tool" -verify_arch arm64 x86_64
       lipo -info "$tool"
       codesign -dvv "$tool"
     done
     plutil -lint "$APP/Contents/Info.plist"
-    ditto -c -k --keepParent "$APP" dist/Dockit-0.8.0-universal.zip
+    ditto -c -k --keepParent "$APP" dist/Dockit-0.9.0-universal.zip
     IMAGE="$(mktemp -d "$PWD/dist/.image.XXXXXX")"
     ditto "$APP" "$IMAGE/Dockit.app"
     ln -s /Applications "$IMAGE/Applications"
     if [ -f docs/INSTALL.md ]; then cp docs/INSTALL.md "$IMAGE/安装说明.txt"; fi
-    hdiutil create -ov -format UDZO -volname "Dockit 0.8" -srcfolder "$IMAGE" dist/Dockit-0.8.0-universal.dmg
-    hdiutil verify dist/Dockit-0.8.0-universal.dmg
+    hdiutil create -ov -format UDZO -volname "Dockit 0.9" -srcfolder "$IMAGE" dist/Dockit-0.9.0-universal.dmg
+    hdiutil verify dist/Dockit-0.9.0-universal.dmg
     if [[ "$IMAGE" == "$PWD"/dist/.image.* ]]; then /bin/rm -rf "$IMAGE"; fi
-    (cd dist && shasum -a 256 Dockit-0.8.0-universal.{dmg,zip} Dockit-IntelliJ.zip > SHA256SUMS)
+    (cd dist && shasum -a 256 Dockit-0.9.0-universal.{dmg,zip} Dockit-IntelliJ.zip > SHA256SUMS)
     ;;
   --build) echo "$APP";;
   --debug) lldb -- "$APP/Contents/MacOS/Dockit";;

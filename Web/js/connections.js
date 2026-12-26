@@ -33,12 +33,12 @@ function connectionsCard(){
    note('在 Mission Control 建好相邻桌面，启用 ⌃ ← 和 ⌃ → 快捷键。在程序坞分隔线上滚动一次，或点开滚轮再切换。')+
    (state.access?act('open','试切桌面','spaces','btn full'):connect('access','打开辅助功能设置'))
  }</div>`:'')+
- note('四项连接均可独立使用。按需在「OpenAI 智能」中配置标签分析。')
+ go('open','Qoder 与 Claude Code 许可提示','bell','pings')+note('连接均可独立使用。按需在「OpenAI 智能」中配置标签分析。')
 }
 function connectionsChanged(data){
  const old=state.idea;
  state.registered=data.registered;state.access=data.access;
- state.tabs=data.tabs;state.chromeConnected=!!data.tabs.length;
+ state.tabs=data.tabs;state.connection=data.connection;ticketCheck();updatePanel('ticket');state.chromeConnected=!!data.tabs.length;
  const badge=nodeFor('chrome')?.querySelector('.tab-count');
  if(badge){
   badge.textContent=data.tabs.length||'';badge.hidden=!data.tabs.length;

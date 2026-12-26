@@ -7,6 +7,7 @@ var targets: [Target] = [
     .testTarget(name: "DockitCoreTests", dependencies: ["DockitCore"])
 ]
 #if os(macOS)
+targets.append(.executableTarget(name: "DockitHook", dependencies: ["DockitCore"]))
 targets.append(.executableTarget(name: "Dockit", dependencies: ["DockitCore"]))
 #endif
 let package = Package(name: "Dockit", platforms: [.macOS(.v14)], targets: targets)

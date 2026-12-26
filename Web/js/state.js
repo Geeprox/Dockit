@@ -38,7 +38,7 @@ const fixed=id=>id==='finder';
 function enabled(p,mode=prefs.mode){
   if(fixed(p.id))return true;
   if(!p.modes.length)return false;
-  const hidden=mode==='all'&&['safari','figma','system','folder','mode','inbox'].includes(p.id);
+  const hidden=p.optional||mode==='all'&&['safari','figma','system','folder','mode','inbox'].includes(p.id);
   return arrangement(mode).visibility[p.id]??(!hidden&&p.modes.includes(mode))
 }
 function save(){
@@ -127,7 +127,7 @@ function activePlugins(){
     const limited=tray.reduce((sum,p)=>sum+(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79,0)>capacity;
     if(!limited){state.moreApps=[];return tray}
     let budget=capacity-1;
-    const priority=p=>fixed(p.id)||['chrome','idea','codex'].includes(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
+    const priority=p=>fixed(p.id)||p.optional||['chrome','idea','codex'].includes(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
     const kept=new Set();
     for(const p of [...tray].sort((a,b)=>priority(a)-priority(b))){
        const cost=(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79;

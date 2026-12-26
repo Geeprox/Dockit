@@ -2,7 +2,7 @@
 function menubar(){
  if(native)return;
  $('#bar').innerHTML=`<button data-action="menu" data-arg="dockit" aria-label="Dockit 菜单"><svg width="16" height="19" viewBox="0 0 24 26" fill="currentColor"><path d="M17.7 0c0 3.7-2.8 6.2-5.7 6.1C11.9 3.6 14.2.4 17.7 0ZM21 8.5c-4.1 2.3-3.4 8 1 9.5-1 3.1-3.5 7.1-5.7 7.1-1.5 0-2.4-.9-4.1-.9-1.6 0-3 .9-4.2.9C5.1 25.1 1 18.5 1 13.6 1 8.8 4 6 7.6 6c1.8 0 3.2 1.1 4.5 1.1C13.4 7.1 15 6 17 6c1.6 0 3 .8 4 2.5Z"/></svg></button>`+
- act('open','Dockit','settings','brand')+act('menu','工作模式','mode','')+act('open','接手','inbox','')+act('open','桌面','spaces','wide')+act('open','小组件','plugins','wide')+act('open','演示','demo','')+
+ act('open','Dockit','settings','brand')+act('menu','工作模式','mode','')+act('open','接手','inbox','')+act('open','桌面','spaces','wide')+act('open','卡片库','library','')+act('open','演示','demo','')+
  '<span class="spacer"></span>'+act('open',icon(modes[prefs.mode][1],15)+modes[prefs.mode][0],'mode','wide')+
  `<span class="status wide"><svg viewBox="0 0 28 14" width="26" height="14" fill="currentColor"><rect x="1" y="1" width="23" height="12" rx="3" stroke="currentColor" fill="none"/><rect x="3" y="3" width="17" height="8" rx="1.4"/><path d="M26 5q3 2 0 4"/></svg></span>
  <span class="status wide"><svg width="17" height="15" viewBox="0 0 20 16" stroke="currentColor" stroke-width="2.6" fill="none"><path d="M.9 5Q10-2 19.1 5M4 8.5Q10 4 16 8.5M7 12Q10 9.7 13 12M9.4 14.1h1.2"/></svg></span>
@@ -102,7 +102,7 @@ function onAction(action,arg,node){
    break;
  case 'tabs':service='chrome';show('connections','chrome');break;
  case 'tab':
-   if(native)post('openTab',{id:Number(arg),title:node.dataset.title});
+   if(native)post('openTab',{id:Number(arg),title:node.dataset.title,...(state.connection?{connection:state.connection}:{})});
    closePanel();break;
  case 'step':stepSpace(Number(arg));break;
  case 'item':if(!node?.classList.contains('source-icon')||Date.now()-lastDrag>250)itemAction(arg);break;
@@ -172,7 +172,7 @@ function onAction(action,arg,node){
  case 'reset':dismissModeNotice();state.focusUntil=0;prefs=restoreSettings({city:prefs.city,weatherEnabled:!!prefs.weatherEnabled,ai:prefs.ai,codex:prefs.codex,signals:prefs.signals,notifications:prefs.notifications});apply();toast('已恢复初始布局');break;
  case 'launchApp':case 'process':
    if(native){post('launch',{id:arg});closePanel()}else toast('桌面演示 · 打开'+(arg==='monitor'?'活动监视器':names(arg)));break;
- case 'task':state.task=Number(arg);show('task','codex');break;
+ case 'task':state.task=Number(arg);state.thread=state.codex.tasks[state.task]?.id;show('task','codex');break;
  case 'skyPreview':playSky();break;
  case 'moonPreview':moonrise(true);break;
  case 'timer':
@@ -231,11 +231,13 @@ function onAction(action,arg,node){
    else if(prefs.mode!=='design')show('context','figma');
    break;
  case 'accept':requestMode(arg);break;
+ default:deskAction(action,arg,node)
  }
 }
 document.addEventListener('click',e=>{
  if(swell.contains(e.target)&&!review.contains(e.target))return;
  const button=e.target.closest('button');if(button?.disabled)return;
+ if(button?.classList.contains('db-hit')&&Date.now()-lastDrag<250)return;
  if(button?.dataset.id){if(Date.now()-lastDrag>250)itemAction(button.dataset.id)}
  else if(button?.dataset.action)onAction(button.dataset.action,button.dataset.arg,button);
  else if(!e.target.closest('#panel,#fly,#dock'))closePanel()
@@ -271,6 +273,7 @@ window.addEventListener('resize',()=>{
 setInterval(()=>{
  updateTime();
  const now=Date.now();
+ ticketCheck();
  if(state.snooze.length)wakeReminders(now);
  if(routeNotices(now))refreshInbox();
  for(const t of rowsFor('now')){
@@ -298,7 +301,8 @@ if(native)post('ready');else{
  syncPeek(true);
  const previewRoute=()=>{
   const route=location.hash.slice(1);
-  if(route==='dials')show('dials');
+  if(!route||route==='work'||route==='cards'||desks[route]){workPreview();if(route==='cards'||desks[route])show(route==='cards'?'library':route)}
+  else if(route==='dials')show('dials');
   else if(['quiet','rush','focus','test'].includes(route))arbDemo(route);
   else if(route==='spaces')show('spaces');
   else if(route==='launch')welcome()
