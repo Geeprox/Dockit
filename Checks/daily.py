@@ -67,6 +67,9 @@ class Dock:
         self.close()
         assert self.page.evaluate("""!outputs.some(m=>['reminderConnect','connect','noteSave','warpChoose',
             'noteCopy','warpOpen','analyze','pairing','pinTools'].includes(m.action))""")
+        self.show('plugins')
+        expect(self.find('#panel [data-action=plugin]:is([data-arg=memo],[data-arg=due],[data-arg=warp])')).to_have_count(0)
+        self.send('warp',installed=True,position=None)
         self.show('library')
         expect(self.find('.db-extra .db-entry:visible')).to_have_count(0)
         self.find('.db-extra summary').click()
@@ -419,6 +422,7 @@ class Dock:
 
 def standalone(page,url):
     page.goto(url+'#daily')
+    expect(page.locator('#dock .brief-go, #dock .tab-count:visible')).to_have_count(0)
     expect(page.locator('#dock :is(.id-memo,.id-due,.id-warp,.id-ticket,.id-repos,.id-shelf)')).to_have_count(0)
     assert page.evaluate("['finder','chrome','idea','codex','clock'].every(id=>nodeFor(id))")
     page.evaluate("Object.assign(arrangement().visibility,{memo:true,due:true,warp:true});renderDock()")

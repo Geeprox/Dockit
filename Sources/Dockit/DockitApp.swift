@@ -26,6 +26,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private var hasMemoDraft = false
     private var collecting = false
     private var tabRequest: UUID?
+    private var requestedPage: (token: UUID, connection: UUID)?
     private var tabIntent: UUID?
     private var selection = UUID()
     private var takeReceipt: (selection: UUID, nonce: String)?
@@ -483,7 +484,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         let previous = rhythm
         let available = !asleep && !inactive
         rhythm = WorkMoment.classify(
-            sinceInput:min(idle(.keyDown),idle(.leftMouseDown),idle(.rightMouseDown),idle(.scrollWheel)),
+            sinceInput:NSEvent.pressedMouseButtons != 0 ? 0 : min(idle(.keyDown),idle(.leftMouseDown),idle(.rightMouseDown),idle(.scrollWheel)),
             sinceMovement:idle(.mouseMoved),sinceSwitch:now - switchedAt,available:available)
         if rhythm == .away && previous != .away {
             settle?.cancel()
@@ -694,9 +695,15 @@ final class DockitApp: NSObject, NSApplicationDelegate {
               let receipt = try? JSONSerialization.jsonObject(with:bytes) as? [String:Any],
               receipt["ticket"] as? String == pending.uuidString else { return }
         tabRequest = nil
+        let confirmed = requestedPage
+        requestedPage = nil
         guard let token = tabIntent, token == selection else { return }
         let ok = receipt["ok"] as? Bool == true
         acknowledge(token, ok)
+        if ok, let confirmed {
+            visits.confirmed(token:confirmed.token,connection:confirmed.connection)
+            if !latest.isEmpty { reconcile(context()) }
+        }
         if !ok { clearReturn(); toast("标签页已变更，请重新选择。") }
     }
     // Verify a live task or a user-selected thread still listed by the local
@@ -772,6 +779,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         do {
             try data.write(to:url,options:.atomic)
             tabRequest = ticket
+            requestedPage = tab.token.map { ($0, browser.connection) }
             tabIntent = token
             // The extension focuses the confirmed tab itself. Activating Chrome
             // here could first show an unrelated window, even if the tab is gone.
@@ -781,6 +789,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 self.syncConnections()
                 guard self.tabRequest == ticket else { return }
                 self.tabRequest = nil
+                self.requestedPage = nil
                 guard self.selection == token else { return }
                 self.acknowledge(token, false)
                 self.clearReturn()

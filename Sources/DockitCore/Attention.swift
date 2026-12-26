@@ -50,6 +50,12 @@ public struct BrowserVisits {
     public private(set) var seen: Set<UUID> = []
     public init() {}
 
+    // A matching success receipt is stronger evidence than a short visit.
+    public mutating func confirmed(token: UUID, connection: UUID) {
+        guard self.connection == connection else { return }
+        seen.insert(token)
+    }
+
     @discardableResult
     public mutating func observe(_ snapshot: Snapshot?, chromeFront: Bool, now: TimeInterval) -> Bool {
         if snapshot?.connection != connection || snapshot?.automatic != true {
@@ -157,16 +163,18 @@ public struct DecisionBoard {
                 fresh.append(c)
             }
         }
-        let ranked = { (rows: [Candidate]) -> [Candidate] in
-            rows.sorted { lhs, rhs in
-                func rank(_ c: Candidate) -> Int {
-                    if c.kind == "app.needsInput" || c.kind == "app.failed" { return 0 }
-                    return c.deadlineUnix == nil ? 2 : 1
-                }
-                return rank(lhs) < rank(rhs)
-            }
+        // A verified blocker or deadline must not sit behind eight batches
+        // of reading material when Chrome restores an entire window.
+        func rank(_ c: Candidate) -> Int {
+            if c.kind == "app.needsInput" || c.kind == "app.failed" { return 0 }
+            if c.deadlineUnix != nil { return 1 }
+            return c.tab == nil ? 2 : 3
         }
-        let items = ranked(fresh) + ranked(revisit) + others
+        let items = (fresh + revisit).sorted { lhs, rhs in
+            if rank(lhs) != rank(rhs) { return rank(lhs) < rank(rhs) }
+            if let a = live.tabOrder[lhs.id], let b = live.tabOrder[rhs.id] { return a < b }
+            return false
+        } + others
         let needsMode = allowEmpty && (lastModeInput?.front != live.front || lastModeInput?.mode != live.mode)
         guard !items.isEmpty || needsMode || manual else { return nil }
         let limit = manual ? Intelligence.maxBatch : 32

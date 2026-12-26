@@ -23,13 +23,16 @@ public struct Context: Equatable {
     public let front, mode: String
     public let candidates: [Candidate]
     public let work: WorkSignals
+    // Local sort order only. Keep recent changes ahead of a large backlog.
+    let tabOrder: [String: Int]
     public init(front: String, mode: String, candidates: [Candidate], work: WorkSignals = .init()) {
         self.work = work
         self.front = String(front.prefix(80))
         self.mode = Intelligence.modes.contains(mode) ? mode : "all"
         var seen = Set<String>()
-        self.candidates = Array(candidates.filter { seen.insert($0.id).inserted }
-            .sorted { $0.id < $1.id }.prefix(Snapshot.limit + 33))
+        let unique = candidates.filter { seen.insert($0.id).inserted }
+        self.tabOrder = Dictionary(uniqueKeysWithValues:unique.filter { $0.tab != nil }.enumerated().map { ($0.element.id, $0.offset) })
+        self.candidates = Array(unique.sorted { $0.id < $1.id }.prefix(Snapshot.limit + 33))
     }
 }
 
@@ -204,7 +207,8 @@ public enum Intelligence {
                 lane = "quiet"
                 reason = "任务已完成，无需操作。"
             } else if let action, let urgent, priority != nil, let delivery {
-                if actionable && (urgent >= 0.80 || delivery == .pause || delivery == .change) {
+                let worthwhile = (priority ?? 0) >= 1.5 && (delivery == .pause || delivery == .change)
+                if actionable && (urgent >= 0.80 || worthwhile) {
                     lane = "now"
                     switch delivery {
                     case .pause: reason = "需要你操作，等手头输入告一段落时提醒。"

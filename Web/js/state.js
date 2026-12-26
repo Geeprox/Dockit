@@ -60,7 +60,7 @@ const sample=n=>Array.from({length:n},(_,i)=>[32,29,30,27,25,38,34,41,36,30,32,4
 const state={
   overlays:native?[]:[{overlayApp:'idea',progress:63,value:'构建中'}],loadSamples:new Map(),
   art:{}, running:native?[]:['finder','chrome','figma','codex','messages'], extras:[],moreApps:[],external:[],
-  queue:native?[]:demoQueue(),snooze:[],dismissed:new Set(), codex:native?{tasks:[]}:demoCodex(),
+  queue:[],snooze:[],dismissed:new Set(), codex:native?{tasks:[]}:demoCodex(),
   cpu:native?null:23,mem:native?null:67,history:native?[]:sample(40),
   hot:[], top:native?[]:[{name:'Google Chrome',cpu:18,mem:3.4,id:'chrome'},{name:'IntelliJ IDEA',cpu:36,mem:1.8,id:'idea'},{name:'Codex',cpu:21,mem:1.1,id:'codex'}],
   weather:native?null:{temp:23,code:1,rain:24,high:26,low:17,city:'上海',sample:true,wind:9,humidity:64,time:'16:00',day:1,

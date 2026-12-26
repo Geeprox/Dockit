@@ -108,7 +108,7 @@ body #panel[data-name=codex] .run-list .run-row .task:is(:hover,:focus-visible):
 .judge-art .small-icon{grid-area:1 / 1}
 .judge-art .small-icon:not(:only-child){width:22px;height:22px;translate:-6px -5px}
 .judge-art .small-icon+.small-icon{translate:6px 6px}
-#panel[data-name=ai] .judge-link{font-size:12px;margin:0 0 4px 51px}
+#panel[data-name=ai] .judge-link{display:flex;font-size:12px;margin:0 0 4px 51px}
 .judge-extra{margin:10px 0 0;border-top:1px solid var(--db-edge)}
 .judge-extra summary{font-size:13px;color:var(--db-ink);font-weight:510;padding:11px 2px;cursor:pointer}
 #panel[data-name=ai] .db-footer{border-top:1px solid var(--db-edge);margin-top:0;padding-top:10px;justify-content:flex-end;gap:12px}

@@ -1,5 +1,7 @@
 # 提醒事项
 
+这是可选扩展。打开「卡片库 → 更多工具」，点加号加入当前模式。
+
 首次使用时，点「连接提醒事项」才会请求系统授权。macOS 14 及更新版本的 [EventKit 要求完全访问提醒事项](https://developer.apple.com/documentation/eventkit/ekeventstore/requestfullaccesstoreminders(completion:))，权限包括读写。EventKit 返回未完成的提醒，Dockit 只检查完成状态和截止日期，并读取入选条目的标题。勾选、编辑和删除都要在系统「提醒事项」内操作。
 
 ## 如何看卡片

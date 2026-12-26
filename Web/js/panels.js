@@ -109,7 +109,7 @@ function modesCard(){
    toggle('toggle','跟随智能建议切换',prefs.auto,'auto')+note(native?'开启智能分析后才会自动切换。':'在演示菜单中体验工作状态变化。')
 }
 function pluginsCard(){
- const list=[...plugins.values()].filter(p=>p.modes.length&&p.id!=='more');
+ const list=[...plugins.values()].filter(p=>p.modes.length&&p.id!=='more'&&(!dailyBundles[p.id]||enabled(p)));
  return head(modes[prefs.mode][0]+'布局',native?round('addApp','plus','添加应用'):'',icon('widgets',22))+
  go('open','卡片库','widgets','library')+note('布局只影响当前模式。右键单个组件可调整宽度。')+dialSwitch()+
  list.map(p=>toggle('plugin',p.name,enabled(p),p.id,fixed(p.id))).join('')+
@@ -127,18 +127,20 @@ function aiCard(){
  const first=prefs.aiTabs==null&&prefs.aiApps==null&&!prefs.ai&&!prefs.signals&&!prefs.notifications;
  const status=state.automatic?(state.tabTotal>state.tabs.length?'自动发现 · '+state.tabs.length+'/'+state.tabTotal:'自动发现 · '+state.tabs.length+' 页'):
    state.chromeConnected?'手选模式':'未连接';
- const current=state.aiOffline?'等待重试':prefs.ai&&state.hasKey?(enabled?'自动判断中':'未选择来源'):'自动判断已关';
+ const current=prefs.ai&&state.aiOffline?'等待重试':prefs.ai&&state.hasKey?(enabled?'自动判断中':'未选择来源'):'自动判断已关';
  const detail=esc(state.aiStatus||'OpenAI Decisions · '+state.model);
  const options=(id,title,description,on,artwork)=>`<button class="judge-opt" data-action="toggle" data-arg="${id}" role="switch" aria-checked="${on}">
     <i class="judge-art">${artwork}</i><span>${title}<small>${esc(description)}</small></span><i class="switch ${on?'on':''}"></i></button>`;
+ const connected=[prefs.codex?'Codex 已连接':'Codex 未连接',state.idea?'已收到构建事件':'等待构建'].join(' · ');
  const key=state.hasKey?act('key','更换密钥','','db-text')+act('forget','移除','','db-text'):'';
  const primary=!state.hasKey?act('key',icon('lock',15)+'设置 OpenAI API 密钥','','btn primary full'):first?
   act('smartStart','启用两项来源并自动判断','','btn primary full'):toggle('toggle','自动判断何时提醒',prefs.ai,'ai',!enabled&&!prefs.ai);
  return heading+
   `<section class="judge-overview"><div><strong>${current}</strong><span>${workCaption()}</span></div><p role="status">${detail}</p></section>`+
   `<section class="judge-choices">${options('aiTabs','Chrome 标签标题',status+(legacy?' · 仅旧版手选可分析':''),tabs,brandIcon('chrome'))}
-    ${options('aiApps','Codex 与 IntelliJ','任务数、等待输入、构建状态',apps,brandIcon('codex')+brandIcon('idea'))}</section>`+
+    ${options('aiApps','Codex 与 IntelliJ',apps?connected:'任务数、等待输入、构建状态',apps,brandIcon('codex')+brandIcon('idea'))}</section>`+
   (state.automatic?'':act('tabSettings','在 Chrome 开启自动发现'+icon('right',13),'','db-text judge-link'))+
+  (apps&&(!prefs.codex||!state.idea)?act('open','检查应用连接'+icon('right',13),'connections','db-text judge-link'):'')+
   (legacy?note('旧版手选标题仍可参与判断。自动发现的标题需单独开启。'):'')+
   note('按用量计费。发送所选来源、前台应用名、工作模式、当地时间和操作阶段。标题可能含隐私。不会读取网页正文、按键内容或截图。')+
   primary+
@@ -199,7 +201,7 @@ function cardHTML(name){
   }
   case 'handoff':{
     const t=state.handoff;
-    return head(t.label,'',brandIcon(t.app))+'<h3>'+esc(t.title)+'</h3>'+note(t.reason)+row('已定位',esc(t.target||t.label))+note('演示会定位到对应任务。真实确认操作留在来源应用中。')+act('returnApp','回到 IntelliJ IDEA','','btn primary full')+act('open','其他提醒','inbox','btn full')
+    return head(t.label,'',brandIcon(t.app))+'<h3>'+esc(t.title)+'</h3>'+note(t.reason)+row('已定位',esc(t.target||t.label))+note('演示会定位到对应任务。真实确认操作留在来源应用中。')+act('returnApp','回到 '+esc(t.origin||'IntelliJ IDEA'),'','btn primary full')+act('open','其他提醒','inbox','btn full')
   }
   case 'launch':return head('查找应用','',icon('search'))+'<input class="search" id="search" placeholder="输入应用或组件名称" aria-label="查找应用"><div id="results">'+results('')+'</div>';
   default:return head('Dockit');

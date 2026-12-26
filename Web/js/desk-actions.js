@@ -343,6 +343,10 @@ function workPreview(reset=false,day=false){
  if(native)return;
  if(reset)closePanel();
  state.automatic=true;
+ if(day){
+  state.queue=[];arrivals.clear();state.snooze=[];state.dismissed.clear();mutedPeek='';
+  state.codex=demoCodex()
+ }
  state.tabs=[{id:5,title:'Dockit · Pull requests',active:false},{id:8,title:'AppKit · Apple Developer',active:true}];
  state.connection='preview';
  state.codex.tasks.forEach((t,i)=>{t.id='demo-'+i});
@@ -362,6 +366,6 @@ function workPreview(reset=false,day=false){
   Object.assign(arrangement().visibility,{memo:false,due:false,warp:false,ticket:!day,weather:!day,shelf:!day,repos:!day,chrome:true,codex:true,idea:true});
   prefs.workshop=preset
  }
- desk.ticket={kind:'tab',ref:5,name:state.tabs[0].title,app:'chrome',connection:state.connection,since:Date.now()-180000,id:'preview-tab'};
+ desk.ticket=day?null:{kind:'tab',ref:5,name:state.tabs[0].title,app:'chrome',connection:state.connection,since:Date.now()-180000,id:'preview-tab'};
  renderDock();menubar()
 }

@@ -98,7 +98,7 @@ function onAction(action,arg,node){
  if(action!=='menu')closeFly();
  if(rehearsal&&!['scene','playStory'].includes(action)){
   stopStory();
-  if(['replay','dailyDemo','workDemo','previewTabs','mode','demoReset','attentionDemo'].includes(action))closeStory()
+  if((['replay','dailyDemo','workDemo','previewTabs','mode','demoReset','attentionDemo','build','demoFocus','context'].includes(action)||action==='open'&&['demo','library','settings','mode','spaces','launch'].includes(arg)))closeStory()
  }
  switch(action){
  case 'attentionDemo':startStory();break;
@@ -159,7 +159,7 @@ function onAction(action,arg,node){
   break;
  case 'returnApp':
   if(native)post('returnApp',{token:arg});
-  else{closePanel();toast('演示 · 已回到 IntelliJ IDEA')}
+  else{closePanel();toast('演示 · 已回到 '+(state.handoff?.origin||'IntelliJ IDEA'))}
   clearReturn();break;
  case 'welcome':closePanel();welcome();break;
  case 'build':
@@ -255,7 +255,7 @@ function onAction(action,arg,node){
     state.dismissed.add(keyOf(t));
     if(action==='dismiss'){refreshInbox(true);break}
     foldReview(true);
-    state.handoff=t;show('handoff',t.app);offerReturn('IntelliJ IDEA')
+    state.handoff={...t,origin:rehearsal&&rhythm.front==='codex'?'Codex':'IntelliJ IDEA'};show('handoff',t.app);offerReturn(state.handoff.origin)
    }
    refreshInbox(true);
    if(plan)showRecall(t,plan.until);

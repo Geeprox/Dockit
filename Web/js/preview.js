@@ -31,7 +31,7 @@ function startStory(){
  if(state.review)foldReview(true);
  closePanel();closeFly();clearReturn();
  if(!rehearsal){
-  const fields=['queue','snooze','dismissed','codex','tabs','connection','automatic','running','focusUntil','overlays','idea','peek','tabTotal'];
+  const fields=['handoff','queue','snooze','dismissed','codex','tabs','connection','automatic','running','focusUntil','overlays','idea','peek','tabTotal'];
   rehearsal={prefs, ticket:desk.ticket,rhythm:{...rhythm},
    state:Object.fromEntries(fields.map(k=>[k,state[k]]))};
   prefs=restoreSettings({finish:prefs.finish,motion:prefs.motion,size:prefs.size,peek:true});

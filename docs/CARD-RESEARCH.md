@@ -6,6 +6,12 @@
 
 **已有能力**　[主程序](../Sources/Dockit/DockitApp.swift)有 15 秒应用级返回和相邻桌面切换。[Chrome](../Extensions/Chrome/worker.js)可聚焦主动授权的标签。[IDEA](../Extensions/IntelliJ/src/app/dockit/idea/BuildListener.java)按进程合并构建。[Codex](../Sources/DockitCore/Signals.swift)可读额度及部分本机任务事件。[最近下载](../Sources/Dockit/Tools.swift)按需列出五个文件，支持在访达中选中。系统监控能指出负载来源，无法据此判断任务卡住。
 
+## 0.10 的取舍
+
+当前开发组合只补齐访达、Chrome、IntelliJ 和 Codex 中缺失的入口。备忘录速记、提醒事项、Warp 移到「卡片库 → 更多工具」。把文件夹交给终端仍可选，只有主动加入 Warp 卡片后才会出现附加按钮。下表与配合方式记录的是 0.9 已实现的能力，保留作为实现和回归测试依据。
+
+[Chrome 的可选权限](https://developer.chrome.com/docs/extensions/reference/api/permissions)用于自动获得普通网页标题与活动状态。[标签接口](https://developer.chrome.com/docs/extensions/reference/api/tabs)可以回到具体标签。应用侧重新核实连接与文档。具体排序、时机、传输范围见[判断规则](DECISIONS.md)。
+
 ## 0.9 预览已实现的范围
 
 | 用户动作 | 证据和可返回的目标 | 不能保证的部分 |

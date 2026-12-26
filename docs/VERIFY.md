@@ -1,4 +1,4 @@
-# Dockit 0.9 验证说明
+# Dockit 0.10 验证说明
 
 ## 已执行
 
@@ -6,12 +6,15 @@
 
 | 检查 | 结果与限制 |
 | --- | --- |
-| `swift test -j 4` | Linux 上 91 项通过，含备忘录回执与拖入、提醒跨天与时区、Warp 目录、会话多批追加、半行、轮次切换、日志替换与过期，另测项目、许可、应用往返、模型请求和静默约束 |
-| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51948922264) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51948931967) 测试构建分别通过了 92 项 Swift 测试，包含 macOS 专项。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后九张卡片的高度测量。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
+| `swift test -j 4` | Linux 上 101 项通过，含自动发现与手选的授权边界、候选排序、模型返回的紧急度和打扰时机、过期请求、静默约束、项目、许可及自选卡片 |
+| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51957438708) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51957447255) 首轮接手构建分别通过了 100 项 Swift 测试，包含 macOS 专项。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后原生 WebKit 中的卡片等高与提示出现前后宽度检查。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
 | `python3 Checks/native_bridge.py` | 隔离目录中的 DockitTabs 通过模拟 Chrome 消息、连接隔离、标题变更、一次性切换和回执检查 |
+| `node Checks/chrome.mjs` | 模拟 Chrome 标签、授权和窗口事件，运行真实扩展后台与已编译的本机桥。覆盖同名标签、排除站点、撤权、切换失败和候选数上限 |
+| `python3 Checks/popup.py` | 用模拟扩展接口打开实际弹窗，在 Chromium / WebKit 中检查首次拒绝、再授权、站点排除和关闭 |
+| `python3 Checks/attention.py` | 自动来源授权、分级、输入与暂停、切换、专注、四场景演示及按键接手 |
 | `python3 Checks/browser.py` | 源码网页通过接手、暂缓、唤回、返回、热度、天气、表盘、桌面和模拟原生消息检查。模拟 23 个入口在 1200 至 2560 点宽的显示区域间切换，检查主入口、溢出列表与卡片高度 |
 | `python3 Checks/workbench.py` | 九张卡片与八种视口、应用匹配与独立授权、项目简称与各自编辑器、文件操作、历史筛选、回程签时钟、失效和重连 |
-| `python3 Checks/daily.py` | 日常开发组合、撤销、速记来源与回执、粘贴容量、首行空行、选区与滚动位置、系统授权状态、目录 ID、Chrome 标题筛选与重连、Codex 双窗口与原位留签。4 种窗口宽度下共 36 次按下与抬起之间的目标变更 |
+| `python3 Checks/daily.py` | 四款开发应用组合、折叠工具、撤销、速记来源与回执、粘贴容量、首行空行、选区与滚动位置、系统授权状态、目录 ID、Chrome 标题筛选与重连、Codex 双窗口与原位留签。4 种窗口宽度下共 36 次按下与抬起之间的目标变更 |
 | `python3 Checks/targets.py` | 先把指针放在实际坐标，插入不同的应用、采样或回执后再按下或抬起。检查误点、焦点、拖动中退出、旧请求和失败重试 |
 | 独立 HTML | Chromium 在回环地址、WebKit 通过 `file://` 直接读取导出文件，分别运行同组检查。无脚本错误、控制台错误或意外网络请求。此项不覆盖 macOS 双击文件的系统行为 |
 | 视觉与动作 | 见[视觉验收](../design-qa.md)。常规动效截图与减少动态效果下的操作测试分别检查 |
@@ -20,19 +23,22 @@
 
 ## 复现
 
-安装 Swift、Python 3、Playwright 及 Chromium 后在仓库根目录运行。使用系统 Chromium 时应能在命令行找到 `chromium`。也可运行 `python3 -m playwright install chromium` 安装 Playwright 的浏览器。
+安装 Swift、Node.js 20 或更高版本、Python 3、Playwright 及 Chromium 后在仓库根目录运行。使用系统 Chromium 时应能在命令行找到 `chromium`。也可运行 `python3 -m playwright install chromium` 安装 Playwright 的浏览器。
 
 ```sh
 swift test -j 4
 swift build --product DockitTabs
 python3 Checks/native_bridge.py
+node Checks/chrome.mjs
+python3 Checks/popup.py
+python3 Checks/attention.py
 python3 Checks/browser.py
 python3 Checks/workbench.py
 python3 Checks/targets.py
 python3 Checks/daily.py
 ```
 
-独立文件可以放进单独的临时目录，避免意外提供其他文件。启动下面的服务器后，在另一终端分别给上面四个浏览器测试追加参数 `http://127.0.0.1:8774/`，结束后在服务器终端按 Control-C。
+独立文件可以放进单独的临时目录，避免意外提供其他文件。启动下面的服务器后，在另一终端分别给上面五个浏览器测试（从 `attention.py` 到 `daily.py`）追加参数 `http://127.0.0.1:8774/`，结束后在服务器终端按 Control-C。
 
 ```sh
 preview="$(mktemp -d)"
@@ -47,7 +53,7 @@ python3 -m playwright install webkit
 preview="$(mktemp -d)"
 python3 script/export_local.py "$preview/index.html"
 url="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().as_uri())' "$preview/index.html")"
-for test in daily workbench targets browser; do
+for test in attention daily workbench targets browser; do
   DOCKIT_BROWSER=webkit python3 "Checks/$test.py" "$url" || exit 1
 done
 ```
@@ -58,11 +64,13 @@ done
 2. 依次检查 1×、2×、缩放显示与两台显示器。测试跨空间、全屏视频、唤醒和显示器断开。当前实现选用系统屏幕列表的第一块屏幕。切换桌面只发送相邻方向。关闭辅助功能权限、禁用相关快捷键和抵达边界时都不应显示假成功。
 3. 安装随包插件，在 IDEA 中尝试构建、取消和失败。再单独给有测试数据的应用写入 [idea.json](../Examples/idea.json)，变化至 100 后移除。试错误文件名、过期事件、应用退出。核对真实图标、菜单和焦点是否保持。
 4. 连接测试 Codex 客户端。核对使用窗口、周上限、未知态和过期态。禁用后确认读取停止。触发连续三次单核 CPU ≥ 90% 或归并内存 ≥ 4 GiB 的采样，检查曲线出现、恢复、Option 对比和单击启动。
-5. 使用专门的 Chrome 测试页。指定两个同名标签，只授权其中一个。测试改标题、移动到另一窗口、取消授权和重启扩展。关闭插件状态和通知标题，确认模型请求体没有相应字段。
+5. 使用专门的 Chrome 测试页。在手选模式只关注一个同名标签，再开启自动发现，核对已有、新开、排除站点、无痕和内部页。测试改标题、移动到另一窗口、撤销授权和重启扩展。在「智能接手」单独关闭 Chrome 来源，核对请求体不含浏览器标题。
 6. 在同意 API 计费后再用专用密钥手动分析合成数据。核对拒答、超时、请求期间切换应用、短时间连续事件、清除密钥与重启。查看 API 耗时，另计从事件发生到接手位可点的时长。
 7. 最后测试可选的「替换系统程序坞」。先确认能用菜单栏退出。比较勾选前、取消后、正常退出后、异常退出后和重新启动后的设置。若原设置未恢复，先停止测试。
 
-### 新卡片场景
+### 自选卡片场景
+
+全新安装时核对推荐组合中不出现速记、提醒事项和 Warp。手动添加后再升级，核对原布局保留。
 
 - **备忘录**　分别拖一条网页链接和一段选中的报错到卡面和已展开的编辑框。用中文输入法，选中文字后粘贴超长内容并取消分享。确认旧稿完整、剪贴板不被主动改写。检查系统分享缺失时的复制并打开入口。带着草稿从菜单栏退出并选择「回到速记」，核对光标、选区和滚动位置。清空后再从菜单栏退出应直接关闭。
 - **提醒事项**　测试拒绝、重新授权、外部勾选、断开、跨天、唤醒和撤销权限。今天全天与明天零点的提醒同时到期时，先显示今天。检查标题只在展开时显示。

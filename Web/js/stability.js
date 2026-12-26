@@ -121,6 +121,13 @@ function preserveReview(){
  if(!receivingLive||!interacting(review))return false;
  held.review=true;
  const live=new Set(state.queue.map(keyOf));
+ for(const row of review.querySelectorAll('.deferred-row')){
+  const id=row.querySelector('[data-action=wake]')?.dataset.arg;
+  if(state.snooze.some(s=>s.t.id===id))continue;
+  row.querySelector('strong').textContent='来源已变化';
+  row.querySelector('small').textContent='';
+  for(const b of row.querySelectorAll('button'))b.disabled=true
+ }
  for(const row of review.querySelectorAll('article[data-identity]')){
   const valid=live.has(row.dataset.identity);
   row.classList.toggle('unavailable',!valid);

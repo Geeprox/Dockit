@@ -89,6 +89,8 @@ final class AttentionTests: XCTestCase {
         XCTAssertEqual(try response("immediate",confidence:0.69).delivery,.inbox)
         XCTAssertEqual(try response("immediate",urgent:0.79).lane,"later")
         XCTAssertEqual(try response("pause",urgent:0.64).lane,"now")
+        XCTAssertEqual(try response("pause",urgent:0.64,priority:1.49).lane,"later")
+        XCTAssertEqual(try response("change",urgent:0.21,priority:1.5).lane,"now")
         XCTAssertEqual(try response("change",urgent:0.1).delivery,.change)
         XCTAssertEqual(try response("pause",action:0.84).lane,"later")
         XCTAssertThrowsError(try response("later"))
@@ -174,6 +176,34 @@ final class AttentionTests: XCTestCase {
         XCTAssertEqual(b.prune(empty),[same.id])
         XCTAssertFalse(b.accept(result(c),from:c,live:empty))
         XCTAssertTrue(b.notices.isEmpty)
+    }
+
+    func testRecentPagesAndConfirmedBlockersGoFirst() throws {
+        let policy = SourcePolicy(titles:true,apps:true,codex:false)
+        let tabs = (1...100).reversed().map { Tab(id:$0, title:"Page \($0)", token:UUID()) }
+        let snapshot = Snapshot(tabs, automatic:true)
+        let full = policy.context(front:"IDE",frontID:"idea",mode:"dev",browser:snapshot,tasks:[],build:failed,widgets:[])
+        let first = Context(front:"Original",mode:"dev",candidates:full.candidates.filter { $0.kind == "app.failed" })
+        var board = DecisionBoard()
+        XCTAssertTrue(board.accept(result(first),from:first,live:first))
+        let batch = try XCTUnwrap(board.batch(full,manual:false))
+        XCTAssertEqual(batch.candidates.count,32)
+        XCTAssertTrue(batch.candidates.contains(first.candidates[0]))
+        XCTAssertEqual(batch.candidates.compactMap(\.tab?.id).sorted(), Array(70...100))
+        let json = try XCTUnwrap(Intelligence.request(key:"test",context:batch).httpBody)
+        XCTAssertFalse(String(decoding:json,as:UTF8.self).contains("tabOrder"))
+    }
+
+    func testSuccessReceiptIsBoundToTheBrowserSession() {
+        var visits = BrowserVisits()
+        let s = Snapshot([page],automatic:true)
+        visits.observe(s,chromeFront:false,now:0)
+        visits.confirmed(token:page.token!,connection:UUID())
+        XCTAssertTrue(visits.seen.isEmpty)
+        visits.confirmed(token:page.token!,connection:s.connection)
+        XCTAssertTrue(visits.seen.contains(page.token!))
+        visits.observe(Snapshot([page],automatic:true),chromeFront:true,now:1)
+        XCTAssertTrue(visits.seen.isEmpty)
     }
 
     func testBudgetSurvivesDiscardAndRefills() {
