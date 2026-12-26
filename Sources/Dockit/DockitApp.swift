@@ -23,6 +23,13 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private var timer: Timer?
     private var replaceItem: NSMenuItem!
     private var collecting = false
+    private var tabRequest: UUID?
+    private var observedTabs: Snapshot?
+    private var lastConnectionState = Data()
+    private var refreshPending = false
+    private var sessions: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")
+    }
     private var gate = DecisionGate()
     private var inFlight: Task<Void,Never>?
     private var revision = 0
@@ -48,7 +55,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         status.button?.image = NSImage(systemSymbolName:"water.waves", accessibilityDescription:"Dockit")
         status.button?.toolTip = "Dockit"
         let menu = NSMenu()
-        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("小组件与应用","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
+        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("应用连接…","connections"),("小组件与应用","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
             let item = menu.addItem(withTitle:label,action:#selector(reveal(_:)),keyEquivalent:id == "settings" ? "," : "")
             item.representedObject = id; item.target = self
         }
@@ -140,6 +147,21 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             }
             if invalidate { resetAnalysis() }
             enqueue()
+        case "connect":
+            do {
+                switch obj["service"] as? String {
+                case "chrome": toast(try Connectors.prepareChrome())
+                case "idea": try Connectors.revealPlugin()
+                case "codex": if flags.codex { codex.refresh(manual:true); tick() }
+                case "access": Connectors.accessibility()
+                default: return
+                }
+                syncConnections()
+            } catch { toast("无法准备连接文件，请检查 Dockit 安装位置及写入权限。") }
+        case "openTab":
+            if let id = obj["id"] as? Int, let title = obj["title"] as? String {
+                focusTab(id:id,title:title)
+            }
         case "key","forget":updateKey(action == "forget")
         case "analyze":analyze(manual:true)
         case "take":if let id = obj["id"] as? String { focus(id) }
@@ -152,7 +174,11 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             clearReturn()
         case "space":
             if let direction = obj["direction"] as? Int { stepSpace(direction) }
-        case "launch":if let id = obj["id"] as? String { apps.activate(id) }
+        case "launch":
+            if let id = obj["id"] as? String {
+                if id == "codex", apps.urls[id] == nil { toast("未找到 Codex 桌面应用，请在原来的终端继续。") }
+                else { apps.activate(id) }
+            }
         case "downloads":
             guard !loadingDownloads else { return }
             loadingDownloads = true
@@ -192,7 +218,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private func stepSpace(_ direction:Int) {
         guard spaceRequest == nil, direction == -1 || direction == 1 else { return }
         guard CGPreflightPostEventAccess() else {
-            surface.send("spaceResult",["text":"需开启辅助功能权限"])
+            surface.send("spaceResult",["text":"点此允许辅助功能","access":false])
             toast("请在系统设置的「隐私与安全性 → 辅助功能」中允许 Dockit，或使用 Control + 方向键。")
             return
         }
@@ -221,16 +247,19 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         surface.send("spaceResult",["ok":true,"direction":request.direction,"text":"桌面已切换"])
     }
     private func tick() {
-        guard !collecting else { return }
+        guard !collecting else { refreshPending = true; return }
         collecting = true
         surface.send("apps",apps.collect())
-        let appMap = apps.apps, track = flags.codex
+        syncConnections()
+        let appMap = apps.apps, track = flags.codex, root = sessions
         Task {
             let sample = await Task.detached(priority:.utility) {
-                let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")
-                return (Probes.processes(), Probes.memory(), track ? Activity.recent(in:root) : [], Probes.widgets(), Snapshot.read() != nil)
+                return (Probes.processes(), Probes.memory(), track ? Activity.recent(in:root) : Activity(), Probes.widgets())
             }.value
-            defer { collecting = false }
+            defer {
+                collecting = false
+                if refreshPending { refreshPending = false; tick() }
+            }
             let visible = sample.3.map { widget -> [String:Any] in
                 var copy = widget
                 if widget["presentation"] as? String == "overlay",
@@ -240,16 +269,22 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 }
                 return copy
             }
-            var payload: [String:Any] = ["external":visible,"chromeConnected":sample.4]
+            var payload: [String:Any] = ["external":visible]
             if let ps = sample.0 {
                 meter.sample(ps,apps:appMap,cores:ProcessInfo.processInfo.activeProcessorCount)
                 payload["top"] = meter.top.map(\.payload)
                 payload["hot"] = meter.hot;payload["cpu"] = meter.cpu
                 payload["mem"] = sample.1
             }
-            var usage: [String:Any] = ["tasks":flags.codex ? sample.2 : [], "error":codex.status,
-                                      "status":"仅统计最近 10 分钟仍有事件且可确认启动的本机任务"]
-            if flags.codex, let snapshot = codex.snapshot, !snapshot.stale {
+            let activity = flags.codex && track ? sample.2 : Activity()
+            var usage: [String:Any] = ["tasks":activity.tasks, "error":codex.status,
+                                      "status":"仅统计近 10 分钟能确认起止状态的本机任务"]
+            let liveUsage = codex.snapshot.flatMap { value in
+                !value.stale && value.windows.contains(where:{ $0.id == "codex.primary" && !$0.expired }) ? value : nil
+            }
+            if flags.codex, let snapshot = liveUsage ?? activity.quota, !snapshot.stale {
+                usage["source"] = snapshot.source
+                usage["recorded"] = snapshot.recordedAt.timeIntervalSince1970
                 let primary = snapshot.windows.first { $0.id == "codex.primary" && !$0.expired }
                 if let primary {
                     usage["remaining"] = 100 - primary.used
@@ -281,14 +316,17 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     // React to atomic writes immediately. The existing 4 s sampler also covers stale
     // browser snapshots and file providers that don't rename their temporary files.
     private func watchChanges() {
-        for name in ["Browser","Widgets"] {
+        for name in ["Browser","Widgets","IntelliJ"] {
             guard let folder = try? DockitPaths.folder(name) else { continue }
             let fd = open(folder.path, O_EVTONLY)
             guard fd >= 0 else { continue }
             let observer = DispatchSource.makeFileSystemObjectSource(fileDescriptor:fd,
                 eventMask:[.write,.rename], queue:.main)
             observer.setEventHandler { [weak self] in
-                Task { @MainActor in self?.enqueue() }
+                Task { @MainActor in
+                    if name != "Widgets" { self?.syncConnections() }
+                    if name != "IntelliJ" { self?.enqueue() }
+                }
             }
             observer.setCancelHandler { close(fd) }
             observers.append(observer)
@@ -409,16 +447,81 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             }
         }
     }
+    private func currentBuild() -> IDEBuild? {
+        guard let app = apps.live["idea"], !app.isTerminated, let date = app.launchDate else { return nil }
+        return IDEBuild.read(pid:app.processIdentifier,launch:date)
+    }
+    private func syncConnections() {
+        let browser = Snapshot.read()
+        observedTabs = browser
+        var data: [String:Any] = [
+            "registered":Connectors.registered,
+            "access":CGPreflightPostEventAccess(),
+            "tabs":(browser?.tabs ?? []).map { ["id":$0.id,"title":$0.title,"active":$0.active ?? false] as [String:Any] }
+        ]
+        if let build = currentBuild() {
+            data["idea"] = ["id":build.id.uuidString, "phase":build.phase.rawValue, "started":build.started, "count":build.count] as [String:Any]
+        }
+        if let encoded = try? JSONSerialization.data(withJSONObject:data,options:.sortedKeys), encoded != lastConnectionState {
+            lastConnectionState = encoded
+            surface.send("connections",data)
+        }
+        guard let pending = tabRequest,
+              let bytes = try? Data(contentsOf:DockitPaths.support.appendingPathComponent("Browser/receipt.json")),
+              let receipt = try? JSONSerialization.jsonObject(with:bytes) as? [String:Any],
+              receipt["ticket"] as? String == pending.uuidString else { return }
+        tabRequest = nil
+        if receipt["ok"] as? Bool != true { toast("标签页已变更，请重新选择。") }
+    }
     private func focus(_ id:String) {
+        if id.hasPrefix("local.idea.") {
+            guard let build = currentBuild(), build.phase == .failed, id == "local.idea." + build.id.uuidString else {
+                syncConnections(); toast("构建状态已更新。"); return
+            }
+            handoff(to:"idea"); return
+        }
+        if id.hasPrefix("local.codex."), flags.codex {
+            let root = sessions
+            Task {
+                let valid = await Task.detached(priority:.userInitiated) {
+                    Activity.recent(in:root).tasks.contains {
+                        $0["waiting"] as? Bool == true && id == "local.codex." + ($0["id"] as? String ?? "")
+                    }
+                }.value
+                guard valid && flags.codex else { toast("任务状态已更新。"); tick(); return }
+                if apps.urls["codex"] != nil { handoff(to:"codex") }
+                else { toast("请回到运行 Codex 的终端继续。") }
+            }
+            return
+        }
         guard let candidate = latest[id], context().candidates.contains(candidate) else {
             toast("来源已变更或离线，请重新分析。")
             return
         }
         if !candidate.kind.hasPrefix("tab") { handoff(to:candidate.target); return }
-        guard let tab = Snapshot.read()?.tabs.first(where:{ "tab-\($0.id)" == id && $0.title == candidate.name }),
+        guard let number = Int(id.dropFirst(4)) else { return }
+        focusTab(id:number,title:candidate.name)
+    }
+    private func focusTab(id:Int,title:String) {
+        guard tabRequest == nil else { toast("正在切换标签页…"); return }
+        let ticket = UUID()
+        guard let browser = Snapshot.read(), browser.connection == observedTabs?.connection,
+              let tab = browser.tabs.first(where:{ $0.id == id && $0.title == title }),
               let url = try? DockitPaths.folder("Browser").appendingPathComponent("focus.json"),
-              let data = try? JSONEncoder().encode(Snapshot([tab])) else { toast("标签已变更或扩展离线，请重新分析。");return }
-        do { try data.write(to:url,options:.atomic);handoff(to:"chrome") }
-        catch { toast("未能切换标签页。") }
+              let data = try? JSONEncoder().encode(Snapshot([tab],connection:browser.connection,request:ticket)) else {
+            toast("标签页已变更或离线，请重新选择。");syncConnections();return
+        }
+        do {
+            try data.write(to:url,options:.atomic)
+            tabRequest = ticket
+            handoff(to:"chrome")
+            DispatchQueue.main.asyncAfter(deadline:.now()+6) { [weak self] in
+                guard let self, self.tabRequest == ticket else { return }
+                self.syncConnections()
+                guard self.tabRequest == ticket else { return }
+                self.tabRequest = nil
+                self.toast("Chrome 未确认切换，请检查标签授权。")
+            }
+        } catch { toast("未能切换标签页。") }
     }
 }

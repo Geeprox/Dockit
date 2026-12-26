@@ -14,7 +14,7 @@ async function poll(){
   const results=await Promise.all([...watched].map(async id=>{
     try{
       const tab=await chrome.tabs.get(id);
-      if(tab.title&&watched.has(id))return {id,title:tab.title.slice(0,100),active:tab.active&&!!front?.focused&&tab.windowId===front.id};
+      if(!tab.incognito&&tab.title&&watched.has(id))return {id,title:Array.from(tab.title).slice(0,100).join(""),active:tab.active&&!!front?.focused&&tab.windowId===front.id};
       if(tab.status==='loading')return;
     }catch{}
     watched.delete(id);flag(id,'');save()
@@ -25,14 +25,18 @@ async function poll(){
 function connect(){
  if(channel){poll();return}
  channel=chrome.runtime.connectNative('app.dockit.bridge');
- channel.onMessage.addListener(async ({focus,title})=>{
-   if(Number.isInteger(focus)&&watched.has(focus)){
+ const port=channel;
+ port.onMessage.addListener(async ({focus,title,ticket})=>{
+   if(Number.isInteger(focus)&&ticket){
+     let ok=false;
      try{
        const tab=await chrome.tabs.get(focus);
-       if(tab.incognito||!tab.title||tab.title.slice(0,100)!==title||!watched.has(focus))return;
-       await chrome.windows.update(tab.windowId,{focused:true});
-       await chrome.tabs.update(focus,{active:true});
-     }catch{}
+       if(tab.incognito||!tab.title||Array.from(tab.title).slice(0,100).join('')!==title||!watched.has(focus))return;
+       const updated=await chrome.tabs.update(focus,{active:true});
+       if(!watched.has(focus)||updated.id!==focus)return;
+       await chrome.windows.update(updated.windowId,{focused:true});
+       ok=true
+     }catch{}finally{if(channel===port)port.postMessage({ticket,ok})}
    }
    if(!watched.size)channel?.disconnect();
    if(!watched.size){clearInterval(timer);channel=null}

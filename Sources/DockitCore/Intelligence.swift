@@ -12,7 +12,11 @@ public struct Tab: Codable, Equatable {
 public struct Snapshot: Codable {
     public var tabs: [Tab]
     public var time: Date
-    public init(_ items: [Tab], time: Date = Date()) {
+    public var connection: UUID
+    public var request: UUID?
+    public init(_ items: [Tab], time: Date = Date(), connection: UUID = UUID(), request: UUID? = nil) {
+        self.connection = connection
+        self.request = request
         self.tabs = items.prefix(36).filter { $0.id >= 0 }.map { .init(id: $0.id, title: String($0.title.prefix(100)), active: $0.active) }
         self.time = time
     }
@@ -20,7 +24,7 @@ public struct Snapshot: Codable {
         guard let url = try? DockitPaths.folder("Browser").appendingPathComponent("state.json"),
               let data = try? Data(contentsOf: url), data.count < 65536,
               let result = try? JSONDecoder().decode(Snapshot.self, from: data),
-              abs(result.time.timeIntervalSinceNow) < 75 else { return nil }
+              abs(result.time.timeIntervalSinceNow) < 12, result.tabs.count <= 36, result.request == nil else { return nil }
         return result
     }
 }

@@ -52,7 +52,7 @@ final class CodexAccountUsage {
         let fm = FileManager.default
         let home = fm.homeDirectoryForCurrentUser
         var paths = [executable, home.appendingPathComponent(".local/bin/codex").path,
-                     "/opt/homebrew/bin/codex", "/usr/local/bin/codex"]
+                     "/opt/homebrew/bin/codex", "/usr/local/bin/codex", "/Applications/Codex.app/Contents/Resources/codex"]
         for id in ["com.openai.codex", "com.openai.chat", "com.openai.chatgpt"] {
             if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) {
                 paths += [app.appendingPathComponent("Contents/Resources/codex").path,
@@ -87,7 +87,7 @@ final class CodexAccountUsage {
             self.process = process; self.input = input; self.output = output
             inFlight = Date()
             status = "正在读取额度…"
-            send(["method": "initialize", "id": 1, "params": ["clientInfo": ["name": "dockit_dock", "version": "0.7.0"]]])
+            send(["method": "initialize", "id": 1, "params": ["clientInfo": ["name": "dockit_dock", "version": "0.8.0"]]])
         } catch { status = "无法启动 Codex CLI"; disconnect(); backoff() }
     }
 

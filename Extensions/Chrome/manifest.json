@@ -2,8 +2,17 @@
   "manifest_version": 3,
   "name": "Dockit · 标签接手",
   "description": "点一下允许 Dockit 关注当前标签标题，再点取消。仅在本机与 Dockit 通信。",
-  "version": "0.1.0",
-  "permissions": ["activeTab", "nativeMessaging", "storage"],
-  "action": { "default_title": "允许 Dockit 关注当前标签标题" },
-  "background": { "service_worker": "worker.js" }
+  "version": "0.8.0",
+  "permissions": [
+    "activeTab",
+    "nativeMessaging",
+    "storage"
+  ],
+  "action": {
+    "default_title": "允许 Dockit 关注当前标签标题"
+  },
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6v5+LYIofgT52/zLCKrjbqCkZlglfk6xP5OpxQ/p5wJSd9Q4OlJ7Gp+KxitEs9CYjXfd6T/nHwDIwTJ+AG+EDWeiwsS1d5X0q8XVZeVNHB+BNLZfcgFYvGAK4rthzxzZCyb4hNN28zZrAdu0CTZh+HOkKfizryTqgOybzo1G2S/U056y7LEJZq/A7IuQIXYAqbT/zc0U0CEk30hyR8AcUAa54rBim6JGQi/t/4kCte+Xt+PBmXEyU7aSNUpavQRuSByeoRonfi1bjvKDku+GmsNfYXLFaCNlx4wFLCC9YMNTQBfYClW3nmPxYoN87nX3mKnIDHPUHIzVMb5an990NQIDAQAB"
 }

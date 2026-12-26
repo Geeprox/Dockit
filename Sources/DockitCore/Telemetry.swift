@@ -95,41 +95,6 @@ public struct Widget: Codable {
     }
 }
 
-public enum Activity {
-    /// Inspect only event markers. A missing start / end is unknown, never inferred from % usage.
-    public static func running(tail: Data) -> Bool {
-        for line in tail.split(separator: 10).reversed() {
-            guard let row = try? JSONSerialization.jsonObject(with: Data(line)) as? [String: Any],
-                  row["type"] as? String == "event_msg", let payload = row["payload"] as? [String: Any] else { continue }
-            switch payload["type"] as? String {
-            case "task_complete", "turn_aborted", "task_cancelled": return false
-            case "task_started": return true
-            default: continue
-            }
-        }
-        return false
-    }
-    public static func recent(in root: URL, now: Date = Date()) -> [[String: String]] {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy/MM/dd"
-        let files = [now, now.addingTimeInterval(-86400)].flatMap { date in
-            (try? FileManager.default.contentsOfDirectory(at: root.appendingPathComponent(formatter.string(from: date)),
-                includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey])) ?? []
-        }
-        return files.filter { $0.pathExtension == "jsonl" }.compactMap { url -> [String: String]? in
-            guard let meta = try? url.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey, .isSymbolicLinkKey]),
-                  meta.isRegularFile == true, meta.isSymbolicLink != true,
-                  let modified = meta.contentModificationDate, now.timeIntervalSince(modified) < 600,
-                  let file = try? FileHandle(forReadingFrom: url) else { return nil }
-            defer { try? file.close() }
-            guard let size = try? file.seekToEnd() else { return nil }
-            try? file.seek(toOffset: size > 262144 ? size - 262144 : 0)
-            guard let data = try? file.read(upToCount: 262144), running(tail: data) else { return nil }
-            return ["title": "本机任务 · " + url.deletingPathExtension().lastPathComponent.suffix(6)]
-        }.sorted { $0["title"]! < $1["title"]! }
-    }
-}
 public enum DockitPaths {
     public static var support: URL {
         FileManager.default.homeDirectoryForCurrentUser
