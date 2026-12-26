@@ -31,6 +31,7 @@ function placeModeNotice(){
 }
 function changeMode(v,automatic=false){
  if(!modes[v])return;
+ state.afterFocus='';
  dismissModeNotice();closePanel();
  const from=prefs.mode;
  prefs.mode=v;apply(true);
@@ -102,6 +103,7 @@ function onAction(action,arg,node){
    break;
  case 'tabs':service='chrome';show('connections','chrome');break;
  case 'tab':
+   if(!currentTabButton(node)){toast('标签页已变化，请重新选择。');updatePanel('connections');break}
    if(native)post('openTab',{id:Number(arg),title:node.dataset.title,...(state.connection?{connection:state.connection}:{})});
    closePanel();break;
  case 'step':stepSpace(Number(arg));break;
@@ -154,11 +156,12 @@ function onAction(action,arg,node){
  case 'inbox':openReview();break;
  case 'fold':foldReview();break;
  case 'lane':selectLane(arg);break;
+ case 'reviewSources':foldReview(true);show('connections');break;
  case 'reviewSettings':foldReview(true);show('ai','inbox');break;
  case 'key':case 'forget':case 'directory':case 'addApp':post(action);break;
  case 'toggle':
    prefs[arg]=!prefs[arg];
-   if(native&&arg==='codex'&&!prefs.codex){state.codex={tasks:[]};syncLocalNotices()}
+   if(native&&arg==='codex'&&!prefs.codex){prefs.threadNames=false;forgetThreadNames();state.codex={tasks:[]};ticketCheck();syncLocalNotices()}
    apply(arg==='segmented');
    if(native&&arg==='auto'&&prefs.auto&&!prefs.ai)toast('开启自动分析或手动分析后生效');
    break;
@@ -169,10 +172,14 @@ function onAction(action,arg,node){
  case 'restoreMode':
    prefs.layouts[prefs.mode]=newLayout();apply(true);toast('已恢复'+modes[prefs.mode][0]+'布局');break;
  case 'finish':prefs.finish=arg;apply();break;
- case 'reset':dismissModeNotice();state.focusUntil=0;prefs=restoreSettings({city:prefs.city,weatherEnabled:!!prefs.weatherEnabled,ai:prefs.ai,codex:prefs.codex,signals:prefs.signals,notifications:prefs.notifications});apply();toast('已恢复初始布局');break;
+ case 'reset':forgetThreadNames();if(native)post('pinTools',{ids:[]});dismissModeNotice();state.focusUntil=0;prefs=restoreSettings({city:prefs.city,weatherEnabled:!!prefs.weatherEnabled,ai:prefs.ai,codex:prefs.codex,signals:prefs.signals,notifications:prefs.notifications});apply();toast('已恢复初始布局');break;
  case 'launchApp':case 'process':
    if(native){post('launch',{id:arg});closePanel()}else toast('桌面演示 · 打开'+(arg==='monitor'?'活动监视器':names(arg)));break;
- case 'task':state.task=Number(arg);state.thread=state.codex.tasks[state.task]?.id;show('task','codex');break;
+ case 'task':{
+   const i=state.codex.tasks.findIndex((v,index)=>String(v.id??index)===arg);
+   if(i<0){toast('任务已更新，请重新选择。');updatePanel('codex');break}
+   state.task=i;state.thread=state.codex.tasks[i]?.id;show('task','codex');break
+ }
  case 'skyPreview':playSky();break;
  case 'moonPreview':moonrise(true);break;
  case 'timer':
@@ -201,11 +208,16 @@ function onAction(action,arg,node){
    refreshInbox();break
  }
  case 'take':case 'snooze':case 'dismiss':{
-   const t=state.queue.find(t=>t.id===arg);if(!t)break;
+   const t=state.queue.find(t=>t.id===arg);
+   const identity=node?.closest('article[data-identity]')?.dataset.identity;
+   if(!t||identity&&identity!==keyOf(t)||node?.closest('#peek')&&displayed!==keyOf(t)||node?.classList.contains('brief-go')&&(!inlineItem||keyOf(inlineItem)!==keyOf(t))){
+    toast('这条提醒已更新。');refreshInbox();break
+   }
    const plan=action==='snooze'?laterPlan(t,!!node?.closest('#peek')):null;
    if(action==='snooze'&&(!plan||(node&&node.textContent!==plan.label))){
      refreshInbox();break
    }
+   if(action==='take'&&native){beginTake(t);break}
    state.queue=state.queue.filter(item=>item.id!==arg);
    if(action==='snooze'){
     if(!state.review)tuckReminder();
@@ -214,8 +226,7 @@ function onAction(action,arg,node){
     state.dismissed.add(keyOf(t));
     if(action==='dismiss'){refreshInbox(true);break}
     foldReview(true);
-    if(native){post('take',{id:t.id});closePanel()}
-    else{state.handoff=t;show('handoff',t.app);offerReturn('IntelliJ IDEA')}
+    state.handoff=t;show('handoff',t.app);offerReturn('IntelliJ IDEA')
    }
    refreshInbox(true);
    if(plan)showRecall(t,plan.until);
@@ -278,11 +289,14 @@ setInterval(()=>{
  if(routeNotices(now))refreshInbox();
  for(const t of rowsFor('now')){
      if(!updateDeadline(t,now))continue;
-     if(state.review&&state.lane==='now')drawInbox();
+     if(state.review&&state.lane==='now')passiveUpdate(drawInbox);
  }
  if(!peek.hidden&&firstNow())updatePeek(firstNow());
  if(inlineItem||firstNow())updateSlot();
- if(state.focusUntil&&Date.now()>=state.focusUntil)finishFocus();
+ if(state.focusUntil&&Date.now()>=state.focusUntil){
+  state.focusUntil=0;state.afterFocus=state.beforeTimer||'all';
+  updatePanel('clock');flushHeld()
+ }
  if(state.focusUntil&&state.open==='clock')updateTimer();
 },1000);
 setInterval(()=>{
@@ -292,7 +306,7 @@ setInterval(()=>{
   state.history.push(state.cpu);state.history=state.history.slice(-40);
   state.top[0].cpu=state.simHot?Math.round(90+Math.random()*50):18;
   trackLoad();if(state.simHot&&!inspectLoads)refreshItem('chrome');
-  refreshItem('system');updatePanel('system')
+  refreshItem('system');passiveUpdate(()=>updatePanel('system'))
  }
 },2400);
 setInterval(()=>{if(state.weather&&!state.weather.sample)forecast(prefs.city)},900000);

@@ -25,10 +25,24 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private var replaceItem: NSMenuItem!
     private var collecting = false
     private var tabRequest: UUID?
+    private var tabIntent: UUID?
+    private var selection = UUID()
+    private var takeReceipt: (selection: UUID, nonce: String)?
+    private func acknowledge(_ token: UUID, _ ok: Bool) {
+        guard let receipt = takeReceipt, receipt.selection == token else { return }
+        takeReceipt = nil
+        surface.send("takeResult", ["nonce": receipt.nonce, "ok": ok])
+    }
+    private func newSelection() {
+        acknowledge(selection, false)
+        selection = UUID()
+    }
     private var observedTabs: Snapshot?
     private var lastConnectionState = Data()
     private var refreshPending = false
     private var lastActivity = Activity()
+    private var threadRequest = UUID()
+    private var showThreadNames: Bool { prefs["threadNames"] as? Bool == true && flags.codex }
     private var sessions: URL {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")
     }
@@ -125,6 +139,11 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         surface.send("key",["hasKey":hasKey])
     }
     private func handle(_ action:String,_ obj:[String:Any]) {
+        // A slow reply from a previous click is never authority to steal focus.
+        if ["openTab","openThread","take","returnApp","space","launch","tool","swap","repoOpen",
+            "resumeApp","shelfReveal","revealFile","chooseTool","shelfAdd","repoAdd"].contains(action) {
+            newSelection()
+        }
         switch action {
         case "ready":
             lastConnectionState = Data()
@@ -143,6 +162,8 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             let invalidate = ["ai","signals","notifications"].contains { field in
                 (prefs[field] as? Bool ?? false) != (next[field] as? Bool ?? false)
             }
+            if next["threadNames"] as? Bool != prefs["threadNames"] as? Bool ||
+               next["codex"] as? Bool != prefs["codex"] as? Bool { threadRequest = UUID() }
             prefs = next
             UserDefaults.standard.set(next,forKey:"prefs")
             if flags.codex != previous.codex {
@@ -169,11 +190,28 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 }
                 focusTab(id:id,title:title)
             }
+        case "recentThreads":
+            guard flags.codex else { return }
+            let token = UUID()
+            threadRequest = token
+            Task {
+                let names = showThreadNames
+                let result = await codex.recentThreads(showNames: names)
+                guard token == threadRequest, flags.codex, names == showThreadNames else { return }
+                surface.send("recentThreads", result)
+            }
+        case "pinThread":
+            let id = obj["id"] as? String
+            guard flags.codex, let id else { _ = codex.pinThread(nil); return }
+            if !codex.pinThread(id) { surface.send("threadExpired", ["id": id]) }
         case "openThread":
             if let id = obj["id"] as? String { focusThread(id, waitingOnly: false) }
         case "key","forget":updateKey(action == "forget")
         case "analyze":analyze(manual:true)
-        case "take":if let id = obj["id"] as? String { focus(id) }
+        case "take":
+            guard let id = obj["id"] as? String, let nonce = obj["nonce"] as? String, UUID(uuidString:nonce) != nil else { return }
+            takeReceipt = (selection,nonce)
+            focus(id)
         case "returnApp":
             if let app = returnSource, !app.isTerminated, Date() < returnUntil,
                NSWorkspace.shared.frontmostApplication?.bundleIdentifier == returnTarget {
@@ -288,6 +326,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             }
             let activity = flags.codex && track ? sample.2 : Activity()
             lastActivity = activity
+            if flags.codex { codex.observeTasks(activity.tasks) }
             var usage: [String:Any] = ["tasks":activity.tasks, "error":codex.status,
                                       "status":"仅统计近 10 分钟能确认起止状态的本机任务"]
             let liveUsage = codex.snapshot.flatMap { value in
@@ -369,8 +408,14 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         }
     }
     private func handoff(to target:String) {
+        guard let app = apps.live[target], !app.isTerminated else {
+            acknowledge(selection, false); toast("原应用已退出，提醒已保留。"); return
+        }
         prepareReturn(to:target)
-        apps.activate(target)
+        if app.isHidden { app.unhide() }
+        let ok = app.isActive || app.activate(options: [])
+        acknowledge(selection, ok)
+        if !ok { clearReturn(); toast("未能切换应用，提醒已保留。") }
     }
     private func enqueue() {
         guard hasKey, flags.ai else { return }
@@ -487,31 +532,49 @@ final class DockitApp: NSObject, NSApplicationDelegate {
               let receipt = try? JSONSerialization.jsonObject(with:bytes) as? [String:Any],
               receipt["ticket"] as? String == pending.uuidString else { return }
         tabRequest = nil
-        if receipt["ok"] as? Bool != true { toast("标签页已变更，请重新选择。") }
+        guard let token = tabIntent, token == selection else { return }
+        let ok = receipt["ok"] as? Bool == true
+        acknowledge(token, ok)
+        if !ok { clearReturn(); toast("标签页已变更，请重新选择。") }
     }
-    // Only target UUIDs confirmed in a fresh local session scan. Open with the
-    // desktop app explicitly, regardless of the system's custom scheme handler.
+    // Verify a live task or a user-selected thread still listed by the local
+    // client. Explicitly use Codex, regardless of the custom scheme handler.
     private func focusThread(_ id: String, waitingOnly: Bool) {
-        guard flags.codex, let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id else { return }
+        let token = selection
+        guard flags.codex, let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id else {
+            acknowledge(token, false); return
+        }
+        let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let root = sessions
         Task {
-            let valid = await Task.detached(priority: .userInitiated) {
+            var valid = await Task.detached(priority: .userInitiated) {
                 Activity.recent(in: root).tasks.contains {
                     $0["id"] as? String == id && (!waitingOnly || $0["waiting"] as? Bool == true)
                 }
             }.value
-            guard valid && flags.codex else { toast("任务状态已更新。"); tick(); return }
+            if !valid && !waitingOnly && flags.codex { valid = await codex.verifyThread(id) }
+            guard token == selection, NSWorkspace.shared.frontmostApplication?.processIdentifier == foreground else {
+                acknowledge(token, false); return
+            }
+            guard valid && flags.codex else {
+                acknowledge(token, false)
+                guard flags.codex else { return }
+                if !waitingOnly {
+                    toast("无法核实这条会话，请检查本机 Codex 连接。")
+                } else { toast("任务状态已更新。") }
+                tick(); return
+            }
             guard let app = apps.urls["codex"], Bundle(url: app)?.bundleIdentifier == "com.openai.codex",
                   let url = URL(string: "codex://threads/" + id) else {
-                toast("请回到运行 Codex 的终端继续。"); return
+                acknowledge(token, false); toast("请回到运行 Codex 的终端继续。"); return
             }
             prepareReturn(to: "codex")
             NSWorkspace.shared.open([url], withApplicationAt: app, configuration: .init()) { [weak self] opened, error in
-                if error != nil || opened == nil {
-                    Task { @MainActor in
-                        self?.toast("未能定位会话，已尝试打开 Codex。")
-                        self?.apps.activate("codex")
-                    }
+                let ok = error == nil && opened != nil
+                Task { @MainActor in
+                    guard let self, self.selection == token else { return }
+                    self.acknowledge(token, ok)
+                    if !ok { self.clearReturn(); self.toast("未能定位会话，请从 Codex 打开。") }
                 }
             }
         }
@@ -519,7 +582,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private func focus(_ id:String) {
         if id.hasPrefix("local.idea.") {
             guard let build = currentBuild(), build.phase == .failed, id == "local.idea." + build.id.uuidString else {
-                syncConnections(); toast("构建状态已更新。"); return
+                acknowledge(selection, false); syncConnections(); toast("构建状态已更新。"); return
             }
             handoff(to:"idea"); return
         }
@@ -528,7 +591,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             return
         }
         guard let candidate = latest[id], context().candidates.contains(candidate) else {
-            toast("来源已变更或离线，请重新分析。")
+            acknowledge(selection, false); toast("来源已变更或离线，请重新分析。")
             return
         }
         if !candidate.kind.hasPrefix("tab") { handoff(to:candidate.target); return }
@@ -536,25 +599,32 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         focusTab(id:number,title:candidate.name)
     }
     private func focusTab(id:Int,title:String) {
-        guard tabRequest == nil else { toast("正在切换标签页…"); return }
+        let token = selection
+        guard tabRequest == nil else { acknowledge(token, false); toast("正在切换标签页…"); return }
         let ticket = UUID()
         guard let browser = Snapshot.read(), browser.connection == observedTabs?.connection,
               let tab = browser.tabs.first(where:{ $0.id == id && $0.title == title }),
               let url = try? DockitPaths.folder("Browser").appendingPathComponent("focus.json"),
               let data = try? JSONEncoder().encode(Snapshot([tab],connection:browser.connection,request:ticket)) else {
-            toast("标签页已变更或离线，请重新选择。");syncConnections();return
+            acknowledge(token, false); toast("标签页已变更或离线，请重新选择。");syncConnections();return
         }
         do {
             try data.write(to:url,options:.atomic)
             tabRequest = ticket
-            handoff(to:"chrome")
+            tabIntent = token
+            // The extension focuses the confirmed tab itself. Activating Chrome
+            // here could first show an unrelated window, even if the tab is gone.
+            prepareReturn(to:"chrome")
             DispatchQueue.main.asyncAfter(deadline:.now()+6) { [weak self] in
                 guard let self, self.tabRequest == ticket else { return }
                 self.syncConnections()
                 guard self.tabRequest == ticket else { return }
                 self.tabRequest = nil
+                guard self.selection == token else { return }
+                self.acknowledge(token, false)
+                self.clearReturn()
                 self.toast("Chrome 未确认切换，请检查标签授权。")
             }
-        } catch { toast("未能切换标签页。") }
+        } catch { acknowledge(token, false); toast("未能切换标签页。") }
     }
 }

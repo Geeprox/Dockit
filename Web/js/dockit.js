@@ -79,6 +79,7 @@ function peekCopy(t){
  <div class="peek-options"><div>${deferButton(t,true)}${act('take',esc(t.cta||'去处理'),t.id,'now')}</div></div>`
 }
 function updatePeek(t){
+ if(displayed!==keyOf(t)||interacting(peek))return;
  const group=peek.querySelector('.peek-options>div');
  if(!group)return;
  const button=group.querySelector('.lazy'),plan=laterPlan(t,true);
@@ -96,6 +97,7 @@ function anchor(){
 }
 function placePeek(){
  placeReturn();
+ if(interacting(peek))return;
  const {x,y}=anchor();
  if(!recall.hidden){
     recall.style.left=clamped(x-recall.offsetWidth/2,10,innerWidth-recall.offsetWidth-10)+'px';
@@ -115,6 +117,13 @@ function syncPeek(force=false){
  placeReturn();
  const item=firstNow();
  const key=item?keyOf(item):'';
+ if(!force&&!state.review&&!state.open&&!state.fly&&interacting(peek)){
+  held.peek=true;
+  const valid=state.queue.some(t=>t.lane==='now'&&keyOf(t)===displayed);
+  for(const b of peek.querySelectorAll('.peek-options button'))b.disabled=!valid;
+  return
+ }
+ for(const b of peek.querySelectorAll('.peek-options button'))b.disabled=false;
  if(key||state.review||state.open)for(const piece of $$('.tucking'))piece.remove();
  if(!key){mutedPeek='';displayed='';peek.replaceChildren()}
  const blocked=!night.hidden||!horizon.hidden||!item||!prefs.peek||state.open||state.fly||state.review||inlineItem||inlineSource(items.map(t=>plugins.get(t.id)).filter(Boolean))||(!force&&key===mutedPeek);
@@ -185,26 +194,49 @@ function deferredRows(){
     ${act('wake','现在提醒',t.id,'wake')}${round('skipWake','x','不再提醒',t.id)}</div>`
    ).join('')}</section>`
 }
+let inboxRenderKey='';
 function drawInbox(){
  const lane=state.lane;
+ const signature=JSON.stringify([lane,prefs.mode,state.hasKey,state.queue,state.snooze]);
+ const stack=review.querySelector('.stack');
+ if(stack&&signature===inboxRenderKey&&!held.review)return;
+ if(stack&&preserveReview())return;
+ const sameLane=review.querySelector('nav [aria-pressed=true]')?.dataset.arg===lane;
+ const scroll=sameLane?stack?.scrollTop||0:0;
+ const prevFocus=document.activeElement;
+ const preserveFocus=review.contains(prevFocus)&&prevFocus!==review;
+ const anchor=sameLane&&stack?[...stack.querySelectorAll('article')].find(a=>a.getBoundingClientRect().bottom>stack.getBoundingClientRect().top):null;
+ const offset=anchor?.getBoundingClientRect().top;
+ const expanded=new Set([...review.querySelectorAll('article:has(details[open])')].map(a=>a.dataset.identity));
+ held.review=false;inboxRenderKey=signature;
  const notices=rowsFor(lane);
 
  const tabs=Object.entries(lanes).map(([id,label])=>
   `<button data-action="lane" data-arg="${id}" aria-pressed="${id===lane}">${label}<span>${rowsFor(id).length}</span>${id==='now'&&state.snooze.length?icon('clock',12):''}</button>`).join('');
- const cards=notices.map(t=>`<article>
+ const cards=notices.map(t=>`<article data-identity="${esc(keyOf(t))}">
   <div class="origin">${brandIcon(t.app)}<div><span>${esc(t.label)}</span><h3>${esc(t.title)}</h3></div>${t.short?`<small>${icon('clock',13)}${esc(t.short)}</small>`:''}</div>
   ${t.body?`<p class="message">${esc(t.body)}</p>`:''}
   ${t.body?`<details class="reason"><summary>${icon('spark',14)} 为什么提醒我</summary><p>${esc(t.reason)}</p></details>`:`<p class="why">${icon('spark',15)}<span>${esc(t.reason)}</span></p>`}
   <div class="actions">${lane==='now'?deferButton(t):act('dismiss','忽略',t.id,'btn')}${act('take',esc(t.cta||'前往处理')+icon('open',14),t.id,'btn primary')}</div>
  </article>`).join('');
  const paused=lane==='now'?deferredRows():'';
- const empty=`<div class="caught-up">${icon('check',24)}<h3>${lane==='now'?'现在可以专心工作了':'这里暂时没有事项'}</h3><p>${native&&!state.hasKey?'在智能设置中连接 OpenAI，启用接手提醒。':'没有需要打断你的新消息。'}</p>
- ${native?act('reviewSettings','智能设置','','btn'):act('demoReset','重播提醒','','btn')}</div>`;
+ const empty=`<div class="caught-up">${icon('check',24)}<h3>${lane==='now'?'现在可以专心工作了':'这里暂时没有事项'}</h3><p>${native&&!state.hasKey?'连接 Codex 或 IntelliJ 即可接收本机提醒。':'没有需要打断你的新消息。'}</p>
+ ${native?act('reviewSources','应用连接','','btn'):act('demoReset','重播提醒','','btn')}</div>`;
  review.innerHTML=`<div class="review-head"><div class="mode-label">${icon(modes[prefs.mode][1],16)}${modes[prefs.mode][0]}模式</div>
  <div class="spacer"></div>${round('reviewSettings','gear','智能设置')}${round('fold','x','收回 Dock')}</div>
  <h2>接手提醒</h2><nav aria-label="提醒分类">${tabs}</nav>
  <div class="stack">${cards+paused||empty}</div>
- <div class="review-foot">${native?'OpenAI Decisions':'演示数据'}<i></i>${lane==='now'?'仅提醒需要尽快回应的事项':lane==='later'?'等工作告一段落再看':'保留记录，不主动提醒'}</div>`;
+ <div class="review-foot">${native?state.modelEvents?.length?'本机与智能分析':'本机信号':'演示数据'}<i></i>${lane==='now'?'仅提醒需要尽快回应的事项':lane==='later'?'等工作告一段落再看':'保留记录，不主动提醒'}</div>`;
+ const next=review.querySelector('.stack');
+ const rows=[...next.querySelectorAll('article')];
+ for(const row of rows)if(expanded.has(row.dataset.identity))row.querySelector('details')?.setAttribute('open','');
+ next.scrollTop=scroll;
+ const target=anchor&&rows.find(a=>a.dataset.identity===anchor.dataset.identity);
+ if(target)next.scrollTop+=target.getBoundingClientRect().top-offset;
+ if(preserveFocus){
+  const b=[...review.querySelectorAll('button')].find(el=>el.dataset.arg===prevFocus.dataset.arg&&el.dataset.action===prevFocus.dataset.action);
+  (b||review).focus({preventScroll:true})
+ }
 }
 function selectLane(lane){
  if(!lanes[lane]||state.lane===lane)return;

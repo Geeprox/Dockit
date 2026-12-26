@@ -20,8 +20,8 @@ function codexCard(){
  const label=d.minutes?(d.minutes%60===0?d.minutes/60+' 小时':d.minutes+' 分钟'):'当前窗口';
  const meter=d.remaining==null?note(prefs.codex?(d.error||'正在读取本机额度…'):'开启后会查询 Codex 本地客户端的额度，并在本机读取近期会话文件末尾的起止事件。不会上传会话内容。'):`<div class="quota"><div><span>${label}剩余额度</span><strong>${percent(d.remaining)}</strong></div><span class="level"><i style="width:${d.remaining}%"></i></span><div class="secondary"><span>${reset}</span><span>${d.secondary==null?'':'周剩余 '+percent(d.secondary)}</span></div></div>`;
  const visibleCount=native&&!prefs.codex?'本机任务未连接':taskCount(d)+' 个任务运行中'+(d.tasks.some(t=>t.waiting)?' · '+d.tasks.filter(t=>t.waiting).length+' 个待确认':'');
- const tasks=d.tasks.map((t,i)=>act('task',ring(t.progress)+`<span>${esc(t.title)}</span><span class="progress">${t.waiting?'待确认':t.progress!=null?percent(t.progress):'运行中'}</span>`,i,'task')).join('');
- return top+meter+`<div class="task-title"><i class="online"></i>${visibleCount}</div>`+tasks+
+ const tasks=d.tasks.map((t,i)=>act('task',ring(t.progress)+`<span>${esc(t.title)}</span><span class="progress">${t.waiting?'待确认':t.progress!=null?percent(t.progress):'运行中'}</span>`,t.id??i,'task')).join('');
+ return top+meter+`<div class="task-title"><i class="online"></i>${visibleCount}</div>`+tasks+threadLink()+
    (native?(!prefs.codex?act('toggle','连接本机 Codex','codex','btn primary full'):note((d.source||'本机')+' · '+(d.status||'仅显示已观察到的任务'))+act('connect','重新读取额度','codex','btn full')):'');
 }
 function systemCard(){
@@ -95,6 +95,7 @@ function aiCard(){
 function cardHTML(name){
  if(desks[name]||name==='library'||name==='pickTool')return workbenchCard(name);
  switch(name){
+  case 'threads':return threadsCard();
   case 'connections':return connectionsCard();
   case 'codex':return codexCard();
   case 'spaces':return spaceCard();
@@ -154,8 +155,10 @@ function positionPanel(){
  reportRects();
 }
 function updatePanel(name){
- if(state.open!==name||!name)return;
+ if(state.open!==name||!name||lockPanel(name))return;
+ held.panel='';
  const y=panel.scrollTop;panel.innerHTML=cardHTML(name);panel.scrollTop=y;
+ if(name==='connections'||name==='ticket')markTabButtons();
  if(name==='spaces')paintSpace();
  if(name==='clock')tickDials();
  if(name==='dials'&&!native)presentDials();

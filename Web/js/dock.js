@@ -155,6 +155,7 @@ dock.addEventListener('pointerdown',e=>{
  const id=el.dataset.id, start=e.clientX;
  function drag(ev){
    if(!state.drag&&Math.abs(start-ev.clientX)<9)return;
+   if(!el.isConnected)return;
    state.drag=id;hideTip();el.classList.add('moving');
    el.style.translate=(ev.clientX-start)/zoom+'px 0px';
    el.setPointerCapture(ev.pointerId);
@@ -165,7 +166,10 @@ dock.addEventListener('pointerdown',e=>{
   if(state.drag){
    lastDrag=Date.now();state.drag=null;
    const mouse=(ev.clientX-dock.getBoundingClientRect().left)/zoom;
-   const siblings=items.filter(t=>plugins.get(t.id).group===plugins.get(id).group&&t.id!=='mode'&&t.id!==id);
+   if(!plugins.has(id)||ev.type==='pointercancel'){
+    el.classList.remove('moving');el.style.translate='';scheduleSlot();return
+   }
+   const siblings=items.filter(t=>t.group===plugins.get(id).group&&plugins.has(t.id)&&t.id!=='mode'&&t.id!==id);
    const sorted=siblings.map(t=>t.id);sorted.splice(siblings.filter(t=>t.center<mouse).length,0,id);
    arrangement().order=sorted.concat(arrangement().order.filter(i=>!sorted.includes(i)));save();renderDock();
   }

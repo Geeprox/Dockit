@@ -63,7 +63,7 @@ function spaceResult(data){
 }
 function scrollSpaces(e){
  const grip=!!e.target.closest('.space-grip');
- if((!grip&&state.open!=='spaces')||state.review||e.ctrlKey||e.metaKey||e.altKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
+ if((!grip&&(state.open!=='spaces'||!e.target.closest('.space-control')))||state.review||e.ctrlKey||e.metaKey||e.altKey||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return;
  e.preventDefault();
  const now=performance.now();
  const gap=now-lastWheel;lastWheel=now;

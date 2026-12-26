@@ -18,6 +18,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private var timer: Timer?
     private var outside: Any?
     private var expanded = false
+    private var verifying = false
     private var spaceKeys = false
     private var immersive = false
     private var optionDown = false
@@ -111,13 +112,35 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
     /// Exercise the actual file URL, WebKit bridge and measured toolbar on the build Mac.
     func verifyLayout() {
+        guard !verifying else { return }
+        verifying = true
         let check = """
         (() => {
           const items = [...document.querySelectorAll('#dock .item')].filter(el=>el.offsetWidth)
           const boxes = items.map(el=>el.getBoundingClientRect())
-          return !!window.webkit.messageHandlers.dockit && document.body.classList.contains('native')
+          const aligned = !!window.webkit.messageHandlers.dockit && document.body.classList.contains('native')
             && boxes.length > 1 && boxes.every(b=>b.height>0 &&
               Math.abs(b.top-boxes[0].top)<0.5 && Math.abs(b.height-boxes[0].height)<0.5)
+          if (!aligned) return false
+          // Exercise all six controls in the shipped WebKit, without opening a
+          // picker, contacting a service, changing a setting or saving a layout.
+          const ids = ['duo','repos','shelf','ticket','pings','desktops']
+          const saved = prefs
+          try {
+            prefs = restoreSettings({motion:false})
+            for (const p of plugins.values()) arrangement().visibility[p.id] = false
+            for (const id of ids) {
+              arrangement().visibility[id] = true
+              renderDock()
+              const cell = nodeFor(id), face = cell?.querySelector('.db-face')
+              if (!face || !cell.querySelector('button') || Math.abs(face.getBoundingClientRect().height - nodeFor('finder').getBoundingClientRect().height) > .5) return false
+              if (cardHTML(id).indexOf('db-ctl') < 0) return false
+              arrangement().visibility[id] = false
+            }
+            const probe = document.createElement('div')
+            probe.innerHTML = libraryCard()
+            return probe.querySelectorAll('.db-demo').length === ids.length
+          } finally { prefs = saved; renderDock() }
         })()
         """
         web.evaluateJavaScript(check) { result, error in
@@ -125,7 +148,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 NSLog("Dockit failed to mount its toolbar. %@", String(describing:error))
                 exit(1)
             }
-            NSLog("Dockit WebKit bridge and aligned toolbar verified")
+            NSLog("Dockit WebKit bridge, aligned toolbar and six optional cards verified")
             NSApp.terminate(nil)
         }
     }

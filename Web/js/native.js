@@ -1,6 +1,10 @@
 'use strict';
 let inventory='',lastExternal='',knownIDs=new Set();
 function refreshInventory(){
+ if(inventory&&!canReflow()){
+  held.inventory=true;scheduleSlot();return
+ }
+ held.inventory=false;
  if(state.fly&&!plugins.has(state.fly)&&!['options','dockit'].includes(state.fly))closeFly();
  renderDock();
  if(state.open==='launch')$('#results').innerHTML=results($('#search').value);
@@ -10,7 +14,15 @@ function refreshApps(data){
  const available=state.installed=new Set(data.installed);
  Object.assign(state.art,data.art);
  state.running=data.running;
- const hash=JSON.stringify([data.apps,data.installed,data.running]);
+ // Running marks are decorations. A process launching or quitting does not
+ // by itself justify rebuilding a single button.
+ for(const {id,el} of items){
+  const slot=el.querySelector('.source-icon')||el;
+  const mark=slot.querySelector('.running');
+  if(!data.running.includes(id))mark?.remove();
+  else if(!mark)slot.insertAdjacentHTML('beforeend','<i class="running"></i>')
+ }
+ const hash=JSON.stringify([data.apps,data.installed]);
  if(hash===inventory)return;
  inventory=hash;
  for(const id of knownIDs)plugins.delete(id);
@@ -40,13 +52,22 @@ function analyzeResult(data){
  refreshInbox();
  refreshAdvice()
 }
+const liveMessages=new Set(['apps','sample','connections','invalidate','analysis','cleared','agentEvents','repositories','pairs','bookmarkExpired','threadExpired']);
 window.dockitReceive=(type,data)=>{
+ const response=type==='pairs'&&desk.pairs.enabled!==data.enabled||
+  type==='agentEvents'&&desk.events.enabled.join()!==data.enabled.join()||
+  type==='repositories'&&data.items.some(v=>!desk.repos.items.some(prev=>prev.id===v.id));
+ if(liveMessages.has(type)&&!response)passiveUpdate(()=>receiveNative(type,data));
+ else receiveNative(type,data)
+};
+function receiveNative(type,data){
  if(!native)return;
  switch(type){
- case 'leave':releaseHover();inspectResources(false);break;
+ case 'leave':mouseOutside=true;releaseHover();inspectResources(false);break;
  case 'option':inspectResources(!!data.down);break;
  case 'connections':connectionsChanged(data);break;
  case 'spaceResult':workSpaceResult(data);spaceResult(data);break;
+ case 'takeResult':endTake(data);break;
  case 'returnApp':if(data.name)offerReturn(data.name);else clearReturn();break;
  case 'invalidate':{
    const ids=new Set(data.ids);
@@ -57,6 +78,7 @@ window.dockitReceive=(type,data)=>{
  case 'ready':
    prefs=restoreSettings(data.prefs);state.hasKey=data.hasKey;state.model=data.model;
    if(!state.hasKey)prefs.ai=false;
+   if(!prefs.codex)prefs.threadNames=false;
    renderDock();if(!reduce())welcome();if(prefs.weatherEnabled)forecast(prefs.city);break;
  case 'downloads':
    if(state.open==='folder'){state.files=data.files;state.filesUnavailable=data.unavailable;updatePanel('folder')}

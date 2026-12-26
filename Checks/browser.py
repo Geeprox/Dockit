@@ -264,14 +264,15 @@ def simulated(page):
     print('PASS tab selection, IDE events, local Codex requests, independent AI opt-out, 4 modes and split trays')
 
 
-with serve() as url, sync_playwright() as playwright:
-    browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))
-    try:
-        demo(new_page(browser, url), url)
-        simulated(new_page(browser, url, True))
-    finally:
-        browser.close()
-        if errors:
-            print(errors)
-    assert not errors, errors
-    print('PASS no JavaScript or console errors and no unexpected network requests')
+if __name__ == '__main__':
+    with serve() as url, sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))
+        try:
+            demo(new_page(browser, url), url)
+            simulated(new_page(browser, url, True))
+        finally:
+            browser.close()
+            if errors:
+                print(errors)
+        assert not errors, errors
+        print('PASS no JavaScript or console errors and no unexpected network requests')

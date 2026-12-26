@@ -9,7 +9,7 @@ function connectionsCard(){
   return `<button class="connection" data-action="service" data-arg="${id}" aria-expanded="${open}">${artwork}<span>${title}</span><small>${esc(detail)}</small>${icon(open?'down':'right',14)}</button>`
  };
  const connect=(id,title)=>act('connect',title,id,'btn full');
- const tabsList=tabs.map(t=>`<button class="line tab-row" data-action="tab" data-arg="${t.id}" data-title="${esc(t.title)}">${icon(t.active?'check':'open',15)}<span>${esc(t.title)}</span></button>`).join('');
+ const tabsList=tabs.map(t=>`<div class="db-tab"><button class="line tab-row" data-action="tab" data-arg="${t.id}" data-title="${esc(t.title)}">${icon(t.active?'check':'open',15)}<span>${esc(t.title)}</span></button>${deskIcon('pinTab','marker','留一张回程签',t.id)}</div>`).join('');
  const usage=d.remaining==null?(prefs.codex?d.error||'读取中…':'未启用'):'剩余 '+percent(d.remaining);
  return head('应用连接')+
  rowButton('codex','Codex',usage,brandIcon('codex'))+

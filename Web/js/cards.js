@@ -27,7 +27,7 @@ for(const [id,meta] of Object.entries(desks)){
 const desk={
  catalog:[],pins:{},images:{},loaded:false,pairs:{enabled:false,current:'',previous:'',suggestions:[],names:{}},
  repos:{items:[],editors:[]},files:[],events:{items:[],enabled:[]},ticket:null,edit:'',draft:[],filter:'',
- lastAge:'',recent:[],types:{qoder:'Qoder',claude:'Claude Code'},page:''
+ lastAge:'',threads:{items:[],error:'',loading:false},types:{qoder:'Qoder',claude:'Claude Code'},page:''
 };
 const deskName=id=>desk.pins[id]||desk.pairs.names[id]||desk.catalog.find(v=>v.id===id)?.name||names(id);
 const deskImage=id=>{
@@ -98,7 +98,10 @@ function deskDescription(id){
  const r=repoItem(),t=desk.ticket,[a,b]=pairIDs();
  switch(id){
  case 'duo':return a&&b?deskName(a)+'  ⇄  '+deskName(b)+' · 点中间修改':'选择两款常用应用';
- case 'repos':return (r?r.name+' · ':'')+repoMeaning(r);
+ case 'repos':{
+  const others=desk.repos.items.filter(v=>v!==r&&v.state==='ready'&&v.conflicts>0);
+  return (r?r.name+' · ':'')+repoMeaning(r)+(others.length?' · 另有 '+others.length+' 个项目冲突':'')
+ }
  case 'shelf':return desk.files.length?'暂存了 '+desk.files.length+' 项 · 点开拖走':'把文件拖到这里，或点开选取';
  case 'ticket':return t?(t.expired?'已失效 · ':'回到 ')+t.name:'点左边记录前台应用，右边选标签或任务';
  case 'pings':return desk.events.items.length?'收到 '+desk.events.items.length+' 条许可提示':'Qoder 和 Claude Code 许可提示';
@@ -136,7 +139,13 @@ function refreshDesk(id,animate=false){
  const face=el.querySelector('.tile'),area=el.querySelector('.db-controls');
  const controls=deskControls(id);
  const test=document.createElement('template');test.innerHTML=controls;
- if(!area.isEqualNode(Object.assign(document.createElement('span'),{className:'db-controls',innerHTML:controls}))){
+ if(area.innerHTML!==test.innerHTML){
+  if(receivingLive&&(interacting(el)||state.drag)){
+   held.faces.add(id);
+   if(id==='repos'&&repoItem()?.state!=='ready')area.querySelector('.graph')?.setAttribute('disabled','');
+   if(id==='ticket'&&desk.ticket?.expired)area.querySelector('.wide')?.setAttribute('disabled','');
+   return
+  }
   const key=area.contains(document.activeElement)?document.activeElement.dataset.action:null;
   area.replaceChildren(test.content);
   if(key)(area.querySelector('[data-action="'+key+'"]')||area.lastElementChild)?.focus({preventScroll:true})
@@ -163,7 +172,7 @@ function ticketCheck(){
  if(!t)return;
  const prev=t.expired;
  if(t.kind==='tab')t.expired ||= t.connection!==state.connection||!state.tabs?.some(v=>v.id===t.ref&&v.title===t.name);
- if(t.kind==='thread')t.expired ||= !state.codex.tasks.some(v=>v.id===t.ref);
+ if(t.kind==='thread')t.expired ||= native&&!prefs.codex;
  if(t.kind==='repo')t.expired ||= !desk.repos.items.some(v=>v.id===t.ref);
  const age=ticketAge();
  if(prev!==t.expired||age!==desk.lastAge){

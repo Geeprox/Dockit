@@ -64,7 +64,7 @@ function dockButton(p){
  return `<div role="group" class="${cls} readout-card${meter?' code-meter':''}${open?' hosting':''}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(open?inlineItem:null,meter)}</div></div>`
 }
 function canReflow(){
- return !(state.review||state.open||state.fly||state.drag||dock.matches(':hover')||dock.querySelector(':focus-visible'))
+ return !(state.review||state.open||state.fly||state.drag||interacting(dock)||interacting(peek))
 }
 function updateSlot(force=false){
  routeNotices();
@@ -136,7 +136,7 @@ function offerReturn(name){
 let exitTimer,inlineItem=null;
 function scheduleSlot(){
  clearTimeout(exitTimer);
- exitTimer=setTimeout(()=>updateSlot(),180)
+ exitTimer=setTimeout(()=>{flushHeld();updateSlot()},180)
 }
 function arbDemo(type){
  if(native)return;

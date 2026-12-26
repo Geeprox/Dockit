@@ -1,6 +1,7 @@
 'use strict';
 function deskRequest(name){
  if(!native)return;
+ if(name==='threads'&&prefs.codex)requestThreads();
  if(name==='duo'||name==='pickTool'&&!desk.loaded)post('catalog');
  if(name==='shelf')post('shelfSend');
  if(name==='repos')post('repoRefresh')
@@ -16,6 +17,16 @@ function updateDeskPanel(name){
 }
 function deskReceive(type,data){
  switch(type){
+ case 'recentThreads':
+  if(prefs.codex&&!!data.showNames===!!prefs.threadNames){
+   desk.threads={...data,loading:false};updatePanel('threads')
+  }
+  break;
+ case 'threadExpired':
+  if(desk.ticket?.kind==='thread'&&desk.ticket.ref===data.id){
+    desk.ticket.expired=true;refreshDesk('ticket');updateDeskPanel('ticket')
+  }
+  break;
  case 'localTools':
   desk.catalog=data.apps;desk.loaded=true;Object.assign(desk.images,data.art);
   updateDeskPanel(state.open==='pickTool'?'pickTool':'duo');break;
@@ -71,6 +82,7 @@ function setPair(a,b){
 }
 function setTicket(target){
  if(target.kind!=='app'&&native)post('forgetApp');
+ if(native&&(target.kind==='thread'||desk.ticket?.kind==='thread'))post('pinThread',{id:target.kind==='thread'?target.ref:null});
  desk.ticket={id:crypto.randomUUID(),since:Date.now(),expired:false,...target};
  desk.lastAge=ticketAge();
  installDesk('ticket');refreshDesk('ticket',true);
@@ -163,7 +175,7 @@ function deskAction(action,arg,node){
  case 'repoRefresh':
   if(native)post('repoRefresh');else toast('演示 · 本机分支已更新');break;
  case 'repoAdd':case 'repoRemove':
-  if(native){post(action,{id:arg});break}
+  if(native){if(action==='repoRemove')node.disabled=true;post(action,{id:arg});break}
   if(action==='repoAdd'){
    const r=sampleRepos().find(v=>!desk.repos.items.some(item=>item.id===v.id));
    if(r)deskReceive('repositories',{...desk.repos,items:[...desk.repos.items,r]})
@@ -199,28 +211,33 @@ function deskAction(action,arg,node){
  }
  case 'rememberFront':
   if(native)post('rememberApp');else setTicket({kind:'app',name:'IntelliJ IDEA',app:'idea'});break;
- case 'clearTicket':desk.ticket=null;if(native)post('forgetApp');refreshDesk('ticket');updatePanel('ticket');break;
+ case 'clearTicket':if(native&&desk.ticket?.kind==='thread')post('pinThread');desk.ticket=null;if(native)post('forgetApp');refreshDesk('ticket');updatePanel('ticket');break;
  case 'ticketTimer':
   if(!desk.ticket||![0,10,25].includes(+arg))break;
   desk.ticket.minutes=+arg;desk.ticket.due=arg==='0'?0:Date.now()+(+arg)*60000;
   ticketCheck();updatePanel('ticket');break;
  case 'pinTab':{
+  if(!currentTabButton(node)){toast('标签页已变化，请重新选择。');updatePanel(state.open);break}
   const tab=state.tabs?.find(t=>t.id===+arg);
   if(tab)setTicket({kind:'tab',ref:tab.id,app:'chrome',name:tab.title,connection:state.connection});
   break
  }
  case 'pinThread':{
-  const t=state.codex.tasks.find(v=>v.id===arg);
+  const t=state.codex.tasks.find(v=>v.id===arg)||desk.threads.items.find(v=>v.id===arg);
   if(t)setTicket({kind:'thread',ref:t.id,app:'codex',name:t.title});
   break
  }
  case 'resumeTicket':resumeTicket(arg);break;
+ case 'refreshThreads':requestThreads();break;
+ case 'threadNames':
+  prefs.threadNames=!prefs.threadNames;
+  forgetThreadNames();save();requestThreads();break;
  case 'openThread':
   if(native){post('openThread',{id:arg});closePanel()}
   else demoTool('codex');
   break;
  case 'agentSetup':case 'agentDisable':case 'agentDismiss':{
-  if(native){post(action,action==='agentDismiss'?{id:arg}:{source:arg});break}
+  if(native){if(action==='agentDismiss')node.disabled=true;post(action,action==='agentDismiss'?{id:arg}:{source:arg});break}
   const {enabled,items}=desk.events;
   if(action==='agentSetup'){
    deskReceive('agentEvents',{enabled:[...new Set([...enabled,arg])],items:[{id:crypto.randomUUID(),source:arg,time:Date.now()/1000},...items]});
