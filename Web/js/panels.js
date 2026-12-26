@@ -118,7 +118,7 @@ function cardHTML(name){
     const t=state.thread?state.codex.tasks.find(t=>t.id===state.thread):state.codex.tasks[state.task];
     return head('任务详情',round('open','left','返回','codex'))+note(t?.title||'任务已结束')+(t?row('进度',t.waiting?'待确认':t.progress==null?'运行中':percent(t.progress)) :'')+(t?.id?act('openThread','回到这条会话　↗',t.id,'btn primary full')+act('pinThread','留一张回程签',t.id,'btn full'):act('launchApp','打开 Codex　↗','codex','btn primary full'))
   }
-  case 'demo':return head('演示场景','',icon('play'))+go('workDemo','试用工作卡片','widgets')+go('replay','只看应用与进度','widgets','quiet')+go('replay','Codex 等待确认','code','test')+go('replay','同时有审核即将到期','bell','rush')+go('replay','专注时暂缓打断','moon','focus')+go('build',state.overlays[0]?.progress===100?'重新构建':'完成 IntelliJ 构建','check')+go('welcome','重播启动动效','spark')+go('open','预览圆形组件','clock','dials')+go('moonPreview','预览月升专注','moon')+go('skyPreview','预览天光变化','sun')+go('demoScene','切换表盘材质','clock','clock')+go('quotaDemo','切换 Codex 额度','pulse')+go('demoScene','最近下载','open','folder')+go('demoScene','设计调色板','design','palette')+go('inbox','展开接手提醒','spark')+go('demoFocus','专注时切换工作','moon')+go('heat',state.simHot?'负载恢复正常':'Chrome 持续高负载','pulse')+go('complete','Codex 完成一个任务','check')+go('context','切换到设计工作','design')+note('浏览器使用示例应用和任务，实况天气可手动更新。');
+  case 'demo':return head('演示场景','',icon('play'))+go('dailyDemo','日常开发组合','widgets')+go('workDemo','项目与暂存夹','widgets')+go('replay','只看应用与进度','widgets','quiet')+go('replay','Codex 等待确认','code','test')+go('replay','同时有审核即将到期','bell','rush')+go('replay','专注时暂缓打断','moon','focus')+go('build',state.overlays[0]?.progress===100?'重新构建':'完成 IntelliJ 构建','check')+go('welcome','重播启动动效','spark')+go('open','预览圆形组件','clock','dials')+go('moonPreview','预览月升专注','moon')+go('skyPreview','预览天光变化','sun')+go('demoScene','切换表盘材质','clock','clock')+go('quotaDemo','切换 Codex 额度','pulse')+go('demoScene','最近下载','open','folder')+go('demoScene','设计调色板','design','palette')+go('inbox','展开接手提醒','spark')+go('demoFocus','专注时切换工作','moon')+go('heat',state.simHot?'负载恢复正常':'Chrome 持续高负载','pulse')+go('complete','Codex 完成一个任务','check')+go('context','切换到设计工作','design')+note('浏览器使用示例应用和任务，实况天气可手动更新。');
   case 'context':return head('切换到设计模式？','',brandIcon('figma'))+note('你正在 Figma 中处理界面。切换后会使用你保存的设计布局。')+`<div class="suggested-dock">${modePreview('design')}</div>`+foot('close','暂不切换','accept','切换模式','design');
   case 'app':{
     const id=state.anchor;
@@ -159,7 +159,7 @@ function updatePanel(name){
  if(state.open!==name||!name||lockPanel(name))return;
  held.panel='';
  const y=panel.scrollTop;panel.innerHTML=cardHTML(name);panel.scrollTop=y;
- if(name==='connections'||name==='ticket')markTabButtons();
+ if(name==='connections'||name==='ticket'||name==='memo')markTabButtons();
  if(name==='threads')updateThreadBadges();
  if(name==='spaces')paintSpace();
  if(name==='clock')tickDials();

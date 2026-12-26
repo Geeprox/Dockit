@@ -158,15 +158,36 @@ final class RepositoryMonitor {
         return nil
     }
 
-    func open(id: String, editor: String) {
+    private var pendingOpen = UUID()
+    func cancelOpening() { pendingOpen = UUID() }
+
+    /// Only a current, previously selected repository can supply a directory.
+    /// A second click or a foreground change cancels a slow filesystem check.
+    func withDirectory(id: String, perform: @escaping @MainActor (URL) async -> Void) {
+        cancelOpening()
+        let request = pendingOpen
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let started = ProcessInfo.processInfo.systemUptime
         guard let root = roots.first(where: { $0.id.uuidString == id }) else { return }
         let token = generation
         Task {
             let directory = await Task.detached(priority: .userInitiated) {
                 try? root.validatedDirectory()
             }.value
-            guard token == generation, roots.contains(root) else { return }
+            guard token == generation, roots.contains(root), request == pendingOpen,
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == front else { return }
+            guard ProcessInfo.processInfo.systemUptime - started < 4 else {
+                report?("项目检查超时，请重试。")
+                return
+            }
             guard let directory else { report?("项目已移动或不可用，请重新添加。"); return }
+            await perform(directory)
+        }
+    }
+
+    func open(id: String, editor: String) {
+        withDirectory(id: id) { [weak self] directory in
+            guard let self else { return }
             if editor == "finder" {
                 NSWorkspace.shared.activateFileViewerSelecting([directory])
                 return

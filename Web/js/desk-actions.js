@@ -1,6 +1,9 @@
 'use strict';
 function deskRequest(name){
+ if(name==='memo')requestAnimationFrame(()=>$('#memo-text')?.focus({preventScroll:true}));
  if(!native)return;
+ if(name==='warp'||name==='repos'||name==='shelf')post('warpRefresh');
+ if(name==='due'&&daily.due.enabled)post('reminderRefresh');
  if(name==='threads'&&prefs.codex)requestThreads();
  if(name==='duo'||name==='matches'||name==='pickTool'&&!desk.loaded)post('catalog');
  if(name==='shelf')post('shelfSend');
@@ -17,6 +20,7 @@ function updateDeskPanel(name){
 }
 function deskReceive(type,data){
  switch(type){
+ case 'reminders':case 'warp':case 'warpHover':case 'noteResult':dailyReceive(type,data);break;
  case 'recentThreads':
   if(state.open==='threads'&&prefs.codex&&!!data.showNames===!!prefs.threadNames){
    desk.threads={...data,loading:false};updatePanel('threads')
@@ -300,7 +304,9 @@ function deskAction(action,arg,node){
   break
  }
  case 'quickSpace':workStep(Number(arg));break;
- case 'workDemo':workPreview(true);break
+ case 'workDemo':workPreview(true);break;
+ case 'dailyDemo':workPreview(true,true);break;
+ default:dailyAction(action,arg,node)
  }
 }
 document.addEventListener('change',e=>{
@@ -327,7 +333,7 @@ function sampleRepos(){
   changed:[3,1,0,4][i],staged:[2,0,0,2][i],untracked:i===1?1:0,conflicts:i===1?1:0,ahead:i,behind:0
  }))
 }
-function workPreview(reset=false){
+function workPreview(reset=false,day=false){
  if(native)return;
  if(reset)closePanel();
  state.tabs=[{id:5,title:'Dockit · Pull requests',active:false},{id:8,title:'AppKit · Apple Developer',active:true}];
@@ -336,14 +342,18 @@ function workPreview(reset=false){
  desk.catalog=['messages','figma','chrome','idea','codex','safari','finder'].map((id,i)=>({
    id,name:names(id),editor:id==='idea'?'idea':null,category:['协作','设计','浏览器','开发','开发','浏览器','文件'][i],running:i<5,pinned:i<3
  }));
+ desk.catalog.push(...Object.keys(dailyBundles).map(id=>({id,name:desks[id].name,category:{memo:'笔记',due:'日程',warp:'终端'}[id],running:id==='warp'})));
  desk.loaded=true;
+ dailyDemoData(reset);
  desk.repos={items:sampleRepos().slice(0,2),editors:[{id:'idea',name:'IntelliJ IDEA'}]};
  desk.files=['构建报告.pdf','时间线.png','日志.zip'].map((name,i)=>({id:'f'+i,name,available:true}));
  desk.events={items:[{id:'sample',source:'qoder',time:Date.now()/1000}],enabled:['qoder']};
- if(reset||!prefs.workshop){
+ const preset=day?'daily':'work';
+ if(reset||prefs.workshop!==preset){
   prefs.duo=['messages','figma'];prefs.repoSetup={'sample-0':{editor:'idea'},'sample-1':{editor:'idea'}};prefs.repo='sample-0';prefs.mode='all';
   Object.assign(arrangement().visibility,{duo:false,messages:false,figma:false,safari:false,clock:true,weather:true,pings:false,desktops:false,shelf:true,ticket:true,repos:true});
-  prefs.workshop=true
+  Object.assign(arrangement().visibility,{memo:day,due:day,warp:day,weather:!day,shelf:!day,repos:!day,chrome:true,codex:true,idea:true});
+  prefs.workshop=preset
  }
  desk.ticket={kind:'tab',ref:5,name:state.tabs[0].title,app:'chrome',connection:state.connection,since:Date.now()-180000,id:'preview-tab'};
  renderDock();menubar()

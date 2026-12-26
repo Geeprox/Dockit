@@ -19,7 +19,7 @@ html = html.replace("assets/dockit.svg",dockit).replace("../assets/dolomites.png
 html = html.replace("../assets/cumulus.png", uri("cumulus.png","png"))
 body = "\n".join((web / path).read_text() for path in scripts).replace("assets/dockit.svg",dockit)
 html = html.replace("../assets/sky.png", uri("sky.png", "png"))
-for name in ("codex-app.png","idea.png"):
+for name in ("codex-app.png","idea.png","warp-app.png"):
     body = body.replace("assets/"+name,uri(name,"png"))
 assert "</script" not in body.lower()
 digest = b64encode(sha256(body.encode()).digest()).decode()

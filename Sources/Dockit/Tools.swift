@@ -88,6 +88,10 @@ final class Applications {
         for (bundle,key) in Self.known.sorted(by: { $0.key < $1.key }) where urls[key] == nil {
             urls[key] = workspace.urlForApplication(withBundleIdentifier:bundle)
         }
+        // Keep the existing run.* identity so pins and learned pairs survive upgrades.
+        for bundle in ["com.apple.Notes", "com.apple.reminders", "dev.warp.Warp-Stable"] {
+            urls[id(bundle)] = workspace.urlForApplication(withBundleIdentifier: bundle)
+        }
         let additional = UserDefaults.standard.stringArray(forKey:"pinned") ?? []
         var pinned = [String]()
         for path in additional + NativeDock.pinnedApps() {

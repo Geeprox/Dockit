@@ -149,6 +149,11 @@ final class FileShelf {
         return result
     }
 
+    func parentDirectory(id: String) -> URL? {
+        guard !id.isEmpty else { return nil }
+        return usable(id).first?.url.deletingLastPathComponent()
+    }
+
     func copy(id: String?, paths: Bool) {
         let selection = usable(id)
         guard !selection.isEmpty else { return }
@@ -302,28 +307,42 @@ final class ShelfWebView: WKWebView {
         }
     }
     var shelfTileRect: [Double]? {
-        didSet { if shelfTileRect == nil { highlight(false) } }
+        didSet { if shelfTileRect == nil && hovering == .shelf { highlight(nil) } }
+    }
+    var warpTileRect: [Double]? {
+        didSet { if warpTileRect == nil && hovering == .warp { highlight(nil) } }
     }
     var shelfHover: (Bool) -> Void = { _ in }
-    private var hovering = false
+    var warpHover: (Bool) -> Void = { _ in }
+    var warpDrop: ((URL) -> Void)?
+    private enum Destination { case shelf, warp }
+    private var hovering: Destination?
     private var fileDrag = false
 
-    private func highlight(_ on: Bool) {
-        guard hovering != on else { return }
-        hovering = on
-        shelfHover(on)
+    private func highlight(_ next: Destination?) {
+        guard hovering != next else { return }
+        if hovering == .shelf || next == .shelf { shelfHover(next == .shelf) }
+        if hovering == .warp || next == .warp { warpHover(next == .warp) }
+        hovering = next
     }
 
-    private func overTile(_ sender: NSDraggingInfo) -> Bool {
-        guard let tile = ShelfRegion.tile.frame(shelfTileRect, in: bounds, flipped: isFlipped),
-              shelf?.accepts(sender) == true else { return false }
-        return tile.contains(convert(sender.draggingLocation, from: nil))
+    private func overTile(_ sender: NSDraggingInfo) -> Destination? {
+        guard shelf?.accepts(sender) == true else { return nil }
+        let point = convert(sender.draggingLocation, from: nil)
+        if ShelfRegion.tile.frame(shelfTileRect, in: bounds, flipped: isFlipped)?.contains(point) == true {
+            return .shelf
+        }
+        if warpDrop != nil, sender.draggingPasteboard.pasteboardItems?.count == 1,
+           ShelfRegion.tile.frame(warpTileRect, in: bounds, flipped: isFlipped)?.contains(point) == true {
+            return .warp
+        }
+        return nil
     }
 
     private func updateDrop(_ sender: NSDraggingInfo) -> NSDragOperation {
-        let on = overTile(sender)
-        highlight(on)
-        return on ? .copy : []
+        let next = overTile(sender)
+        highlight(next)
+        return next == nil ? [] : .copy
     }
 
     override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
@@ -343,25 +362,36 @@ final class ShelfWebView: WKWebView {
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
-        if fileDrag { highlight(false) } else { super.draggingExited(sender) }
+        if fileDrag { highlight(nil) } else { super.draggingExited(sender) }
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        fileDrag ? overTile(sender) : super.prepareForDragOperation(sender)
+        fileDrag ? overTile(sender) != nil : super.prepareForDragOperation(sender)
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         guard fileDrag else { return super.performDragOperation(sender) }
-        defer { highlight(false) }
-        return overTile(sender) && shelf?.receiveDrop(sender) == true
+        defer { highlight(nil) }
+        switch overTile(sender) {
+        case .shelf: return shelf?.receiveDrop(sender) == true
+        case .warp:
+            // Keep paths in the native process. Warp verifies the directory's
+            // identity, local volume and folder type before starting a new tab.
+            guard let warpDrop, let urls = sender.draggingPasteboard.readObjects(
+                forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]
+            ) as? [URL], urls.count == 1, let url = urls.first, url.isFileURL else { return false }
+            warpDrop(url)
+            return true
+        case nil: return false
+        }
     }
 
     override func concludeDragOperation(_ sender: NSDraggingInfo?) {
-        if fileDrag { highlight(false) } else { super.concludeDragOperation(sender) }
+        if fileDrag { highlight(nil) } else { super.concludeDragOperation(sender) }
     }
 
     override func draggingEnded(_ sender: NSDraggingInfo) {
-        if fileDrag { highlight(false) } else { super.draggingEnded(sender) }
+        if fileDrag { highlight(nil) } else { super.draggingEnded(sender) }
         fileDrag = false
     }
 }

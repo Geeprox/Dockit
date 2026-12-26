@@ -10,9 +10,9 @@ permissions:
 
 jobs:
   build:
-    # Launch the universal app on an Intel Mac for branch checks and an
-    # Apple Silicon Mac for the final tagged build.
-    runs-on: ${{ startsWith(github.ref, 'refs/tags/') && 'macos-latest' || 'macos-15-intel' }}
+    # Build both architectures on the Intel pool. Manual runs exercise the
+    # same packaged application on Apple Silicon when that pool is available.
+    runs-on: ${{ github.event_name == 'workflow_dispatch' && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -78,7 +78,9 @@ jobs:
 
           下载 DMG，将 Dockit 拖进「应用程序」。预览版使用临时签名，未经 Apple 公证。确认下载来源后，可在系统设置的「隐私与安全性」里对这个应用选择「仍要打开」。
 
-          菜单栏波纹图标 → 卡片库。按需添加回程签、项目、暂存夹、往返、许可提示和桌面切换。新卡片均在本机工作，无需 API 密钥。Chrome、IntelliJ 和助手连接工具已随应用提供。
+          菜单栏波纹图标 → 卡片库 → 匹配本机应用 → 日常开发。添加卡片不会自动开通连接。可在备忘录速记里写下排查线索，把访达文件夹拖进 Warp，或在提醒事项卡片连接后查看下一项。菜单栏也可单独添加项目、暂存夹、回程签和桌面切换。
+
+          这些功能无需 API 密钥。提醒事项使用 EventKit，macOS 会要求完全访问，Dockit 只读取标题与到期时间。Chrome、IntelliJ 和助手连接工具已随应用提供。
 
           只想试操作？下载 Dockit-0.9.html，在本机浏览器中打开。网页使用示例数据，无需安装应用。
 

@@ -10,6 +10,10 @@ function innerTile(p){
 }
 const nodeFor=id=>items.find(t=>t.id===id)?.el;
 function refreshItem(id){
+  if(id.startsWith('run.')){
+    const alias=Object.keys(dailyBundles).find(k=>dailyKey(k)===id);
+    if(alias)refreshDesk(alias)
+  }
   if(desks[id]){refreshDesk(id);return}
   const root=nodeFor(id),el=root?.querySelector('.source-icon')||root, p=plugins.get(id);
   if(!el||!p)return;

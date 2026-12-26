@@ -2,6 +2,9 @@
 // Live values never enter preferences. The only persisted choices on this
 // surface are the user's layout, app keys, project IDs, editor choices and optional short labels.
 const desks={
+ memo:{name:'备忘录速记',width:108,glyph:'changed',copy:'随手记下网页或项目线索'},
+ due:{name:'提醒事项',width:146,glyph:'clock',copy:'下一项到期时间与逾期数'},
+ warp:{name:'Warp',width:154,glyph:'terminal',copy:'把文件夹拖进终端'},
  duo:{name:'往返',width:142,glyph:'exchange',copy:'两款常用应用，左右固定'},
  repos:{name:'项目',width:144,glyph:'branch',copy:'看改动，直接打开项目'},
  shelf:{name:'暂存夹',width:95,glyph:'tray',copy:'攒齐文件，一次拖走'},
@@ -126,6 +129,7 @@ function desktopFace(){
  return `<span class="db-face db-screens">${side('left')}${side('right')}</span>`
 }
 function deskFace(id){
+ if(dailyBundles[id])return dailyFace(id);
  return ({duo:duoFace,repos:()=>repoFace(repoItem()),shelf:shelfFace,ticket:ticketFace,pings:pingFace,desktops:desktopFace})[id]()
 }
 function deskTip(id,el){
@@ -143,6 +147,7 @@ dock.addEventListener('pointerover',e=>{
  tip.style.left=clamped(r.x+r.width/2,tip.offsetWidth/2+6,innerWidth-tip.offsetWidth/2-6)+'px'
 });
 function deskDescription(id){
+ if(dailyBundles[id])return dailyDescription(id);
  const r=repoItem(),t=desk.ticket,[a,b]=pairIDs();
  switch(id){
  case 'duo':return a&&b?deskName(a)+'  ⇄  '+deskName(b)+' · 点中间修改':'选择两款常用应用';
@@ -162,6 +167,7 @@ function deskDescription(id){
 function deskControls(id){
  const hit=(key,label,arg,extra='')=>`<button data-action="${key}" data-arg="${esc(arg)}" class="db-hit ${extra}" aria-label="${esc(label)}"></button>`;
  const open=hit('open',desks[id].name,id,'config');
+ if(dailyBundles[id])return dailyControls(id,hit,open);
  if(id==='duo'&&pairIDs().length){
   const [a,b]=pairIDs();
   return hit('tool','打开 '+deskName(a),a)+open+hit('tool','打开 '+deskName(b),b)
@@ -183,7 +189,7 @@ function deskControls(id){
  return open
 }
 function deskButton(p,cls,props){
- return `<div role="group" class="${cls} db-item" ${props}><span class="tile" aria-hidden="true">${deskFace(p.id)}</span><span class="db-controls">${deskControls(p.id)}</span></div>`
+ return `<div role="group" class="${cls} db-item" ${props}><span class="tile" aria-hidden="true">${deskFace(p.id)}</span><span class="db-controls">${deskControls(p.id)}</span>${dailyBundles[p.id]&&state.running.includes(dailyKey(p.id))?'<i class="running"></i>':''}</div>`
 }
 function refreshDesk(id,animate=false){
  const el=nodeFor(id);
@@ -219,7 +225,9 @@ function shelfGeometry(){
   const {x,y,width,height}=el.getBoundingClientRect();
   return [x,y,width,height]
  };
- return {shelfRect:state.open==='shelf'?get($('.db-drop')):null,shelfTileRect:!state.review&&!state.fly?get(nodeFor('shelf')):null}
+ const canDrop=!state.review&&!state.fly&&!state.drag;
+ return {shelfRect:state.open==='shelf'?get($('.db-drop')):null,shelfTileRect:canDrop?get(nodeFor('shelf')):null,
+   warpRect:canDrop&&daily.warp.installed?get(nodeFor('warp')):null,typing:state.open==='memo'}
 }
 function ticketCheck(){
  const t=desk.ticket;

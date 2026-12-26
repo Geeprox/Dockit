@@ -96,16 +96,17 @@ function inspectResources(visible){
  dock.classList.toggle('inspecting',visible);
  for(const t of items){
    const el=t.el.querySelector('.source-icon')||t.el;
-   const tile=el.querySelector('.tile');
+   const key=dailyBundles[t.id]?dailyKey(t.id):t.id;
+   const tile=el.querySelector('.day-mark')||el.querySelector('.tile');
    if(!tile)continue;
    const prev=tile.querySelector('.cpu-readout');
-   const row=visible&&state.top.find(row=>row.id===t.id);
+   const row=visible&&state.top.find(row=>row.id===key);
    if(row&&prev){
      prev.textContent=percent(row.cpu);
      continue
    }
    prev?.remove();
-   if(row)tile.insertAdjacentHTML('beforeend',overlaysFor(t.id,false))
+   if(row)tile.insertAdjacentHTML('beforeend',overlaysFor(key,false))
  }
 }
 window.addEventListener('keydown',e=>{

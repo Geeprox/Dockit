@@ -4,7 +4,7 @@ import shutil
 from playwright.sync_api import sync_playwright, expect
 from browser import serve, errors, new_page
 
-IDS = ("duo", "repos", "shelf", "ticket", "pings", "desktops")
+IDS = ("memo", "due", "warp", "duo", "repos", "shelf", "ticket", "pings", "desktops")
 THREAD = "019aaef2-c9d4-7c08-9991-11b9f1cb1234"
 PRIVATE = 'Private " <img src=untrusted> & 专用'
 
@@ -32,7 +32,7 @@ def assert_geometry(page, *, native):
         tile.hover()
         assert before == tile.bounding_box()
     page.mouse.move(1, 1)
-    print('PASS', 'bridge' if native else 'preview', 'six equal-height faces, 12 pt margins and stationary targets')
+    print('PASS', 'bridge' if native else 'preview', 'nine equal-height faces, 12 pt margins and stationary targets')
 
 
 def exercise(page):
@@ -61,7 +61,7 @@ def exercise(page):
     send('sample', signal([]))
     assert find('.db-item').count()==0
     show('library')
-    expect(find('.db-entry')).to_have_count(6)
+    expect(find('.db-entry')).to_have_count(len(IDS))
     assert last('catalog') is None
     for id_ in IDS:
         if id_ == 'duo':
@@ -288,7 +288,7 @@ def on_device_fit(page):
 
 def preview(page):
     page.goto(page.url.split('#')[0]+'#cards')
-    expect(page.locator('.db-entry')).to_have_count(6)
+    expect(page.locator('.db-entry')).to_have_count(len(IDS))
     page.evaluate("closePanel();for(const id of Object.keys(desks))arrangement().visibility[id]=true;renderDock()")
     assert_geometry(page, native=False)
     for width in [320,375,390,600,720,860,1280,1660]:
@@ -306,7 +306,7 @@ def preview(page):
             page.evaluate("name=>show(name)",key)
             assert page.evaluate("panel.scrollWidth<=panel.clientWidth+1"),(width,key)
         page.evaluate("closePanel()")
-    print('PASS gallery and six expanded cards at eight viewport widths')
+    print('PASS gallery and nine expanded cards at eight viewport widths')
     page.evaluate("show('ticket')")
     expect(page.locator('#panel [data-action=pinTab][data-arg=\"5\"]')).to_have_count(0)
     page.locator('#panel [data-arg=threads]').click()

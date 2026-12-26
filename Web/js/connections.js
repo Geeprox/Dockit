@@ -38,7 +38,11 @@ function connectionsCard(){
 function connectionsChanged(data){
  const old=state.idea;
  state.registered=data.registered;state.access=data.access;
- state.tabs=data.tabs;state.connection=data.connection;ticketCheck();updatePanel('ticket');state.chromeConnected=!!data.tabs.length;
+ state.tabs=data.tabs;state.connection=data.connection;ticketCheck();
+ if(state.open==='memo'){
+  for(const button of panel.querySelectorAll('[data-action=noteTab]'))button.disabled=!currentTabButton(button)
+ }
+ updatePanel('ticket');state.chromeConnected=!!data.tabs.length;
  const badge=nodeFor('chrome')?.querySelector('.tab-count');
  if(badge){
   badge.textContent=data.tabs.length||'';badge.hidden=!data.tabs.length;

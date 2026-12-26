@@ -10,6 +10,7 @@ final class DockPanel: NSPanel {
 final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let panel = DockPanel(contentRect: .zero, styleMask:[.borderless, .nonactivatingPanel], backing:.buffered, defer:false)
     let shelf = FileShelf()
+    var openDroppedDirectory: ((URL) -> Void)?
     private var shelfMouseDown: NSPoint?
     private var glass: [NSVisualEffectView] = []
     private var web: ShelfWebView!
@@ -19,7 +20,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private var outside: Any?
     private var expanded = false
     private var verifying = false
-    private var spaceKeys = false
+    private var hasKeyFocus = false
     private var immersive = false
     private var optionDown = false
     private var lastPointer = CGPoint.zero
@@ -31,6 +32,8 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web = ShelfWebView(frame:.zero,configuration:config)
         web.shelf = shelf
         web.shelfHover = { [weak self] on in self?.send("shelfHover", ["on": on]) }
+        web.warpHover = { [weak self] on in self?.send("warpHover", ["on": on]) }
+        web.warpDrop = { [weak self] url in self?.openDroppedDirectory?(url) }
         web.navigationDelegate = self
         web.setValue(false,forKey:"drawsBackground")
         panel.isOpaque = false
@@ -122,9 +125,9 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             && boxes.length > 1 && boxes.every(b=>b.height>0 &&
               Math.abs(b.top-boxes[0].top)<0.5 && Math.abs(b.height-boxes[0].height)<0.5)
           if (!aligned) return false
-          // Exercise all six controls in the shipped WebKit, without opening a
+          // Exercise all nine controls in the shipped WebKit, without opening a
           // picker, contacting a service, changing a setting or saving a layout.
-          const ids = ['duo','repos','shelf','ticket','pings','desktops']
+          const ids = ['memo','due','warp','duo','repos','shelf','ticket','pings','desktops']
           const saved = prefs
           try {
             prefs = restoreSettings({motion:false})
@@ -148,7 +151,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 NSLog("Dockit failed to mount its toolbar. %@", String(describing:error))
                 exit(1)
             }
-            NSLog("Dockit WebKit bridge, aligned toolbar and six optional cards verified")
+            NSLog("Dockit WebKit bridge, aligned toolbar and nine optional cards verified")
             NSApp.terminate(nil)
         }
     }
@@ -182,17 +185,18 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 panel.resignKey()
             }
         } else if action == "rects" {
-            let spaces = obj["spaces"] as? Bool == true
-            if spaces && !spaceKeys {
+            let needsKeys = obj["spaces"] as? Bool == true || obj["typing"] as? Bool == true
+            if needsKeys && !hasKeyFocus {
                 panel.makeKey()
                 panel.makeFirstResponder(web)
-            } else if !spaces && spaceKeys && !immersive { panel.resignKey() }
-            spaceKeys = spaces
+            } else if !needsKeys && hasKeyFocus && !immersive { panel.resignKey() }
+            hasKeyFocus = needsKeys
             expanded = obj["expanded"] as? Bool ?? false
             regions = (obj["rects"] as? [[Double]] ?? []).compactMap { rect in
                 guard rect.count == 4 else { return nil }
                 return NSRect(x:rect[0],y:panel.frame.height-rect[1]-rect[3],width:rect[2],height:rect[3])
             }
+            web.warpTileRect = obj["warpRect"] as? [Double]
             web.shelfTileRect = obj["shelfTileRect"] as? [Double]
             shelf.place(in: panel.contentView, rect: expanded ? obj["shelfRect"] as? [Double] : nil)
             if !shelf.handleVisible { shelfMouseDown = nil }

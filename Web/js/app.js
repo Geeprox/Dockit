@@ -261,6 +261,7 @@ document.addEventListener('contextmenu',e=>{
  e.preventDefault();menu(e.target.closest('[data-id]')?.dataset.id||'options',null,e.clientX,e.clientY)
 });
 document.addEventListener('keydown',e=>{
+ if(e.isComposing)return;
  if(e.key==='Escape'&&!e.defaultPrevented){
   if(!state.review&&!state.open&&!state.fly&&dock.contains(document.activeElement))document.activeElement.blur();
   if(state.review)foldReview();else if(state.fly)closeFly();else if(!modeNotice.hidden)dismissModeNotice();else if(!recall.hidden)hideRecall();else if(!state.open&&(!peek.hidden||inlineItem)&&firstNow()){mutedPeek=keyOf(firstNow());updateSlot(true);syncPeek()}else closePanel()}
@@ -289,7 +290,7 @@ window.addEventListener('resize',()=>{
 setInterval(()=>{
  updateTime();
  const now=Date.now();
- passiveUpdate(ticketCheck);
+ passiveUpdate(ticketCheck);dailyCheck();
  if(state.snooze.length)wakeReminders(now);
  if(routeNotices(now))refreshInbox();
  for(const t of rowsFor('now')){
@@ -320,7 +321,7 @@ if(native)post('ready');else{
  syncPeek(true);
  const previewRoute=()=>{
   const route=location.hash.slice(1);
-  if(!route||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview();if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
+  if(!route||route==='daily'||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview(false,!route||route==='daily'||!!dailyBundles[route]);if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
   else if(route==='dials')show('dials');
   else if(['quiet','rush','focus','test'].includes(route))arbDemo(route);
   else if(route==='spaces')show('spaces');

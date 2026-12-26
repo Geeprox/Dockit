@@ -7,6 +7,9 @@ final class Workbench {
     private let tools = LocalTools()
     private let repos = RepositoryMonitor()
     private let agents = AgentMonitor()
+    private let notes = NotesBridge()
+    private let reminders = RemindersBridge()
+    private let warp = WarpBridge()
     private unowned let surface: Surface
     private unowned let apps: Applications
     private var listing = false
@@ -25,9 +28,18 @@ final class Workbench {
         agents.report = report
         surface.shelf.publish = { [weak surface] in surface?.send("shelf", $0) }
         surface.shelf.report = report
+        notes.publish = { [weak surface] in surface?.send("noteResult", $0) }
+        notes.report = report
+        reminders.publish = { [weak surface] in surface?.send("reminders", $0) }
+        reminders.report = report
+        warp.publish = { [weak surface] in surface?.send("warp", $0) }
+        warp.report = report
     }
 
     func ready() {
+        notes.anchor = surface.panel.contentView
+        reminders.ready()
+        warp.ready()
         surface.send("pinned", tools.pinned())
         syncPairs(force: true)
         repos.refresh(manual: true)
@@ -36,6 +48,7 @@ final class Workbench {
     }
 
     func tick() {
+        reminders.tick()
         repos.refresh()
         agents.refresh()
         if pairing { syncPairs() }
@@ -45,7 +58,18 @@ final class Workbench {
         }
     }
 
-    func stop() { repos.stop() }
+    func stop() {
+        repos.stop()
+        reminders.stop()
+        cancelOpening()
+    }
+
+    func cancelOpening() {
+        repos.cancelOpening()
+        warp.cancelOpening()
+    }
+
+    func openDroppedDirectory(_ url: URL) { warp.open(url) }
 
     func activityChanged() {
         guard pairing else { return }
@@ -79,6 +103,16 @@ final class Workbench {
         let id = obj["id"] as? String ?? ""
         let source = obj["source"] as? String ?? ""
         switch action {
+        case "noteOpen", "noteCopy", "noteSave":
+            notes.handle(action, obj)
+        case "reminderConnect", "reminderDisconnect", "reminderRefresh", "reminderOpen", "reminderSettings":
+            reminders.handle(action, obj)
+        case "warpChoose", "warpForget", "warpOpen", "warpWindow", "warpFinder", "warpRefresh":
+            warp.handle(action, obj)
+        case "repoWarp":
+            repos.withDirectory(id: id) { [weak self] url in self?.warp.open(url) }
+        case "shelfWarp":
+            if let directory = surface.shelf.parentDirectory(id: id) { warp.open(directory) }
         case "catalog":
             guard !listing else { return }
             listing = true

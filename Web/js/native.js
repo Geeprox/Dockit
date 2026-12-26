@@ -19,7 +19,7 @@ function refreshApps(data){
  for(const {id,el} of items){
   const slot=el.querySelector('.source-icon')||el;
   const mark=slot.querySelector('.running');
-  if(!data.running.includes(id))mark?.remove();
+  if(!data.running.includes(dailyBundles[id]?dailyKey(id):id))mark?.remove();
   else if(!mark)slot.insertAdjacentHTML('beforeend','<i class="running"></i>')
  }
  const hash=JSON.stringify([data.apps,data.installed]);
@@ -52,9 +52,11 @@ function analyzeResult(data){
  refreshInbox();
  refreshAdvice()
 }
-const liveMessages=new Set(['apps','sample','connections','invalidate','analysis','cleared','agentEvents','repositories','pairs','bookmarkExpired','threadExpired']);
+const liveMessages=new Set(['reminders','warp','apps','sample','connections','invalidate','analysis','cleared','agentEvents','repositories','pairs','bookmarkExpired','threadExpired']);
 window.dockitReceive=(type,data)=>{
- const response=type==='pairs'&&desk.pairs.enabled!==data.enabled||
+ const response=type==='reminders'&&data.state!==daily.due.state||
+  type==='warp'&&daily.warp.position?.id!==data.position?.id||
+  type==='pairs'&&desk.pairs.enabled!==data.enabled||
   type==='agentEvents'&&desk.events.enabled.join()!==data.enabled.join()||
   type==='repositories'&&data.items.some(v=>!desk.repos.items.some(prev=>prev.id===v.id));
  if(liveMessages.has(type)&&!response)passiveUpdate(()=>receiveNative(type,data));

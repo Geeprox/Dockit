@@ -34,6 +34,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         surface.send("takeResult", ["nonce": receipt.nonce, "ok": ok])
     }
     private func newSelection() {
+        workbench.cancelOpening()
         acknowledge(selection, false)
         selection = UUID()
     }
@@ -82,6 +83,10 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle:"退出 Dockit",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = NSApp
         status.menu = menu
         surface.receive = { [weak self] action,data in self?.handle(action,data) }
+        surface.openDroppedDirectory = { [weak self] directory in
+            self?.newSelection()
+            self?.workbench.openDroppedDirectory(directory)
+        }
         surface.start()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(activityChanged(_:)),
             name:NSWorkspace.didActivateApplicationNotification, object:nil)
@@ -142,7 +147,9 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private func handle(_ action:String,_ obj:[String:Any]) {
         // A slow reply from a previous click is never authority to steal focus.
         if ["openTab","openThread","take","returnApp","space","launch","tool","swap","repoOpen",
-            "resumeApp","shelfReveal","revealFile","chooseTool","shelfAdd","repoAdd"].contains(action) {
+            "resumeApp","shelfReveal","revealFile","chooseTool","shelfAdd","repoAdd",
+            "warpChoose","warpOpen","warpWindow","warpFinder","repoWarp","shelfWarp",
+            "noteOpen","noteSave","reminderOpen","reminderSettings","reminderConnect"].contains(action) {
             newSelection()
         }
         switch action {

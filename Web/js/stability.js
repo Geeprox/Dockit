@@ -9,10 +9,10 @@ function passiveUpdate(body){
 }
 function interacting(root){
  return !!root&&!root.hidden&&((!mouseOutside&&root.matches(':hover'))||
-  !!root.querySelector('button:focus-visible,select:focus,input:focus,summary:focus-visible'))
+  !!root.querySelector('button:focus-visible,select:focus,input:focus,textarea:focus,summary:focus-visible'))
 }
 function markTabButtons(){
- for(const b of panel.querySelectorAll('[data-action=tab],[data-action=pinTab]')){
+ for(const b of panel.querySelectorAll('[data-action=tab],[data-action=pinTab],[data-action=noteTab]')){
   const tab=state.tabs?.find(t=>String(t.id)===b.dataset.arg);
   if(!tab){b.disabled=true;continue}
   b.dataset.title=tab.title;
@@ -23,7 +23,7 @@ function currentTabButton(b){
  return !!b&&b.dataset.connection===(state.connection||'')&&state.tabs?.some(t=>String(t.id)===b.dataset.arg&&t.title===b.dataset.title)
 }
 function lockPanel(name){
- if(!receivingLive||!interacting(panel)||!['codex','ticket','connections','system','duo','pings','repos','library','mode','plugins','ai','task','external'].includes(name))return false;
+ if(!receivingLive||!interacting(panel)||!['memo','warp','due','codex','ticket','connections','system','duo','pings','repos','library','mode','plugins','ai','task','external'].includes(name))return false;
  held.panel=name;
  // Mark rows which no longer have a valid destination as unavailable.
  for(const b of panel.querySelectorAll('button[data-action]')){
@@ -31,10 +31,11 @@ function lockPanel(name){
   if((action==='task'&&!state.codex.tasks.some(t=>t.id===arg))||
      (action==='pinThread'&&!state.codex.tasks.some(t=>t.id===arg)&&!desk.threads.items.some(t=>t.id===arg))||
      (action==='process'&&arg!=='monitor'&&!state.running.includes(arg))||
-     (['tab','pinTab'].includes(action)&&!currentTabButton(b))||
+     (['tab','pinTab','noteTab'].includes(action)&&!currentTabButton(b))||
      (['openAgent','agentDismiss'].includes(action)&&!desk.events.items.some(t=>t.id===arg))||
      (['repoRemove','selectRepo','pinRepo'].includes(action)&&!desk.repos.items.some(r=>r.id===arg))||
-     (action==='repoQuick'&&!desk.repos.items.some(r=>r.id===arg&&r.state==='ready')))b.disabled=true
+     (action==='warpOpen'&&(!daily.warp.installed||daily.warp.position?.id!==arg||!daily.warp.position?.available))||
+     (['repoQuick','repoWarp'].includes(action)&&!desk.repos.items.some(r=>r.id===arg&&r.state==='ready')))b.disabled=true
  }
  for(const b of panel.querySelectorAll('[data-action=agentDismiss]:disabled,[data-action=repoRemove]:disabled')){
   const row=b.closest('.db-row');

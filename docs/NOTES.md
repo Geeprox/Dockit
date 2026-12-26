@@ -1,0 +1,15 @@
+# 备忘录速记
+
+在速记卡片中输入文字，也可以主动插入已授权的 Chrome 标签标题。确认内容后，点击保存按钮，再到系统弹出的备忘录窗口里确认。支持换行、缩进和表情。长度上限是 4096 个 UTF-16 代码单元，部分表情会占用多个单元。过长的内容会被拒绝，Dockit 不会截断文字。
+
+如果系统没有提供可用的备忘录分享服务，可以点「复制文本」，再点「打开备忘录」，在目标笔记中粘贴。只有点击复制才会写入剪贴板。打开应用时，Dockit 不会发送任何草稿内容。
+
+## 回执和隐私
+
+- 只有 macOS 返回分享完成回执后，卡片才会清除对应的原稿。等待期间新写的内容应继续保留。分享回执无法证明 iCloud 已经同步。
+- 取消、出错或等待两分钟未收到回执时会保留草稿。若结果未知，先检查备忘录，确认没有保存后再重试。请在退出 Dockit 前处理重要草稿。
+- Dockit 使用纯文本调用系统分享服务，不读已有笔记，不读取剪贴板，不运行脚本，也不需要控制备忘录的自动化权限。备忘录账户和同步设置由 macOS 管理。
+
+## 实现依据
+
+通过 [NSSharingService](https://developer.apple.com/documentation/appkit/nssharingservice) 按服务名查找扩展，调用 `canPerform(withItems:)` 检查纯文本支持，最后由 [NSSharingServiceDelegate](https://developer.apple.com/documentation/appkit/nssharingservicedelegate) 接收结果。Apple 的[公开服务常量](https://developer.apple.com/documentation/appkit/nssharingservice/name)中没有备忘录的专用常量。扩展标识 `com.apple.Notes.SharingExtension` 可在 [ShareKit 配置清单](https://github.com/ProfileManifests/ProfileManifests/blob/master/Manifests/ManifestsApple/com.apple.ShareKitHelper.plist#L153)和 [PopClip 的备忘录扩展](https://github.com/pilotmoon/PopClip-Extensions/blob/master/source/Notes.popclipext/Config.ts#L21)中核对。若标识失效，Dockit 不会按显示名称猜测目标或自动改发其他应用。

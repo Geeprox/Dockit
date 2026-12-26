@@ -28,6 +28,7 @@ SOFTWARE.
 # App identification and data
 
 - Codex artwork in `Web/assets/codex-app.png` comes from the [OpenAI Codex product page](https://openai.com/codex/).
+- The Warp mark in `Web/assets/warp-app.png` comes from the [official Warp website](https://www.warp.dev/favicon-196x196.png).
 - IntelliJ IDEA artwork in `Web/assets/idea.png` comes from [JetBrains brand resources](https://resources.jetbrains.com/storage/products/company/brand/logos/IntelliJ_IDEA_icon.png).
 - Application names, icons and marks remain the property of their respective owners. The browser preview also uses simplified vector illustrations for identification. The Mac app uses installed application icons where available. No affiliation or endorsement is implied.
 - Weather updates use [Open-Meteo](https://open-meteo.com/), subject to its [terms](https://open-meteo.com/en/terms) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) attribution requirements. The default preview uses synthetic weather observations.

@@ -56,10 +56,16 @@ function matchesCard(){
  }
  if(editor)rows.push(entry('repos',[editor],editor.name+' · 项目','选一个本机 Git 仓库，查看改动并直接打开'));
  if(qoder)rows.push(entry('pings',[qoder],'Qoder · 许可提示','需手动配置 hooks，收到提示时亮灯'));
- const receiver=chat||design;
+ const receiver=chat||design||named('finder');
  if(receiver)rows.push(entry('shelf',[receiver],receiver.name+' · 暂存夹','攒齐日志和截图，再手动拖到目标窗口'));
+ const dailyApps=dailyMatches(apps);
+ const recipes=[];
+ if(dailyApps.warp)recipes.push(entry('warp',[dailyApps.warp,named('finder')].filter(Boolean),'Warp · 目录直达','拖入访达文件夹，或从项目就地打开终端'));
+ if(dailyApps.memo)recipes.push(entry('memo',[dailyApps.memo,chrome].filter(Boolean),'备忘录 · 速记',chrome?'把关注的标签标题和排查思路一起保存':'在 Dock 随手记下线索，再交给备忘录'));
+ if(dailyApps.due)recipes.push(entry('due',[dailyApps.due],'提醒事项 · 下一项','只在你连接后显示时间，点开才显示标题'));
+ rows.unshift(...recipes);
  if(!rows.length)return header+note('暂时没找到能直接搭配的应用。仍可从访达选择两款应用。')+act('open','选择两款应用','duo','btn full');
- return header+rows.join('')+
+ return header+dailyOffer(dailyApps)+rows.join('')+
   note(native?'在本机匹配常见、运行中和固定的应用。添加卡片不会开启数据连接，固定往返会保存所选组合。':'此处用示例应用。Mac 版在本机匹配，连接需另行开启。')
 }
 function appList(){
@@ -130,7 +136,7 @@ function repoPanel(){
  const editorList=[finderEditor,...editors,...(active.missing?[active]:[])];
  return deskHeader('repos',deskIcon('repoRefresh','refresh','刷新'))+
   (r?items.map(entry).join('')+details+
-  `<div class="db-opener">${deskIcon('repoLabel','changed','设置 Dock 中的项目简称',r.id)}<select id="repo-editor" data-project="${esc(r.id)}" aria-label="打开项目的应用">${editorList.map(e=>`<option value="${esc(e.id)}" ${active.id===e.id?'selected':''} ${e.missing?'disabled':''}>${esc(e.name)}</option>`).join('')}</select>${act('repoQuick','打开项目',r.id,'btn primary',r.state!=='ready'||active.missing)}</div>`:
+  `<div class="db-opener">${deskIcon('repoLabel','changed','设置 Dock 中的项目简称',r.id)}<select id="repo-editor" data-project="${esc(r.id)}" aria-label="打开项目的应用">${editorList.map(e=>`<option value="${esc(e.id)}" ${active.id===e.id?'selected':''} ${e.missing?'disabled':''}>${esc(e.name)}</option>`).join('')}</select>${daily.warp.installed?deskIcon('repoWarp','terminal','在 Warp 中打开项目目录',r.id,r.state!=='ready'):''}${act('repoQuick','打开项目',r.id,'btn primary',r.state!=='ready'||active.missing)}</div>`:
   note('选择有 .git 目录的本地仓库。点分支图案直接用指定的编辑器打开，点右侧查看和切换项目。'))+
   (items.length<4?act('repoAdd',icon('plus',16)+' 添加本机仓库','',r?'btn full':'btn primary full'):'')+
   note('最多四个仓库。只在本机读取，每 30 秒更新，不执行 fetch。未跟踪目录合并计数。')
@@ -139,7 +145,7 @@ function shelfCard(){
  const files=desk.files,valid=files.filter(f=>f.available).length;
  const line=f=>`<div class="db-row">
   ${act('shelfReveal',fileArt(f)+`<span title="${esc(f.name)}">${esc(f.name)}${!f.available?'<small>原文件不可用</small>':''}</span>`,f.id,'db-row-main',!f.available)}
-  ${deskIcon('copyItem','copy','复制文件',f.id,!f.available)}${deskIcon('shelfRemove','x','从暂存夹移除',f.id)}
+  ${daily.warp.installed?deskIcon('shelfWarp','terminal','在 Warp 打开文件所在目录',f.id,!f.available):''}${deskIcon('copyItem','copy','复制文件',f.id,!f.available)}${deskIcon('shelfRemove','x','从暂存夹移除',f.id)}
  </div>`;
  const label=valid?'拖出 '+valid+' 项，或点此再选':'拖入文件，或点此选取';
  return deskHeader('shelf',files.length?act('shelfClear','清空','','db-text'):'')+
@@ -178,6 +184,7 @@ function agentPanel(){
 }
 function workbenchCard(id){
  switch(id){
+  case 'memo':case 'due':case 'warp':return dailyPanel(id);
   case 'library':return libraryCard();
   case 'pickTool':return pickerCard();
   case 'duo':return duoCard();

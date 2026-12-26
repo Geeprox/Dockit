@@ -44,7 +44,7 @@ swift script/icon.swift "$STAGE/AppIcon.iconset"
 iconutil -c icns "$STAGE/AppIcon.iconset" -o "$C/Resources/AppIcon.icns"
 cp -R Web/{index.html,css,js} "$C/Resources/Web/"
 mkdir -p "$C/Resources/Web/assets"
-cp Web/assets/{dockit.svg,cumulus.png,codex-app.png,idea.png,sky.png} "$C/Resources/Web/assets/"
+cp Web/assets/{dockit.svg,cumulus.png,codex-app.png,idea.png,warp-app.png,sky.png} "$C/Resources/Web/assets/"
 # The native bundle must never display a demonstration desktop or sample metrics.
 /usr/bin/sed -i '' 's/<body>/<body class="native">/' "$C/Resources/Web/index.html"
 cp THIRD_PARTY_NOTICES.md "$C/Resources/"
@@ -58,17 +58,18 @@ cat > "$C/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>Dockit</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>0.9.0</string>
-<key>CFBundleVersion</key><string>9</string>
+<key>CFBundleVersion</key><string>10</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>LSUIElement</key><true/>
+<key>NSRemindersFullAccessUsageDescription</key><string>仅在本机显示未完成提醒的标题与到期时间。系统要求完全访问，Dockit 不修改提醒。</string>
 <key>NSDownloadsFolderUsageDescription</key><string>点击下载图标时，在本机按加入日期显示最近五个文件名，便于在访达中定位。</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
 /usr/bin/codesign --force --options runtime --sign - "$C/Helpers/DockitHook"
 /usr/bin/codesign --force --options runtime --sign - "$C/Helpers/DockitTabs"
-/usr/bin/codesign --force --options runtime --sign - "$STAGE/Dockit.app"
+/usr/bin/codesign --force --options runtime --entitlements script/App.entitlements --sign - "$STAGE/Dockit.app"
 /usr/bin/codesign --verify --deep --strict --verbose=2 "$STAGE/Dockit.app"
 if [ -d "$APP" ]; then mv "$APP" "$STAGE/previous.app"; fi
 mv "$STAGE/Dockit.app" "$APP"
@@ -82,6 +83,9 @@ case "$MODE" in
       codesign -dvv "$tool"
     done
     plutil -lint "$APP/Contents/Info.plist"
+    plutil -extract NSRemindersFullAccessUsageDescription raw "$APP/Contents/Info.plist" >/dev/null
+    codesign -d --entitlements - "$APP" > "$PWD/dist/Dockit.entitlements"
+    python3 -c 'import plistlib; assert plistlib.load(open("dist/Dockit.entitlements", "rb")).get("com.apple.security.personal-information.calendars") is True'
     ditto -c -k --keepParent "$APP" dist/Dockit-0.9.0-universal.zip
     IMAGE="$(mktemp -d "$PWD/dist/.image.XXXXXX")"
     ditto "$APP" "$IMAGE/Dockit.app"

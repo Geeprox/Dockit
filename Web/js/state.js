@@ -118,7 +118,8 @@ function visiblePlugins(mode){
   // Only collapse ordinary duplicate launchers, never a privileged source,
   // a status overlay, or the system Finder anchor.
   const pair=arrangement(mode).mergePair&&enabled(plugins.get('duo'),mode)?pairIDs():[];
-  const duplicate=p=>pair.includes(p.id)&&p.action==='app'&&!['finder','idea','chrome'].includes(p.id)&&!progressFor(p.id);
+  const mirrors=Object.keys(dailyBundles).filter(id=>enabled(plugins.get(id),mode)).map(dailyKey);
+  const duplicate=p=>p.action==='app'&&mirrors.includes(p.id)||pair.includes(p.id)&&p.action==='app'&&!['finder','idea','chrome'].includes(p.id)&&!progressFor(p.id);
   const rank=p=>p.id==='mode'?-1:order.includes(p.id)?order.indexOf(p.id):order.length;
   return [...plugins.values()].filter(p=>p.id!=='more'&&enabled(p,mode)&&!duplicate(p))
    .sort((a,b)=>a.group-b.group||rank(a)-rank(b))
