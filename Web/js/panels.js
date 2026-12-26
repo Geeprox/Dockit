@@ -42,7 +42,7 @@ const settingsCard=()=>head('Dockit 设置','',brandIcon('dockit'))+
  go('open','工作模式','moon','mode')+go('open','系统负载','pulse','system')+go('open','小组件与应用','widgets','plugins')+go('open','OpenAI 智能','spark','ai')+
  sub('外观')+`<div class="finishes">${['ocean','graphite','peach'].map((f,i)=>act('finish','<i></i>'+['冰川','石墨','晚霞'][i],f,'finish '+f+(prefs.finish===f?' chosen':''))).join('')}</div>
  <label class="line">大小<input type="range" min=".78" max="1.18" step=".02" value="${prefs.size}" aria-label="大小" id="size"></label>`+
- toggle('toggle','分组玻璃底座',prefs.segmented,'segmented')+toggle('toggle','放大与动效',prefs.motion,'motion')+toggle('toggle','在图标旁显示优先事项',prefs.peek,'peek')+toggle('toggle','高负载动效',prefs.showHeat,'showHeat')+
+ toggle('toggle','分组玻璃底座',prefs.segmented,'segmented')+toggle('toggle','过渡与状态动效',prefs.motion,'motion')+toggle('toggle','在图标旁显示优先事项',prefs.peek,'peek')+toggle('toggle','高负载动效',prefs.showHeat,'showHeat')+
  (native?toggle('toggle','读取 Codex 额度和本机任务事件',prefs.codex,'codex'):'')+
  go('open','使用指南','info','help')+act('reset','恢复初始布局','','btn full');
 function modeDial(mode){
@@ -173,7 +173,7 @@ function show(name,anchor=plugins.has(name)?name:''){
  state.anchor=anchor;state.open=name;
  syncPeek();panel.dataset.name=name;panel.hidden=false;panel.setAttribute('role','dialog');panel.setAttribute('aria-label',appNames[name]||'Dockit');
  panel.scrollTop=0;updatePanel(name);
- if(!reduce()&&name!=='folder'&&name!=='dials')panel.animate([{opacity:0,scale:'.9',translate:'0 10px'},{opacity:1,scale:'1.009',translate:'0 -1px',offset:.73},{opacity:1,scale:'1',translate:'0 0'}],{duration:318,easing:'cubic-bezier(.2,.8,.2,1)'});
+ if(!reduce()&&name!=='folder'&&name!=='dials')panel.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:318,easing:'cubic-bezier(.2,.8,.2,1)'});
  if(name==='launch')$('#search').focus();
  setTimeout(reportRects,345);
 }

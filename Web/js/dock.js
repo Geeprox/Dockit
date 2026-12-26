@@ -2,7 +2,7 @@
 const dock=$('#dock'),stage=$('#stage'),panel=$('#panel'),fly=$('#fly');
 const reduce=()=>!prefs.motion||matchMedia('(prefers-reduced-motion: reduce)').matches;
 const narrow=()=>innerWidth<720&&!native;
-let zoom=1, dockWidth=1, hoverX=null, anim=0, items=[], lastTime=0, tipDelay, releaseTimer;
+let zoom=1, dockWidth=1, items=[], tipDelay, releaseTimer;
 function innerTile(p){
   const hot=state.hot.includes(p.id)&&prefs.showHeat;
   const content=usesDial(p.id)?dialFace(p.id):p.draw();
@@ -64,12 +64,11 @@ function renderDock(animate=false){
   const divider=Array.from(dock.querySelectorAll('.divide')).find(d=>d.offsetWidth);
   if(divider)divider.outerHTML=spaceDivider();
   const buttons=dock.querySelectorAll('.item');
-  items=active.map((p,i)=>({id:p.id,group:p.group,el:buttons[i],v:0,scale:1,w:buttons[i].offsetWidth}));
+  items=active.map((p,i)=>({id:p.id,group:p.group,el:buttons[i]}));
   pods=Array.from(dock.querySelectorAll('.pod')).map(el=>({shell:el.firstElementChild,items:items.filter(t=>t.el.parentElement===el)}));
   document.body.dataset.finish=prefs.finish;
   document.body.classList.toggle('calm',reduce());
   document.body.classList.toggle('native',native);
-  hoverX=null;
   for(const t of items)describeTile(t.el,t.id);
   for(const t of items)if(usesDial(t.id))updateDial(t.el,t.id,null,true);
   updateTime();layout();syncPeek();
@@ -97,50 +96,8 @@ function tileCenter(id){
  const tile=items.find(t=>t.id===id);
  return box.left+(tile?tile.center*zoom:box.width/2)
 }
-function motion(now){
-  const dt=clamped((now-lastTime)/1000,0,.05);lastTime=now;
-  let unsettled=false;
-  for(const t of items){
-    const d=hoverX==null?Infinity:Math.abs(hoverX-t.center);
-    const target=1+(reduce()||state.drag||narrow()?0:(t.w>196?.025:t.w>90?.07:.21)*Math.exp(-d*d/4700));
-    // Exact critically damped step. Retain velocity if a gesture reverses.
-    const k=25,x=t.scale-target,v=t.v+k*x,fall=Math.exp(-k*dt);
-    t.scale=target+(x+v*dt)*fall;
-    t.v=(t.v-k*v*dt)*fall;
-    if(Math.abs(t.scale-target)+Math.abs(t.v)>.001)unsettled=true;
-    else {t.v=0;t.scale=target}
-    t.extra=(t.scale-1)*t.w;
-  }
-  let offset=-items.reduce((sum,t)=>sum+t.extra,0)/2;
-  for(const t of items){
-    const x=offset+t.extra/2;
-    t.el.style.transform=`translate3d(${x}px,0,0) scale(${t.scale})`;
-    t.shift=x;
-    offset+=t.extra;
-  }
-  for(const d of dock.querySelectorAll('.divide')){
-    const t=items.find(t=>t.el.parentElement===d.nextElementSibling);
-    const before=items.slice(0,items.indexOf(t));
-    d.style.transform='translateX('+(before.reduce((n,p)=>n+p.extra,0)-offset)+'px)';
-  }
-  if(dock.classList.contains('split'))for(const pod of pods){
-    const first=pod.items[0],last=pod.items.at(-1);
-    pod.shell.style.left=(first.shift-first.extra/2)+'px';
-    pod.shell.style.right=(-last.shift-last.extra/2)+'px';
-  }
-  anim=unsettled?requestAnimationFrame(motion):0;
-  if(native)reportRects(unsettled);
-}
-function magnify(x){hoverX=x;if(!anim){lastTime=performance.now();anim=requestAnimationFrame(motion)}}
 function hideTip(){clearTimeout(tipDelay);$('#tip').hidden=true;endGlance()}
-function point(e){
-  // A magnified weather tile is a scrubber. Its last slot must stay under the pointer.
-  if(glance==='weather'){steerGlance(e);return}
-  const r=dock.getBoundingClientRect();
-  magnify((e.clientX-r.left)/zoom);
-  steerGlance(e);
-}
-dock.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')point(e)});
+dock.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')steerGlance(e)});
 dock.addEventListener('pointerover',e=>{
   const el=e.target.closest('[data-id]');
   if(!el||e.pointerType!=='mouse')return;
@@ -158,7 +115,7 @@ dock.addEventListener('pointerover',e=>{
 dock.addEventListener('pointerout',e=>{
  const item=e.target.closest('[data-id]');
  if(item&&!item.contains(e.relatedTarget))hideTip();
- if(!e.relatedTarget||!dock.contains(e.relatedTarget)){hideTip();magnify(null)}
+ if(!e.relatedTarget||!dock.contains(e.relatedTarget)){hideTip()}
 });
 function presentGlance(el){
     const tip=$('#tip'),r=(el.querySelector('.source-icon')||el).getBoundingClientRect(),id=el.dataset.id;
@@ -178,7 +135,7 @@ dock.addEventListener('keydown',e=>{
  hourIndex=clamped(({ArrowUp:0,Home:0,End:last,ArrowLeft:hourIndex-1,ArrowRight:hourIndex+1})[e.key],0,last);
  setHour(hourIndex)
 });
-function releaseHover(){hideTip();magnify(null);scheduleSlot()}
+function releaseHover(){hideTip();scheduleSlot()}
 dock.addEventListener('pointerleave',()=>scheduleSlot());dock.addEventListener('focusout',()=>scheduleSlot());
 function reportRects(live=false){
  if(!native)return;

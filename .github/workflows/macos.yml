@@ -9,28 +9,31 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - name: Test Swift package and native host
         run: |
           swift --version
           swift test
           swift build --product DockitTabs
           python3 Checks/native_bridge.py
-      - name: Build and validate the macOS application
-        run: |
-          ./script/build_and_run.sh --build
-          plutil -lint dist/Dockit.app/Contents/Info.plist
-          codesign --verify --deep --strict --verbose=2 dist/Dockit.app
-          ditto -c -k --keepParent dist/Dockit.app dist/Dockit-macOS.zip
+      - name: Package both architectures and verify signatures
+        run: ./script/build_and_run.sh --package
       - name: Save the preview
         uses: actions/upload-artifact@v4
         with:
           name: Dockit-macOS
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/*.dmg
+            dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

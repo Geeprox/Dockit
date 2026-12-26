@@ -198,8 +198,6 @@
 .water{background:linear-gradient(180deg,#50cfff36 0%,#20a7fa43 36%,#1475edce 65%,#0959c9)}
 .water-icon .water{padding-inline:4px;margin-inline:-4px}
 .id-codex:hover .meniscus{filter:brightness(1.13)}
-.id-folder:hover .app-icon{transform-origin:50% 85%;animation:lift-file .54s cubic-bezier(.18,.77,.24,1)}
-@keyframes lift-file{0%{transform:translateY(0)}25%{transform:scale(1.03,.95)}65%{transform:translateY(-3px) scale(.99,1.01)}100%{transform:translateY(0)}}
 .meniscus{height:13px;top:-6px;color:#56cbff56}
 .meniscus+.meniscus{top:-4px;color:#199bfc44}
 @media(max-width:719px){

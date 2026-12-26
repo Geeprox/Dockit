@@ -12,20 +12,20 @@ function travelTiles(before){
  if(a0?.width&&b0?.width&&Math.abs(a0.width-b0.width)>.5){
    const ratio=a0.width/b0.width;
    dock.querySelector('.base-glass').animate([
-    {transform:'scaleX('+ratio+')',borderRadius:(38/ratio)+'px / 38px'},
-    {transform:'none',borderRadius:'38px'}
+    {transform:'scaleX('+ratio+')',borderRadius:(30/ratio)+'px / 30px'},
+    {transform:'none',borderRadius:'30px'}
    ],{duration:430,easing:'cubic-bezier(.22,.84,.22,1.06)'})
  }
  for(const t of items){
   const a=before.get(t.id),b=after.get(t.id);if(!b)continue;
   const dx=a?(a.left-b.left+(a.width-b.width)/2)/zoom:0;
-  const start=a?{translate:dx+'px 0',scale:String(clamped(a.height/b.height,.84,1.28)),opacity:1}:{translate:'0 18px',scale:'.7',opacity:0};
+  const start=a?{translate:dx+'px 0',opacity:1}:{translate:'0 0',opacity:0};
   if(t.el.classList.contains('hosting')&&before.host!==after.host){
    const ease='cubic-bezier(.19,.83,.27,1)';
    t.el.animate([{clipPath:'inset(-10px 73% -10px -10px round 30px)'},{clipPath:'inset(-18px -18px -18px -18px round 30px)'}],{duration:405,easing:ease});
    t.el.querySelector('.brief').animate([{opacity:0,translate:'-14px 0'},{opacity:1,translate:'0 0'}],{duration:264,delay:90,fill:'backwards',easing:ease});
   }
-  t.el.animate([start,{translate:'0 0',scale:'1',opacity:1}],{duration:a?430:360,delay:a?0:64,fill:'backwards',easing:'cubic-bezier(.22,.84,.22,1.06)'})
+  t.el.animate([start,{opacity:1}],{duration:a?430:360,delay:a?0:64,fill:'backwards',easing:'cubic-bezier(.22,.84,.22,1.06)'})
  }
  for(const p of pods)p.shell.animate([{opacity:.55},{opacity:1}],{duration:320})
 }

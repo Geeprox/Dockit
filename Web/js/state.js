@@ -68,6 +68,7 @@ const state={
   open:'',anchor:'',fly:'',task:null,menu:'',drag:null,simHot:false,focusUntil:0,chromeConnected:false
 };
 const appNames={spaces:'切换桌面',idea:'IntelliJ IDEA',finder:'访达',safari:'Safari',messages:'信息',chrome:'Google Chrome',figma:'Figma',codex:'Codex',weather:'天气',clock:'时钟',system:'系统负载',folder:'下载',trash:'废纸篓',inbox:'接手提醒',settings:'Dockit 设置',mode:'工作模式',plugins:'小组件',help:'使用指南',demo:'演示场景',dials:'圆形组件',launch:'打开应用',ai:'OpenAI 智能',more:'更多应用'};
+const tileSize=72;
 const plugins=new Map();
 function register(id,name,group,width,draw,action=id,modes=['all','dev','design','focus']){
   plugins.set(id,{id,name,group,width,draw,action,modes});
@@ -92,15 +93,15 @@ function graph(large=false) {
 }
 register('mode','工作模式',0,48,()=>modeDial(prefs.mode));
 for(const id of ['finder','safari','messages','chrome','idea','figma']){
-  register(id,appNames[id],0,id==='chrome'?70:66,()=>appIcon(id),'app',({idea:['all','dev'],messages:['all','design'],figma:['all','design','dev'],safari:['all','design','focus']})[id]);
+  register(id,appNames[id],0,tileSize,()=>appIcon(id),'app',({idea:['all','dev'],messages:['all','design'],figma:['all','design','dev'],safari:['all','design','focus']})[id]);
 }
-register('codex','Codex',1,81,()=>codexTile(),'codex',['all','dev','focus']);
-register('inbox','接手提醒',1,66,()=>lens());
-register('clock','时钟',2,90,()=>clockTile());
+register('codex','Codex',1,tileSize,()=>codexTile(),'codex',['all','dev','focus']);
+register('inbox','接手提醒',1,tileSize,()=>lens());
+register('clock','时钟',2,tileSize,()=>clockTile());
 register('weather','天气',2,147,()=>weatherTile(),'weather',['all','design']);
 register('system','系统负载',2,119,()=>systemTile(),'system',['all','dev']);
 register('palette','调色板',1,141,()=>paintTile(),'palette',['design']);
-for(const id of ['folder','trash'])register(id,appNames[id],3,id==='trash'?68:62,()=>appIcon(id),'app',['all','dev','design']);
+for(const id of ['folder','trash'])register(id,appNames[id],3,tileSize,()=>appIcon(id),'app',['all','dev','design']);
 const canFold=id=>['codex','weather','clock','system','palette'].includes(id);
 function adaptiveWidth(){
  if(innerWidth<720&&!native)return 0;
@@ -117,7 +118,7 @@ function visiblePlugins(mode){
   const rank=p=>p.id==='mode'?-1:order.includes(p.id)?order.indexOf(p.id):order.length;
   return [...plugins.values()].filter(p=>p.id!=='more'&&enabled(p,mode))
    .sort((a,b)=>a.group-b.group||rank(a)-rank(b))
-   .map(p=>folded(p.id,mode)?{...p,width:66}:p)
+   .map(p=>folded(p.id,mode)?{...p,width:tileSize}:p)
 }
 function activePlugins(){
   const tray=visiblePlugins(prefs.mode);

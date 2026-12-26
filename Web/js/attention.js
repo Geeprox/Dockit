@@ -53,7 +53,7 @@ function dockButton(p){
  return `<div role="group" class="${cls} hosting" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(inlineItem)}</div></div>`
 }
 function canReflow(){
- return !(state.review||state.open||state.fly||state.drag||dock.matches(':hover')||dock.querySelector(':focus-visible')||hoverX!=null)
+ return !(state.review||state.open||state.fly||state.drag||dock.matches(':hover')||dock.querySelector(':focus-visible'))
 }
 function updateSlot(force=false){
  routeNotices();

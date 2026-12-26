@@ -1,0 +1,12 @@
+<idea-plugin>
+  <id>app.dockit.idea</id>
+  <name>Dockit Build Monitor</name>
+  <version>0.8.0</version>
+  <vendor url="https://github.com/Geeprox/Dockit">Dockit</vendor>
+  <idea-version since-build="243"/>
+  <depends>com.intellij.modules.lang</depends>
+  <description>Show IntelliJ project build activity in Dockit for macOS. Writes state and counters locally, without project names, source paths or build output.</description>
+  <projectListeners>
+    <listener class="app.dockit.idea.BuildListener" topic="com.intellij.task.ProjectTaskListener"/>
+  </projectListeners>
+</idea-plugin>

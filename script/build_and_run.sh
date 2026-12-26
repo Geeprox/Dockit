@@ -5,19 +5,41 @@ cd "$(dirname "$0")/.."
 MODE="${1:-run}"
 APP="$PWD/dist/Dockit.app"
 case "$MODE" in
-  run|--debug|--logs|--telemetry|--verify|--build) ;;
+  run|--package|--debug|--logs|--telemetry|--verify|--build) ;;
   *) echo "Usage: $0 [--build|--verify|--debug|--logs|--telemetry]" >&2; exit 2;;
 esac
-if [ "$MODE" != --build ]; then
+if [ "$MODE" != --build ] && [ "$MODE" != --package ]; then
   /usr/bin/osascript -e 'if application id "app.dockit.dock" is running then tell application id "app.dockit.dock" to quit' >/dev/null 2>&1 || true
 fi
-swift build --product Dockit
-BIN="$(swift build --show-bin-path)"
+
 mkdir -p dist
 STAGE="$(mktemp -d "$PWD/dist/.build.XXXXXX")"
 C="$STAGE/Dockit.app/Contents"
 mkdir -p "$C/MacOS" "$C/Resources/Web"
-cp "$BIN/Dockit" "$C/MacOS/Dockit"
+mkdir -p "$C/Helpers"
+if [ "$MODE" = --package ]; then
+  python3 script/build_idea.py
+  for arch in arm64 x86_64; do
+    swift build -c release --arch "$arch"
+    BIN="$(swift build -c release --arch "$arch" --show-bin-path)"
+    for tool in Dockit DockitTabs; do
+      cp "$BIN/$tool" "$STAGE/$tool-$arch"
+    done
+  done
+  lipo -create "$STAGE/Dockit-arm64" "$STAGE/Dockit-x86_64" -output "$C/MacOS/Dockit"
+  lipo -create "$STAGE/DockitTabs-arm64" "$STAGE/DockitTabs-x86_64" -output "$C/Helpers/DockitTabs"
+  cp dist/Dockit-IntelliJ.zip "$C/Resources/"
+else
+  swift build
+  BIN="$(swift build --show-bin-path)"
+  cp "$BIN/Dockit" "$C/MacOS/Dockit"
+  cp "$BIN/DockitTabs" "$C/Helpers/DockitTabs"
+  if [ -f dist/Dockit-IntelliJ.zip ]; then cp dist/Dockit-IntelliJ.zip "$C/Resources/"; fi
+fi
+cp -R Extensions/Chrome "$C/Resources/"
+mkdir -p "$STAGE/AppIcon.iconset"
+swift script/icon.swift "$STAGE/AppIcon.iconset"
+iconutil -c icns "$STAGE/AppIcon.iconset" -o "$C/Resources/AppIcon.icns"
 cp -R Web/{index.html,css,js} "$C/Resources/Web/"
 mkdir -p "$C/Resources/Web/assets"
 cp Web/assets/{dockit.svg,cumulus.png,codex-app.png,idea.png,sky.png} "$C/Resources/Web/assets/"
@@ -30,10 +52,11 @@ cat > "$C/Info.plist" <<'PLIST'
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>Dockit</string>
 <key>CFBundleIdentifier</key><string>app.dockit.dock</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleName</key><string>Dockit</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.7.0</string>
-<key>CFBundleVersion</key><string>1</string>
+<key>CFBundleShortVersionString</key><string>0.8.0</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>LSUIElement</key><true/>
@@ -41,13 +64,31 @@ cat > "$C/Info.plist" <<'PLIST'
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
-/usr/bin/codesign --force --sign - "$STAGE/Dockit.app"
+/usr/bin/codesign --force --options runtime --sign - "$C/Helpers/DockitTabs"
+/usr/bin/codesign --force --options runtime --sign - "$STAGE/Dockit.app"
+/usr/bin/codesign --verify --deep --strict --verbose=2 "$STAGE/Dockit.app"
 if [ -d "$APP" ]; then mv "$APP" "$STAGE/previous.app"; fi
 mv "$STAGE/Dockit.app" "$APP"
-# Only discard this builder's prior staging contents.
-if [ -d "$STAGE/previous.app" ]; then /bin/rm -rf "$STAGE/previous.app"; fi
-rmdir "$STAGE"
+# This private staging directory only holds the builder's intermediate files.
+if [[ "$STAGE" == "$PWD"/dist/.build.* ]]; then /bin/rm -rf "$STAGE"; fi
 case "$MODE" in
+  --package)
+    for tool in "$APP/Contents/MacOS/Dockit" "$APP/Contents/Helpers/DockitTabs"; do
+      lipo -verify_arch arm64 x86_64 "$tool"
+      lipo -info "$tool"
+      codesign -dvv "$tool"
+    done
+    plutil -lint "$APP/Contents/Info.plist"
+    ditto -c -k --keepParent "$APP" dist/Dockit-0.8.0-universal.zip
+    IMAGE="$(mktemp -d "$PWD/dist/.image.XXXXXX")"
+    ditto "$APP" "$IMAGE/Dockit.app"
+    ln -s /Applications "$IMAGE/Applications"
+    if [ -f docs/INSTALL.md ]; then cp docs/INSTALL.md "$IMAGE/安装说明.txt"; fi
+    hdiutil create -ov -format UDZO -volname "Dockit 0.8" -srcfolder "$IMAGE" dist/Dockit-0.8.0-universal.dmg
+    hdiutil verify dist/Dockit-0.8.0-universal.dmg
+    if [[ "$IMAGE" == "$PWD"/dist/.image.* ]]; then /bin/rm -rf "$IMAGE"; fi
+    (cd dist && shasum -a 256 Dockit-0.8.0-universal.{dmg,zip} Dockit-IntelliJ.zip > SHA256SUMS)
+    ;;
   --build) echo "$APP";;
   --debug) lldb -- "$APP/Contents/MacOS/Dockit";;
   --logs|--telemetry) /usr/bin/open -n "$APP"; /usr/bin/log stream --info --style compact --predicate 'process == "Dockit"';;

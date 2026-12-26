@@ -22,7 +22,7 @@ function refreshApps(data){
  }
  for(const {id,name,pinned} of data.apps){
    knownIDs.add(id);
-   register(id,name,0,66,()=>appIcon(id),'app',pinned?['all','dev','design']:['all']);
+   register(id,name,0,tileSize,()=>appIcon(id),'app',pinned?['all','dev','design']:['all']);
  }
  register('more','更多应用',0,56,()=>'<span class="widget more-apps">'+icon('more',26)+'</span>','more');
  refreshInventory();

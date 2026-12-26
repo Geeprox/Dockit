@@ -114,7 +114,7 @@ function startGlance(id,tip,el){
   tip.className='';tip.textContent=names(id);
  }
  document.body.classList.add('glancing');
- if(!reduce())tip.animate([{opacity:0,transform:'translate(-50%,6px) scale(.96)'},{opacity:1,transform:'translate(-50%,0)'}],{duration:235,easing:'cubic-bezier(.15,.85,.25,1)'})
+ if(!reduce())tip.animate([{opacity:0,transform:'translate(-50%,4px)'},{opacity:1,transform:'translate(-50%,0)'}],{duration:235,easing:'cubic-bezier(.15,.85,.25,1)'})
 }
 function readWeatherAt(x){
  const el=nodeFor('weather'),n=state.weather?.hours?.length;
