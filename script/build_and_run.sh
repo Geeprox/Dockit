@@ -57,8 +57,8 @@ cat > "$C/Info.plist" <<'PLIST'
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundleName</key><string>Dockit</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>0.9.0</string>
-<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleShortVersionString</key><string>0.10.0</string>
+<key>CFBundleVersion</key><string>11</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>LSUIElement</key><true/>
@@ -99,16 +99,16 @@ assert actual == expected, actual
 print("Verified app entitlements on", sys.argv[1])
 VERIFY_PLIST
     done
-    ditto -c -k --keepParent "$APP" dist/Dockit-0.9.0-universal.zip
+    ditto -c -k --keepParent "$APP" dist/Dockit-0.10.0-universal.zip
     IMAGE="$(mktemp -d "$PWD/dist/.image.XXXXXX")"
     ditto "$APP" "$IMAGE/Dockit.app"
     ln -s /Applications "$IMAGE/Applications"
     if [ -f docs/INSTALL.md ]; then cp docs/INSTALL.md "$IMAGE/安装说明.txt"; fi
-    hdiutil create -ov -format UDZO -volname "Dockit 0.9" -srcfolder "$IMAGE" dist/Dockit-0.9.0-universal.dmg
-    hdiutil verify dist/Dockit-0.9.0-universal.dmg
+    hdiutil create -ov -format UDZO -volname "Dockit 0.10" -srcfolder "$IMAGE" dist/Dockit-0.10.0-universal.dmg
+    hdiutil verify dist/Dockit-0.10.0-universal.dmg
     if [[ "$IMAGE" == "$PWD"/dist/.image.* ]]; then /bin/rm -rf "$IMAGE"; fi
-    python3 script/export_local.py dist/Dockit-0.9.html
-    (cd dist && shasum -a 256 Dockit-0.9.0-universal.{dmg,zip} Dockit-IntelliJ.zip Dockit-0.9.html > SHA256SUMS)
+    python3 script/export_local.py dist/Dockit-0.10.html
+    (cd dist && shasum -a 256 Dockit-0.10.0-universal.{dmg,zip} Dockit-IntelliJ.zip Dockit-0.10.html > SHA256SUMS)
     ;;
   --build) echo "$APP";;
   --debug) lldb -- "$APP/Contents/MacOS/Dockit";;

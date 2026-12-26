@@ -49,6 +49,15 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")
     }
     private var gate = DecisionGate()
+    private var board = DecisionBoard()
+    private var visits = BrowserVisits()
+    private var beat: Timer?
+    private var asleep = false, inactive = false
+    private var epoch = 0
+    private var switchedAt: TimeInterval = -60
+    private var front = (id: "", name: "")
+    private var rhythm: WorkMoment = .working
+    private var lastRhythm = ""
     private var inFlight: Task<Void,Never>?
     private var revision = 0
     private var settle: Task<Void,Never>?
@@ -74,7 +83,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         status.button?.image = NSImage(systemSymbolName:"water.waves", accessibilityDescription:"Dockit")
         status.button?.toolTip = "Dockit"
         let menu = NSMenu()
-        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("应用连接…","connections"),("卡片库…","library"),("匹配本机应用…","matches"),("排列与显示…","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
+        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("应用连接…","connections"),("卡片库…","library"),("匹配本机应用…","matches"),("排列与显示…","plugins"),("智能接手…","ai"),("Dockit 设置…","settings")] {
             let item = menu.addItem(withTitle:label,action:#selector(reveal(_:)),keyEquivalent:id == "settings" ? "," : "")
             item.representedObject = id; item.target = self
         }
@@ -93,6 +102,10 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             name:NSWorkspace.didActivateApplicationNotification, object:nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(spaceChanged(_:)),
             name:NSWorkspace.activeSpaceDidChangeNotification, object:nil)
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.screensDidWakeNotification,
+                     NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(availability(_:)), name:name, object:nil)
+        }
         watchChanges()
     }
     func applicationWillTerminate(_ notification:Notification) {
@@ -100,7 +113,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         observers.forEach { $0.cancel() }
         settle?.cancel()
         inFlight?.cancel()
-        timer?.invalidate();codex.stop();workbench.stop();NativeDock.apply(false)
+        timer?.invalidate();beat?.invalidate();codex.stop();workbench.stop();NativeDock.apply(false)
     }
 
     @objc private func reveal(_ item:NSMenuItem) {
@@ -179,6 +192,15 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             hasKey = KeyVault.read() != nil
             surface.send("ready",["prefs":prefs,"hasKey":hasKey,"model":Intelligence.model])
             if flags.codex { codex.start() }
+            lastRhythm = ""
+            sampleMoment()
+            beat?.invalidate()
+            beat = Timer.scheduledTimer(withTimeInterval:0.75,repeats:true) { [weak self] _ in
+                Task { @MainActor in self?.sampleMoment() }
+            }
+            // A reloaded web view needs the cached decisions, even if no
+            // evidence has changed enough to justify another request.
+            if !board.notices.isEmpty { present(mode:prefs["mode"] as? String ?? "all", manual:false) }
             workbench.ready()
             tick()
             timer?.invalidate()
@@ -190,12 +212,15 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         case "prefs":
             guard let next = obj["prefs"] as? [String:Any] else { return }
             let previous = flags
-            let invalidate = ["ai","signals","notifications"].contains { field in
+            let invalidate = (prefs["aiTabs"] as? Bool != next["aiTabs"] as? Bool) ||
+                ["ai","signals","notifications","aiApps","codex"].contains { field in
                 (prefs[field] as? Bool ?? false) != (next[field] as? Bool ?? false)
             }
             if next["threadNames"] as? Bool != prefs["threadNames"] as? Bool ||
                next["codex"] as? Bool != prefs["codex"] as? Bool { threadRequest = UUID() }
+            let switched = next["mode"] as? String != prefs["mode"] as? String
             prefs = next
+            if switched { changeMoment() }
             UserDefaults.standard.set(next,forKey:"prefs")
             if flags.codex != previous.codex {
                 if flags.codex { codex.start() } else { codex.stop(); lastActivity = Activity() }
@@ -219,7 +244,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 guard obj["connection"] as? String == observedTabs?.connection.uuidString else {
                     toast("Chrome 连接已变化，请重新选择标签页。"); return
                 }
-                focusTab(id:id,title:title)
+                focusTab(id:id,title:title,pageToken:obj["token"] as? String)
             }
         case "recentThreads":
             guard flags.codex else { return }
@@ -327,6 +352,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         }
     }
     @objc private func spaceChanged(_ notification:Notification) {
+        changeMoment()
         guard let request = spaceRequest else { return }
         spaceRequest = nil
         surface.send("spaceResult",["ok":true,"direction":request.direction,"text":"桌面已切换"])
@@ -390,14 +416,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 surface.verifyLayout()
             }
             // Never leave stale links on screen after a source was closed or revoked.
-            if !latest.isEmpty {
-                let live = context().candidates
-                let lost = latest.values.filter { !live.contains($0) }.map(\.id)
-                if !lost.isEmpty {
-                    lost.forEach { latest.removeValue(forKey:$0) }
-                    surface.send("invalidate",["ids":lost])
-                }
-            }
+            if !latest.isEmpty { reconcile(context()) }
             if flags.ai && hasKey { analyze() }
         }
     }
@@ -414,7 +433,8 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             observer.setEventHandler { [weak self] in
                 Task { @MainActor in
                     if name != "Widgets" { self?.syncConnections() }
-                    if name != "IntelliJ" { self?.enqueue() }
+                    if name == "Widgets", let self, !self.latest.isEmpty { self.reconcile(self.context()) }
+                    self?.enqueue()
                 }
             }
             observer.setCancelHandler { close(fd) }
@@ -423,11 +443,64 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         }
     }
     @objc private func activityChanged(_ notification: Notification) {
+        sampleMoment()
         workbench.activityChanged()
         if returnSource != nil && (NSWorkspace.shared.frontmostApplication?.bundleIdentifier != returnTarget || Date() >= returnUntil) {
             clearReturn()
         }
         enqueue()
+    }
+    @objc private func availability(_ note: Notification) {
+        switch note.name {
+        case NSWorkspace.screensDidSleepNotification: asleep = true
+        case NSWorkspace.screensDidWakeNotification: asleep = false
+        case NSWorkspace.sessionDidResignActiveNotification: inactive = true
+        case NSWorkspace.sessionDidBecomeActiveNotification: inactive = false
+        default: return
+        }
+        sampleMoment()
+    }
+    private func changeMoment() {
+        epoch += 1
+        switchedAt = ProcessInfo.processInfo.systemUptime
+        sampleMoment()
+    }
+    // The Core Graphics counters give intervals without reading events, text
+    // or coordinates. This timer updates only the local delivery policy.
+    private func sampleMoment() {
+        let now = ProcessInfo.processInfo.systemUptime
+        if let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+            let id = app.bundleIdentifier.map { Applications.key(for: $0) } ?? ""
+            if id != front.id {
+                if !front.id.isEmpty { epoch += 1; switchedAt = now }
+                front = (id, app.localizedName ?? "")
+            }
+        }
+        func idle(_ type: CGEventType) -> TimeInterval {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType:type)
+        }
+        let previous = rhythm
+        let available = !asleep && !inactive
+        rhythm = WorkMoment.classify(
+            sinceInput:min(idle(.keyDown),idle(.leftMouseDown),idle(.rightMouseDown),idle(.scrollWheel)),
+            sinceMovement:idle(.mouseMoved),sinceSwitch:now - switchedAt,available:available)
+        if rhythm == .away && previous != .away {
+            settle?.cancel()
+            if inFlight != nil {
+                revision += 1
+                inFlight?.cancel()
+                inFlight = nil
+                gate.discard()
+                surface.send("deferred")
+            }
+        }
+        visits.observe(observedTabs, chromeFront:front.id == "chrome" && rhythm != .away, now:now)
+        let stamp = "\(epoch).\(rhythm.rawValue).\(front.id)"
+        if stamp != lastRhythm {
+            lastRhythm = stamp
+            surface.send("rhythm",["phase":rhythm.rawValue,"epoch":epoch,"front":front.id])
+        }
+        if previous == .away && rhythm != .away { enqueue() }
     }
     private func clearReturn() {
         returnSource = nil
@@ -476,15 +549,12 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         inFlight?.cancel()
         inFlight = nil
         latest.removeAll()
-        gate = DecisionGate()
+        gate.discard()
+        board = DecisionBoard()
         surface.send("cleared")
     }
     private func context() -> Context {
-        let front = NSWorkspace.shared.frontmostApplication
-        let browser = front?.bundleIdentifier == "com.google.Chrome"
-        var list = (Snapshot.read()?.tabs ?? []).map { tab in
-            Candidate("tab-\(tab.id)", tab.active == true && browser ? "tab.active" : "tab", tab.title)
-        }
+        var list = [Candidate]()
         let signals = prefs["signals"] as? Bool == true
         let notifications = prefs["notifications"] as? Bool == true
         if signals || notifications {
@@ -500,12 +570,22 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                                       title ?? app, target:pair.key, deadlineUnix:widget["deadlineUnix"] as? Int))
             }
         }
-        return Context(front:front?.localizedName ?? "", mode:prefs["mode"] as? String ?? "all", candidates:list)
+        let policy = SourcePolicy(titles:prefs["aiTabs"] as? Bool, apps:prefs["aiApps"] as? Bool == true, codex:flags.codex)
+        return policy.context(front:front.name, frontID:front.id, mode:prefs["mode"] as? String ?? "all",
+            browser:Snapshot.read(), tasks:lastActivity.tasks, build:currentBuild(), widgets:list, seen:visits.seen)
     }
 
     private func analyze(manual: Bool = false) {
         guard manual || (flags.ai && hasKey) else { return }
-        let input = context()
+        sampleMoment()
+        let live = context()
+        reconcile(live)
+        guard manual || (rhythm != .away && rhythm != .switching) else { return }
+        guard let input = board.batch(live, manual:manual, allowEmpty:prefs["auto"] as? Bool == true) else { return }
+        if !manual && gate.limited() {
+            surface.send("limit",["pending":board.countPending(live)])
+            return
+        }
         if inFlight != nil {
             if !manual { return }
             revision += 1
@@ -523,34 +603,53 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             defer { if token == revision { inFlight = nil } }
             do {
                 let start = ProcessInfo.processInfo.systemUptime
-                let decision = try await Intelligence.run(key:key,context:input)
+                let timingAllowed = prefs["aiTabs"] as? Bool == true || prefs["aiApps"] as? Bool == true
+                let decision = try await Intelligence.run(key:key,context:input,moment:timingAllowed ? rhythm : .working)
                 let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
                 guard hasKey, revision == token, !Task.isCancelled else { return }
-                guard input == context() else {
+                let fresh = context()
+                reconcile(fresh)
+                guard board.accept(decision, from:input, live:fresh) else {
                     gate.discard()
                     if manual { surface.send("aiError",["text":"工作内容已变更，已忽略旧结果。"]) }
                     enqueue()
                     return
                 }
-                latest = Dictionary(uniqueKeysWithValues:input.candidates.map { ($0.id,$0) })
-                let status = ["app.failed":"任务失败", "app.needsInput":"等待确认", "app.completed":"任务完成"]
-                let notices: [[String:Any]] = decision.attention.map { n in
-                    let item = n.item, tab = item.kind.hasPrefix("tab")
-                    let app = apps.names[item.target] ?? "应用"
-                    let label = tab ? "Chrome · 已允许的标签" : "\(app) · \(status[item.kind] ?? "通知")"
-                    var notice: [String:Any] = ["id":item.id,"title":item.name,"reason":n.reason,"lane":n.lane,
-                        "priority":n.priority, "actionable":n.actionable, "kind":item.kind,
-                        "label":label, "app":tab ? "chrome" : item.target, "cta":tab ? "返回标签页" : "切回应用"]
-                    if let seconds = item.deadlineUnix { notice["deadline"] = seconds * 1_000 }
-                    return notice
-                }
-                surface.send("analysis",["mode":decision.mode,"queue":notices,"requestMs":elapsed])
+                present(mode:decision.mode, manual:manual, elapsed:elapsed)
             } catch {
                 guard revision == token, !Task.isCancelled else { return }
                 gate.retry()
                 surface.send("aiError",["text":(error as? IntelligenceError)?.errorDescription ?? "分析暂时不可用，请检查网络。","manual":manual])
             }
         }
+    }
+    private func reconcile(_ live: Context) {
+        let lost = board.prune(live)
+        guard !lost.isEmpty else { return }
+        gate.discard()
+        lost.forEach { latest.removeValue(forKey:$0) }
+        surface.send("invalidate",["ids":lost])
+    }
+    private func present(mode: String, manual: Bool, elapsed: Int? = nil) {
+        let fresh = context()
+        reconcile(fresh)
+        let judgments = board.notices
+        latest = Dictionary(uniqueKeysWithValues:judgments.map { ($0.item.id,$0.item) })
+        let status = ["app.failed":"任务失败", "app.needsInput":"等待确认", "app.completed":"任务完成"]
+        let notices: [[String:Any]] = judgments.map { n in
+            let item = n.item, tab = item.tab != nil
+            let app = apps.names[item.target] ?? "应用"
+            let label = tab ? "Chrome · 标签页" : "\(app) · \(status[item.kind] ?? "通知")"
+            var notice: [String:Any] = ["id":item.id,"title":item.name,"reason":n.reason,"lane":n.lane,
+                "priority":n.priority, "actionable":n.actionable, "kind":item.kind, "timing":n.delivery.rawValue,
+                "label":label, "app":item.target, "cta":tab ? "返回标签页" : "切回应用"]
+            if let seconds = item.deadlineUnix { notice["deadline"] = seconds * 1_000 }
+            if let page = item.tab { notice["tabID"] = page.id }
+            return notice
+        }
+        var payload: [String:Any] = ["mode":mode,"queue":notices,"manual":manual,"pending":board.countPending(fresh)]
+        if let elapsed { payload["requestMs"] = elapsed }
+        surface.send("analysis",payload)
     }
     private func currentBuild() -> IDEBuild? {
         guard let app = apps.live["idea"], !app.isTerminated, let date = app.launchDate else { return nil }
@@ -559,11 +658,19 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private func syncConnections() {
         let browser = Snapshot.read()
         observedTabs = browser
+        visits.observe(browser,chromeFront:front.id == "chrome" && rhythm != .away,
+            now:ProcessInfo.processInfo.systemUptime)
         var data: [String:Any] = [
             "registered":Connectors.registered,
             "connection": browser?.connection.uuidString ?? "",
             "access":CGPreflightPostEventAccess(),
-            "tabs":(browser?.tabs ?? []).map { ["id":$0.id,"title":$0.title,"active":$0.active ?? false] as [String:Any] }
+            "connected":browser != nil, "automatic":browser?.automatic == true, "modern":browser?.automatic != nil,
+            "total":browser?.total ?? browser?.tabs.count ?? 0,
+            "tabs":(browser?.tabs ?? []).map { tab -> [String:Any] in
+                var row: [String:Any] = ["id":tab.id,"title":tab.title,"active":tab.active ?? false]
+                if let token = tab.token { row["token"] = token.uuidString }
+                return row
+            }
         ]
         if let build = currentBuild() {
             data["idea"] = ["id":build.id.uuidString, "phase":build.phase.rawValue, "started":build.started, "count":build.count] as [String:Any]
@@ -571,6 +678,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         if let encoded = try? JSONSerialization.data(withJSONObject:data,options:.sortedKeys), encoded != lastConnectionState {
             lastConnectionState = encoded
             surface.send("connections",data)
+            if !latest.isEmpty { reconcile(context()) }
         }
         guard let pending = tabRequest,
               let bytes = try? Data(contentsOf:DockitPaths.support.appendingPathComponent("Browser/receipt.json")),
@@ -639,16 +747,15 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             acknowledge(selection, false); toast("来源已变更或离线，请重新分析。")
             return
         }
-        if !candidate.kind.hasPrefix("tab") { handoff(to:candidate.target); return }
-        guard let number = Int(id.dropFirst(4)) else { return }
-        focusTab(id:number,title:candidate.name)
+        guard let page = candidate.tab else { handoff(to:candidate.target); return }
+        focusTab(id:page.id,title:page.title,pageToken:page.token?.uuidString)
     }
-    private func focusTab(id:Int,title:String) {
+    private func focusTab(id:Int,title:String,pageToken:String?) {
         let token = selection
         guard tabRequest == nil else { acknowledge(token, false); toast("正在切换标签页…"); return }
         let ticket = UUID()
         guard let browser = Snapshot.read(), browser.connection == observedTabs?.connection,
-              let tab = browser.tabs.first(where:{ $0.id == id && $0.title == title }),
+              let tab = browser.tabs.first(where:{ $0.id == id && $0.title == title && $0.token?.uuidString == pageToken }),
               let url = try? DockitPaths.folder("Browser").appendingPathComponent("focus.json"),
               let data = try? JSONEncoder().encode(Snapshot([tab],connection:browser.connection,request:ticket)) else {
             acknowledge(token, false); toast("标签页已变更或离线，请重新选择。");syncConnections();return

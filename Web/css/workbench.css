@@ -127,3 +127,7 @@
 .db-marks .db-icon:not(:only-child){position:absolute;width:31px;height:31px;top:1px;left:1px}
 .db-marks .db-icon+.db-icon{top:auto;left:auto;right:1px;bottom:1px}
 @media(max-width:475px){#panel[data-name=library] .db-mode{display:none}.db-match{padding:10px 6px;gap:6px}.db-match small{font-size:11px}}
+
+.db-extra{margin:10px 0 2px;border-top:1px solid #7a889927}
+.db-extra summary{font-size:13px;font-weight:500;cursor:pointer;padding:11px 4px;color:var(--db-accent)}
+.db-extra[open]{margin-bottom:15px}

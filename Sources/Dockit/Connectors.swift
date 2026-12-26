@@ -22,7 +22,7 @@ enum Connectors {
             return "请先将 Dockit 拖到「应用程序」并从那里重新打开。"
         }
         let dir = try DockitPaths.folder("Chrome")
-        for name in ["manifest.json","worker.js"] {
+        for name in ["manifest.json","worker.js","popup.html","popup.css","popup.js"] {
             let data = try Data(contentsOf:resources.appendingPathComponent("Chrome/\(name)"))
             try data.write(to:dir.appendingPathComponent(name),options:.atomic)
         }
@@ -31,7 +31,7 @@ enum Connectors {
             "path":executable.path,"allowed_origins":[origin]]
         try JSONSerialization.data(withJSONObject:manifest).write(to:host,options:.atomic)
         NSWorkspace.shared.activateFileViewerSelecting([dir])
-        return "已选中 Chrome 文件夹。在 Chrome 的扩展页加载此文件夹。"
+        return "已选中扩展文件夹。在 Chrome 扩展页加载或点重新加载。"
     }
     static func revealPlugin() throws {
         let name = "Dockit-IntelliJ.zip"

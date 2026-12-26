@@ -16,7 +16,10 @@ final class DecisionTests: XCTestCase {
         ["type":"predicate", "name":"urgent_2", "probability":0.02],
         ["type":"score","name":"priority_0","score":1.9],
         ["type":"score","name":"priority_2","score":0.02],
-        ["type":"score","name":"priority_1","score":2.77]
+        ["type":"score","name":"priority_1","score":2.77],
+        ["type":"choice","name":"when_0","choice":"inbox","confidence":0.95],
+        ["type":"choice","name":"when_1","choice":"immediate","confidence":0.95],
+        ["type":"choice","name":"when_2","choice":"pause","confidence":0.95]
     ] }
     private func parse(_ answers: [[String:Any]]) throws -> Decision {
         try Intelligence.parse(JSONSerialization.data(withJSONObject:["answers":answers]),context:input)
@@ -48,7 +51,7 @@ final class DecisionTests: XCTestCase {
         XCTAssertEqual(body["model"] as? String,"gpt-6-luna")
         XCTAssertTrue(raw.contains("input_json"))
         let names = try XCTUnwrap(body["questions"] as? [[String:Any]]).compactMap { $0["name"] as? String }
-        XCTAssertEqual(Set(names).count,10)
+        XCTAssertEqual(Set(names).count,13)
         XCTAssertTrue(names.contains("action_1"))
     }
     func testRouteAndLocalIdentity() throws {

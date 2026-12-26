@@ -241,7 +241,7 @@ function ticketCheck(){
  const t=desk.ticket;
  if(!t)return;
  const prev=t.expired;
- if(t.kind==='tab')t.expired ||= t.connection!==state.connection||!state.tabs?.some(v=>v.id===t.ref&&v.title===t.name);
+ if(t.kind==='tab')t.expired ||= t.connection!==state.connection||!state.tabs?.some(v=>v.id===t.ref&&v.title===t.name&&v.token===t.token);
  if(t.kind==='thread')t.expired ||= native&&!prefs.codex;
  if(t.kind==='repo')t.expired ||= !desk.repos.items.some(v=>v.id===t.ref);
  const age=ticketAge();

@@ -104,7 +104,7 @@ function setPair(a,b){
 function setTicket(target){
  const prior=desk.ticket;
  if(prior&&!prior.expired&&target.kind!=='app'&&target.kind===prior.kind&&target.ref===prior.ref&&
-    target.editor===prior.editor&&target.connection===prior.connection&&
+    target.editor===prior.editor&&target.connection===prior.connection&&target.token===prior.token&&
     (target.kind!=='tab'||target.name===prior.name)){
   if(target.kind==='thread'){prior.name=target.name;refreshDesk('ticket')}
   installDesk('ticket');closePanel();toast('已在回程签中，保留原计时。');return
@@ -135,7 +135,7 @@ function resumeTicket(id){
  if(!native){demoTool(t.app,'回到 '+t.name);return}
  switch(t.kind){
   case 'app':post('resumeApp',{id:t.id});break;
-  case 'tab':post('openTab',{id:t.ref,title:t.name,connection:t.connection});break;
+  case 'tab':post('openTab',{id:t.ref,title:t.name,connection:t.connection,...(t.token?{token:t.token}:{})});break;
   case 'thread':post('openThread',{id:t.ref});break;
   case 'repo':post('repoOpen',{id:t.ref,editor:t.editor});break
  }
@@ -275,7 +275,7 @@ function deskAction(action,arg,node){
  case 'pinTab':{
   if(!currentTabButton(node)){toast('标签页已变化，请重新选择。');updatePanel(state.open);break}
   const tab=state.tabs?.find(t=>t.id===+arg);
-  if(tab)setTicket({kind:'tab',ref:tab.id,app:'chrome',name:tab.title,connection:state.connection});
+  if(tab)setTicket({kind:'tab',ref:tab.id,app:'chrome',name:tab.title,connection:state.connection,token:tab.token});
   break
  }
  case 'pinThread':{
@@ -358,7 +358,7 @@ function workPreview(reset=false,day=false){
  if(reset||prefs.workshop!==preset){
   prefs.duo=['messages','figma'];prefs.repoSetup={'sample-0':{editor:'idea'},'sample-1':{editor:'idea'}};prefs.repo='sample-0';prefs.mode='all';
   Object.assign(arrangement().visibility,{duo:false,messages:false,figma:false,safari:false,clock:true,weather:true,pings:false,desktops:false,shelf:true,ticket:true,repos:true});
-  Object.assign(arrangement().visibility,{memo:day,due:day,warp:day,weather:!day,shelf:!day,repos:!day,chrome:true,codex:true,idea:true});
+  Object.assign(arrangement().visibility,{memo:false,due:false,warp:false,ticket:!day,weather:!day,shelf:!day,repos:!day,chrome:true,codex:true,idea:true});
   prefs.workshop=preset
  }
  desk.ticket={kind:'tab',ref:5,name:state.tabs[0].title,app:'chrome',connection:state.connection,since:Date.now()-180000,id:'preview-tab'};

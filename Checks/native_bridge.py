@@ -5,6 +5,10 @@ manifest=json.loads((root/'Extensions/Chrome/manifest.json').read_text())
 extension=hashlib.sha256(base64.b64decode(manifest['key'])).hexdigest()[:32].translate(str.maketrans('0123456789abcdef','abcdefghijklmnop'))
 assert extension in (root/'Sources/Dockit/Connectors.swift').read_text()
 assert set(manifest['permissions'])=={'nativeMessaging','activeTab','storage'} and 'host_permissions' not in manifest
+assert manifest['optional_permissions']==['tabs'] and 'content_scripts' not in manifest
+assert 'optional_host_permissions' not in manifest
+for asset in ['manifest.json','popup.js','worker.js','popup.css','popup.html']:
+    assert asset in (root/'Sources/Dockit/Connectors.swift').read_text()
 with tempfile.TemporaryDirectory() as scratch:
     env={**os.environ,'HOME':scratch,'CFFIXED_USER_HOME':scratch}
     host=subprocess.Popen([root/'.build/debug/DockitTabs'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,env=env)

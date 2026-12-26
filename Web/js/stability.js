@@ -16,11 +16,12 @@ function markTabButtons(){
   const tab=state.tabs?.find(t=>String(t.id)===b.dataset.arg);
   if(!tab){b.disabled=true;continue}
   b.dataset.title=tab.title;
+  b.dataset.token=tab.token||'';
   b.dataset.connection=state.connection||''
  }
 }
 function currentTabButton(b){
- return !!b&&b.dataset.connection===(state.connection||'')&&state.tabs?.some(t=>String(t.id)===b.dataset.arg&&t.title===b.dataset.title)
+ return !!b&&b.dataset.connection===(state.connection||'')&&state.tabs?.some(t=>String(t.id)===b.dataset.arg&&t.title===b.dataset.title&&(t.token||'')===b.dataset.token)
 }
 function lockPanel(name){
  if(!receivingLive||!interacting(panel)||!['memo','warp','due','codex','ticket','connections','tabs','system','duo','pings','repos','library','mode','plugins','ai','task','external'].includes(name))return false;

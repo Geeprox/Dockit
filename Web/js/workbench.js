@@ -7,7 +7,8 @@ function deskIcon(action,glyph,label,arg='',disabled=false){
  return `<button class="db-ctl" title="${esc(label)}" aria-label="${esc(label)}" data-action="${action}" data-arg="${esc(arg)}" ${disabled?'disabled':''}>${icon(glyph,16)}</button>`
 }
 function libraryCard(){
- const entries=Object.entries(desks).map(([id,meta])=>{
+ const entries=list=>list.map(id=>{
+  const meta=desks[id];
   const on=enabled(plugins.get(id));
   return `<section class="db-entry${on?' on':''}">
    <button class="db-demo" data-action="open" data-arg="${id}" aria-label="设置${meta.name}"><span style="width:${meta.width}px">${deskFace(id)}</span></button>
@@ -15,8 +16,14 @@ function libraryCard(){
    <p>${meta.copy}</p></section>`
  }).join('');
  return head('卡片库',`<span class="db-mode">${modes[prefs.mode][0]}模式</span>`+act('open',icon('widgets',14)+(native?'匹配本机应用':'应用搭配'),'matches','db-match-link'))+
- `<div class="db-grid">${entries}</div><div class="db-footer">${act('open','排列与显示'+icon('right',13),'plugins','db-text')}${native?act('open','应用连接'+icon('right',13),'connections','db-text'):act(prefs.workshop==='daily'?'dailyDemo':'workDemo','恢复演示','','db-text')}</div>`
+ `<div class="db-grid">${entries(['duo','repos','shelf','ticket','pings','desktops'])}</div>
+ <details class="db-extra" ${desk.moreTools?'open':''}><summary>更多工具</summary><div class="db-grid">${entries(Object.keys(dailyBundles))}</div></details><div class="db-footer">${act('open','排列与显示'+icon('right',13),'plugins','db-text')}${native?act('open','应用连接'+icon('right',13),'connections','db-text'):act(prefs.workshop==='daily'?'dailyDemo':'workDemo','恢复演示','','db-text')}</div>`
 }
+panel.addEventListener('toggle',e=>{
+ if(e.target.isConnected&&e.target.matches('.db-extra')){
+  desk.moreTools=e.target.open;positionPanel()
+ }
+},true);
 // Deliberate capability lookup. Installation enables a recipe. Only an
 // actual, opt-in transition count may be presented as a usage preference.
 function matchesCard(){
@@ -44,14 +51,14 @@ function matchesCard(){
  const target=codex||chrome;
  if(codex&&chrome){
   const hasCodex=prefs.codex||!native,hasTab=!!state.tabs?.length;
-  const hint=hasCodex&&hasTab?'从最近会话或已关注的标签留一个入口':
+  const hint=hasCodex&&hasTab?'从最近会话或浏览器标签留一个入口':
     hasCodex?'可选最近会话。标签需另接 Chrome 扩展':
-    hasTab?'可选已关注标签。会话需另接本机 Codex':'连接 Codex 或 Chrome 后可选会话或标签';
+    hasTab?'可选浏览器标签。会话需另接本机 Codex':'连接 Codex 或 Chrome 后可选会话或标签';
   rows.push(entry('ticket',[codex,chrome],'Codex 与 Chrome · 回程签',hint))
  }else if(target){
   const isCodex=target===codex;
   const connected=isCodex?(prefs.codex||!native):state.tabs?.length;
-  const line=isCodex?(connected?'从最近会话选一条留在 Dock':'连接本机 Codex 后可选最近会话'):(connected?'从已关注的标签里保留一个入口':'安装扩展并选中标签后可留签');
+  const line=isCodex?(connected?'从最近会话选一条留在 Dock':'连接本机 Codex 后可选最近会话'):(connected?'从浏览器标签里保留一个入口':'连接 Chrome 后可保留入口');
   rows.push(entry('ticket',[target],target.name+' · 回程签',line))
  }
  if(editor)rows.push(entry('repos',[editor],editor.name+' · 项目','选一个本机 Git 仓库，查看改动并直接打开'));
@@ -59,11 +66,6 @@ function matchesCard(){
  const receiver=chat||design||named('finder');
  if(receiver)rows.push(entry('shelf',[receiver],receiver.name+' · 暂存夹','攒齐日志和截图，再手动拖到目标窗口'));
  const dailyApps=dailyMatches(apps);
- const recipes=[];
- if(dailyApps.warp)recipes.push(entry('warp',[dailyApps.warp,named('finder')].filter(Boolean),'Warp · 目录直达','拖入访达文件夹，或从项目就地打开终端'));
- if(dailyApps.memo)recipes.push(entry('memo',[dailyApps.memo,chrome].filter(Boolean),'备忘录 · 速记',chrome?'把关注的标签标题和排查思路一起保存':'在 Dock 随手记下线索，再交给备忘录'));
- if(dailyApps.due)recipes.push(entry('due',[dailyApps.due],'提醒事项 · 下一项','只在你连接后显示时间，点开才显示标题'));
- rows.unshift(...recipes);
  if(!rows.length)return header+note('暂时没找到能直接搭配的应用。仍可从访达选择两款应用。')+act('open','选择两款应用','duo','btn full');
  return header+dailyOffer(dailyApps)+rows.join('')+
   note(native?'在本机匹配常见、运行中和固定的应用。添加卡片不会开启数据连接，固定往返会保存所选组合。':'此处用示例应用。Mac 版在本机匹配，连接需另行开启。')

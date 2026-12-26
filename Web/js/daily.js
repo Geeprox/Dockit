@@ -386,19 +386,19 @@ function dailyAction(action,arg,node){
 
 // The bundle suggestions describe availability, never a guess at usage time.
 function dailyMatches(apps){
- const keys=['finder','chrome','idea','codex','memo','due','warp'];
+ const keys=['finder','chrome','idea','codex'];
  return Object.fromEntries(keys.flatMap(id=>{
   const match=apps.find(a=>a.id===(dailyBundles[id]?dailyKey(id):id));
   return match?[[id,match]]:[]
  }))
 }
 function dailyOffer(apps){
- if(!apps.memo&&!apps.due&&!apps.warp)return '';
  const list=Object.keys(apps),pending=list.filter(id=>!enabled(plugins.get(id)));
  const icons=list.map(id=>`<span class="db-icon" title="${esc(apps[id].name)}">${dailyBundles[id]?dailyArt(id):deskImage(id)}</span>`).join('');
  const undo=daily.undo?.mode===prefs.mode;
+ if(!pending.length&&!undo)return '';
  const button=undo?act('dailyUndo','撤销','','btn'):act('dailyFit',pending.length?'加入当前模式':'已加入','','btn primary',!pending.length);
- return `<div class="day-offer"><div><strong>${apps.codex||apps.idea||apps.warp?'日常开发':'常用组合'}</strong><div class="day-strip">${icons}</div></div>${button}</div>`
+ return `<div class="day-offer"><div><strong>开发应用</strong><div class="day-strip">${icons}</div></div>${button}</div>`
 }
 function fitDaily(){
  const ids=Object.keys(dailyMatches(desk.catalog)),v=arrangement().visibility;

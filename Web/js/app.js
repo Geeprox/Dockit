@@ -106,7 +106,7 @@ function onAction(action,arg,node){
  case 'tabSettings':service='chrome';show('connections','chrome');break;
  case 'tab':
    if(!currentTabButton(node)){toast('标签页已变化，请重新选择。');updatePanel('connections');break}
-   if(native)post('openTab',{id:Number(arg),title:node.dataset.title,...(state.connection?{connection:state.connection}:{})});
+   if(native)post('openTab',{id:Number(arg),title:node.dataset.title,...(node.dataset.token?{token:node.dataset.token}:{}),...(state.connection?{connection:state.connection}:{})});
    else toast('演示 · 切回 '+node.dataset.title);
    closePanel();break;
  case 'step':stepSpace(Number(arg));break;
@@ -178,7 +178,7 @@ function onAction(action,arg,node){
  case 'restoreMode':
    prefs.layouts[prefs.mode]=newLayout();apply(true);toast('已恢复'+modes[prefs.mode][0]+'布局');break;
  case 'finish':prefs.finish=arg;apply();break;
- case 'reset':forgetThreadNames();if(native)post('pinTools',{ids:[]});dismissModeNotice();state.focusUntil=0;prefs=restoreSettings({city:prefs.city,weatherEnabled:!!prefs.weatherEnabled,ai:prefs.ai,codex:prefs.codex,signals:prefs.signals,notifications:prefs.notifications});apply();toast('已恢复初始布局');break;
+ case 'reset':forgetThreadNames();if(native)post('pinTools',{ids:[]});dismissModeNotice();state.focusUntil=0;prefs=restoreSettings({city:prefs.city,weatherEnabled:!!prefs.weatherEnabled,ai:prefs.ai,aiApps:prefs.aiApps,aiTabs:prefs.aiTabs,codex:prefs.codex,signals:prefs.signals,notifications:prefs.notifications});apply();toast('已恢复初始布局');break;
  case 'launchApp':case 'process':
    if(native){post('launch',{id:arg});closePanel()}else toast('桌面演示 · 打开'+(arg==='monitor'?'活动监视器':names(arg)));break;
  case 'task':{
@@ -329,7 +329,7 @@ if(native)post('ready');else{
  syncPeek(true);
  const previewRoute=()=>{
   const route=location.hash.slice(1);
-  if(!route||route==='daily'||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview(false,!route||route==='daily'||!!dailyBundles[route]);if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
+  if(!route||route==='daily'||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview(false,!route||route==='daily'||!!dailyBundles[route]);if(dailyBundles[route]){arrangement().visibility[route]=true;renderDock()}if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
   else if(route==='tabs')previewWatched();
   else if(route==='codex'){workPreview(false,true);show('codex')}
   else if(route==='dials')show('dials');
