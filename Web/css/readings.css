@@ -1,0 +1,94 @@
+/* Expanded readings. The compact Dock never changes dimensions here. */
+#panel:is([data-name=codex],[data-name=system],[data-name=connections]) {
+ --idle-ink:#3f5673;
+ --cool:#0964cb;
+ --caution:#944800;
+ --stopped:#fff1d8;
+ --paper-edge:inset 0 .8px 0 #fffd,0 1px 3px #1b375e0d;
+ font-variant-numeric:tabular-nums
+}
+[data-finish=graphite] #panel:is([data-name=codex],[data-name=system],[data-name=connections]) {
+ --idle-ink:#c7d7ec;--cool:#8ad1ff;--caution:#ffd087;--stopped:#c8801c24;
+ --paper-edge:inset 0 .7px 1px #ffffff24
+}
+#panel[data-name=codex] .head {margin-bottom:12px}
+#panel .account-strip {min-height:114px;display:flex;justify-content:safe center;flex-direction:column;gap:3px;overflow:auto;scrollbar-width:thin}
+#panel .account-strip .note {margin-block:3px}
+#panel .account-strip .quota-face:only-child {min-height:112px}
+#panel .account-strip .quota-face:not(:only-child) {padding-block:5px}
+#panel .account-strip .quota-face:not(:only-child) svg {width:68px}
+#panel .quota-face {
+ display:flex;align-items:center;gap:17px;padding:11px 16px 11px 10px;
+ border-radius:19px;color:var(--db-ink);
+ background:linear-gradient(120deg,#91bcff18,transparent 67%),var(--db-paper);
+ box-shadow:var(--paper-edge)
+}
+#panel .quota-face svg {color:var(--cool);width:min(86px,24vw);height:auto}
+#panel .arc-bed {stroke:#7997c332}
+#panel .arc {filter:drop-shadow(0 1px .75px #0a509428)}
+#panel .quota-face>div {flex:1;min-width:0}
+#panel .quota-window {display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 0;font:570 13px/1.3 -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#panel .quota-window+.quota-window {border-top:1px solid var(--db-edge);margin-top:3px;padding-top:7px}
+#panel .quota-window>div:before {content:"";display:inline-block;width:7px;height:7px;margin:0 6px 1px 0;background:#2378ee;border-radius:50%}
+#panel .quota-window.week>div:before {background:#09988e}
+#panel .quota-window strong {font-size:22px;line-height:1;letter-spacing:-.65px;font-weight:640}
+#panel .quota-window time {display:block;color:var(--idle-ink);font-weight:450;font-size:11px;line-height:15px;letter-spacing:-.03px;margin:2px 0 0 13px}
+#panel .run-heading {display:flex;align-items:center;justify-content:space-between;font-weight:610;color:var(--db-ink);font-size:13px;margin:16px 3px 7px}
+#panel .run-heading span {font-size:12px;color:var(--idle-ink);font-weight:490}
+#panel .run-list {background:var(--db-paper);border-radius:16px;padding:3px 6px;box-shadow:var(--paper-edge);margin-bottom:7px}
+#panel .run-row {display:flex;align-items:center;gap:3px;min-width:0;padding:2px 0}
+#panel .run-row+.run-row {border-top:1px solid var(--db-edge)}
+body #panel[data-name=codex] .run-list .run-row .task {
+ flex:1;min-width:0;margin:0;background:none;padding:6px 7px;
+ gap:9px;color:var(--db-ink);min-height:36px;font-size:13px;font-weight:510
+}
+body #panel[data-name=codex] .run-list .run-row .task:is(:hover,:focus-visible):enabled {background:var(--db-focus);color:var(--db-ink)}
+#panel .run-row .task>svg {width:17px;height:17px;color:var(--cool)}
+#panel .run-row .ring circle:first-child {stroke:#4284e32e}
+#panel[data-name=codex] .run-row .task .progress {
+ color:var(--idle-ink);flex:none;font-size:11.5px;font-weight:520;border-radius:7px;padding:3px 5px
+}
+#panel .run-row .db-ctl {margin-right:3px;color:var(--idle-ink);background:none}
+#panel .run-row .db-ctl:hover {background:var(--db-focus);color:var(--cool)}
+#panel .run-row.waiting .task>svg {color:var(--caution)}
+#panel[data-name=codex] .run-row.waiting .task .progress {color:var(--caution);background:var(--stopped)}
+#panel:is([data-name=codex],[data-name=system],[data-name=connections]) .note {font-size:12px;line-height:1.55;color:var(--idle-ink);margin:8px 2px 0}
+#panel[data-name=codex]>.note {min-height:37.2px}
+#panel[data-name=codex]>.line {margin:2px 0 0;width:100%;color:var(--db-accent);font-size:13.5px;font-weight:540}
+#panel[data-name=codex]>.line:enabled:hover {background:var(--db-accent);color:white}
+#panel[data-name=system] .vitals {padding:10px 14px;border-radius:17px 17px 0 0;background:var(--db-paper);color:var(--idle-ink)}
+#panel[data-name=system] .vitals div {display:flex;align-items:baseline;gap:7px;font-size:12.5px}
+#panel[data-name=system] .vitals b {color:var(--db-ink);font-weight:610;font-size:23px;letter-spacing:-.45px}
+#panel[data-name=system] .chart {margin:0 0 10px;border-radius:0 0 17px 17px;background:var(--db-paper);overflow:hidden}
+#panel[data-name=system] .chart .trace {
+ margin:0;display:block;color:var(--cool);
+ background:repeating-linear-gradient(var(--db-edge) 0 .5px,transparent .5px 18px)
+}
+#panel[data-name=system] .proc.sub {padding-top:6px;color:var(--idle-ink);border:none;font-size:12px}
+#panel[data-name=system] .proc {grid-template-columns:minmax(0,1fr) 50px 63px;gap:6px}
+#panel[data-name=system] .proc .orange {color:var(--caution)}
+#panel[data-name=system] button.proc:enabled:hover {background:var(--db-focus)}
+@media(max-width:370px) {
+ #panel .quota-face {gap:8px;padding:9px}
+ #panel .quota-face svg {width:60px}
+ #panel .quota-window strong {font-size:18px}
+ #panel .quota-window time {margin-left:0;font-size:10.5px}
+ #panel .quota-window {font-size:12px}
+}
+
+
+/* A badge opens the selected tabs, without re-showing setup instructions. */
+#panel[data-name=tabs] {width:min(380px,calc(100vw - 28px));padding:16px;border-radius:24px;color:var(--db-ink)}
+#panel[data-name=tabs] .head {margin:0 3px 12px}
+#tab-filter {display:block;width:100%;height:35px;margin:0 0 8px;padding:0 11px;border-radius:11px;background:var(--db-paper);border:1px solid var(--db-edge);font-size:13px;color:var(--db-ink)}
+#tab-filter::placeholder {color:var(--db-muted)}
+#panel .watched-list {max-height:260px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;border-radius:16px;padding:3px 7px;background:var(--db-paper)}
+#panel .watched-list .db-tab {min-height:42px;gap:5px;padding-right:2px}
+#panel .watched-list .db-tab+.db-tab {border-top:1px solid var(--db-edge)}
+#panel .watched-list .db-tab .tab-row {min-height:34px;gap:8px;font-weight:510;font-size:13.5px}
+#panel .watched-list .tab-row span {margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#panel .watched-list .tab-row svg {color:var(--db-accent)}
+#panel[data-name=tabs] .watched-list .tab-row:enabled:hover {background:var(--db-focus)}
+#panel[data-name=tabs] .watched-list .tab-row:enabled:hover span {color:var(--db-ink)}
+#panel[data-name=tabs] .watched-list .tab-row:enabled:hover svg {color:var(--db-accent)}
+#panel .watched-list .tab-empty {margin:8px 6px;color:var(--db-muted)}

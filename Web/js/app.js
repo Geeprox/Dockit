@@ -101,10 +101,13 @@ function onAction(action,arg,node){
    if(native)post('connect',{service:arg});
    if(arg==='codex')toast('正在刷新 Codex 额度…');
    break;
- case 'tabs':service='chrome';show('connections','chrome');break;
+ case 'tabs':show('tabs','chrome');break;
+ case 'previewTabs':previewWatched();break;
+ case 'tabSettings':service='chrome';show('connections','chrome');break;
  case 'tab':
    if(!currentTabButton(node)){toast('标签页已变化，请重新选择。');updatePanel('connections');break}
    if(native)post('openTab',{id:Number(arg),title:node.dataset.title,...(state.connection?{connection:state.connection}:{})});
+   else toast('演示 · 切回 '+node.dataset.title);
    closePanel();break;
  case 'step':stepSpace(Number(arg));break;
  case 'item':if(!node?.classList.contains('source-icon')||Date.now()-lastDrag>250)itemAction(arg);break;
@@ -327,6 +330,8 @@ if(native)post('ready');else{
  const previewRoute=()=>{
   const route=location.hash.slice(1);
   if(!route||route==='daily'||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview(false,!route||route==='daily'||!!dailyBundles[route]);if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
+  else if(route==='tabs')previewWatched();
+  else if(route==='codex'){workPreview(false,true);show('codex')}
   else if(route==='dials')show('dials');
   else if(['quiet','rush','focus','test'].includes(route))arbDemo(route);
   else if(route==='spaces')show('spaces');

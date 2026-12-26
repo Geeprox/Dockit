@@ -9,7 +9,7 @@ function connectionsCard(){
   return `<button class="connection" data-action="service" data-arg="${id}" aria-expanded="${open}">${artwork}<span>${title}</span><small>${esc(detail)}</small>${icon(open?'down':'right',14)}</button>`
  };
  const connect=(id,title)=>act('connect',title,id,'btn full');
- const tabsList=tabs.map(t=>`<div class="db-tab"><button class="line tab-row" data-action="tab" data-arg="${t.id}" data-title="${esc(t.title)}">${icon(t.active?'check':'open',15)}<span>${esc(t.title)}</span></button>${deskIcon('pinTab','marker','留一张回程签',t.id)}</div>`).join('');
+ const tabsList=tabs.map(watchedRow).join('');
  const usage=d.remaining==null?(prefs.codex?d.error||'读取中…':'未启用'):'剩余 '+percent(d.remaining);
  return head('应用连接')+
  rowButton('codex','Codex',usage,brandIcon('codex'))+
@@ -55,7 +55,7 @@ function connectionsChanged(data){
    refreshItem('idea');
    if(glance==='idea')$('#tip').textContent='IntelliJ IDEA · '+ideStatus()
  }
- syncLocalNotices();updatePanel('connections');updatePanel('ai')
+ syncLocalNotices();updatePanel('connections');updatePanel('tabs');updatePanel('ai')
 }
 function localNotices(){
  const items=[];
@@ -89,3 +89,62 @@ function mergeNotices(){
  });
  state.queue=[...latest].filter(([key])=>!state.dismissed.has(key)).map(([,t])=>t)
 }
+
+// The badge is a short route back to permitted tabs. Setup stays behind a
+// separate control. This view never requests a broader browser permission.
+appNames.tabs='已关注的标签页';
+function previewWatched(){
+ if(native)return;
+ workPreview(true,true);
+ state.tabs.push({id:11,title:'EventKit · Apple Developer',active:false},
+   {id:14,title:'Dockit · Actions',active:false},{id:15,title:'Platform SDK · JetBrains',active:false});
+ renderDock();show('tabs','chrome')
+}
+function watchedRow(t){
+ const label=esc(t.title);
+ return `<div class="db-tab"><button class="line tab-row" data-action="tab" data-arg="${t.id}" data-title="${label}" title="${label}">${icon(t.active?'check':'open',15)}<span dir="auto">${label}</span></button>${deskIcon('pinTab','marker','留回程签 · '+t.title,t.id)}</div>`
+}
+function watchedList(){
+ const tabs=state.tabs||[];
+ return tabs.map(watchedRow).join('')+'<p class="note tab-empty" hidden>没有匹配的已关注标签。</p>'
+}
+function watchedCard(){
+ const tabs=state.tabs||[];
+ const action=native?round('tabSettings','gear','Chrome 连接设置'):'';
+ const input=tabs.length>4?'<input type="search" id="tab-filter" aria-label="筛选已关注的标题" placeholder="筛选标题，唯一匹配时按回车" autocapitalize="off" autocomplete="off" spellcheck="false">':'';
+ return head('已关注的标签页',action,brandIcon('chrome'))+
+  (tabs.length?input+`<div class="watched-list">${watchedList()}</div>`:note('暂无可用标签，请检查 Chrome 连接。'))
+}
+function filterWatched(field){
+ const list=panel.querySelector('.watched-list');
+ if(!list)return;
+ // Typing deliberately opts into the latest tab set. A passive browser
+ // event is never allowed to swap in a different row mid-click.
+ list.innerHTML=watchedList();markTabButtons();
+ const q=field.value.trim().toLocaleLowerCase();
+ let count=0;
+ for(const row of list.querySelectorAll('.db-tab')){
+  row.hidden=!row.querySelector('.tab-row').dataset.title.toLocaleLowerCase().includes(q);
+  if(!row.hidden)count++
+ }
+ list.querySelector('.tab-empty').hidden=count>0;
+ list.scrollTop=0;positionPanel()
+}
+panel.addEventListener('input',e=>{if(e.target.id==='tab-filter')filterWatched(e.target)});
+panel.addEventListener('keydown',e=>{
+ if(e.target.id!=='tab-filter'||e.isComposing||e.repeat)return;
+ const field=e.target;
+ if(e.key==='Escape'&&field.value){
+  e.preventDefault();field.value='';filterWatched(field);return
+ }
+ if(e.key!=='Enter'||!field.value.trim())return;
+ e.preventDefault();
+ const rows=panel.querySelectorAll('.db-tab:not([hidden]) .tab-row:not(:disabled)');
+ const q=field.value.trim().toLocaleLowerCase();
+ const hits=(state.tabs||[]).filter(t=>t.title.toLocaleLowerCase().includes(q));
+ if(rows.length===1&&hits.length===1&&currentTabButton(rows[0])&&String(hits[0].id)===rows[0].dataset.arg){
+  rows[0].click()
+ }else if(rows.length!==hits.length||!currentTabButton(rows[0])){
+  filterWatched(field)
+ }
+});

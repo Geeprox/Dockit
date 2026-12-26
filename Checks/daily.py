@@ -254,6 +254,105 @@ class Dock:
         print('PASS app/position/menu targets, Finder, Warp, repository and shelf use opaque IDs only')
 
 
+    def focused_tabs(self):
+        p=self.page
+        p.mouse.move(5, 5)
+        tabs=[dict(id=i,title=name,active=i==1) for i,name in enumerate(
+            [TITLE,'Dockit · Actions','Dockit · Docs','SDK 中文','Window A','Window B'],start=1)]
+        self.send('connections',tabs=tabs,connection='profile1')
+        self.find('.tab-count').click()
+        f=self.find('#tab-filter')
+        expect(f).to_be_focused()
+        self.until("outputs.filter(m=>m.action==='rects').at(-1)?.typing")
+        expect(self.find('.tab-row')).to_have_count(6)
+        assert self.find('#panel [data-action="connect"]').count()==0
+        f.fill('doCKiT')
+        expect(self.find('.tab-row:visible')).to_have_count(2)
+        f.press('Enter')
+        assert self.last('openTab') is None
+        f.press('Escape')
+        expect(f).to_have_value('')
+        f.fill('中文')
+        f.press('Enter')
+        first=self.last('openTab')
+        assert first==dict(action='openTab',id=4,title='SDK 中文',connection='profile1')
+        self.find('.tab-count').click()
+        f.fill('actions')
+        # Same ID and same title from a different profile must not inherit a click.
+        self.send('connections',tabs=tabs,connection='profile2')
+        expect(self.find('.tab-row:visible')).to_be_disabled()
+        assert 'Dockit · Actions' not in self.find('.watched-list').inner_html()
+        f.press('Enter')
+        assert self.last('openTab')==first
+        expect(self.find('.tab-row:visible')).to_be_enabled()
+        f.fill('SDK')
+        row=self.find('.tab-row:visible')
+        row.hover()
+        p.mouse.down()
+        self.send('connections',tabs=tabs[:3]+tabs[4:],connection='profile2')
+        p.mouse.up()
+        assert self.last('openTab')==first
+        expect(row).to_be_disabled()
+        f.fill('Window A')
+        self.find('.db-tab:visible [data-action="pinTab"]').click()
+        assert p.evaluate("desk.ticket.ref===5&&desk.ticket.connection==='profile2'")
+        self.find('.tab-count').click()
+        self.action('tabSettings').click()
+        assert p.evaluate("state.open==='connections'&&service==='chrome'")
+        self.close()
+        self.send('connections',tabs=tabs[:2],connection='profile2')
+        self.find('.tab-count').click()
+        expect(f).to_have_count(0)
+        self.find('.tab-row').first.click()
+        assert self.last('openTab')==dict(action='openTab',id=1,title=TITLE,connection='profile2')
+        self.close()
+        print('PASS dedicated Chrome picker, unique keyboard match, connection changes, revoked rows and pinned targets')
+
+    def quota(self):
+        p=self.page
+        p.evaluate("prefs.codex=true; renderDock()")
+        a,b='019aaef2-c9d4-7c08-9991-111111111111','019aaef2-c9d4-7c08-9991-111111111112'
+        one=dict(id=a, title=TITLE, waiting=True)
+        two=dict(id=b, title='Build', waiting=False)
+        def update(tasks,**kw):
+            self.send('sample',external=[],hot=[],top=[],codex=dict(tasks=tasks,**kw))
+        now=time.time()
+        update([one,two],remaining=0,minutes=300,reset=now+600,secondary=100,secondaryReset=now+86400)
+        self.show('codex')
+        expect(self.find('.quota-window strong')).to_have_text(['0%','100%'])
+        expect(self.find('.quota-window time')).to_have_count(2)
+        expect(self.find('.run-row.waiting .progress')).to_have_text('待确认')
+        pin=self.find('[data-action="pinThread"][data-arg="'+a+'"]')
+        pin.hover()
+        old=pin.bounding_box()
+        p.mouse.down()
+        update([two,dict(one,waiting=False)],remaining=41,minutes=300)
+        expect(self.find('.quota-window strong')).to_have_text('41%')
+        expect(self.find('.run-row.waiting')).to_have_count(0)
+        assert pin.bounding_box()==old
+        p.mouse.up()
+        assert p.evaluate("desk.ticket.ref")==a
+        assert self.last('pinThread')=={'action':'pinThread','id':a}
+        self.show('codex')
+        pin.hover()
+        p.mouse.down()
+        update([two],error='需要登录')
+        expect(pin).to_be_disabled()
+        expect(self.find('.account-strip')).to_contain_text('需要登录')
+        p.mouse.up()
+        assert p.evaluate("outputs.filter(m=>m.action==='pinThread').length")==1
+        self.close()
+        update([],secondary=72,error='本时段额度不可用。')
+        self.show('codex')
+        expect(self.find('.quota-window strong')).to_have_text('72%')
+        expect(self.find('.account-strip')).to_contain_text('本时段额度不可用')
+        expect(self.find('.run-heading')).to_contain_text('暂无活动')
+        self.action('connect').click()
+        assert self.last('connect')==dict(action='connect',service='codex')
+        self.close()
+        print('PASS separate quota windows, reset timestamps, in-place task status and one-click thread bookmark')
+
+
     def changing_targets(self):
         p=self.page
 
@@ -333,6 +432,17 @@ def standalone(page,url):
     page.reload()
     assert page.evaluate("daily.memo.text===''")
     print('PASS local preview drops only text / HTTP links and never persists or sends a draft')
+    page.goto(url+'#tabs')
+    field=page.locator('#tab-filter')
+    expect(field).to_be_focused()
+    field.fill('Actions')
+    field.press('Enter')
+    expect(page.locator('#toast')).to_contain_text('Dockit · Actions')
+    page.goto(url+'#codex')
+    expect(page.locator('.quota-window strong')).to_have_text(['37%','84%'])
+    page.locator('#panel [data-action=pinThread]').first.click()
+    assert page.evaluate("desk.ticket.ref==='demo-0'")
+    print('PASS keyboard tab search and direct Codex bookmarks in the standalone preview')
 
 
 if __name__=='__main__':
@@ -345,6 +455,8 @@ if __name__=='__main__':
             dock.reminders()
             dock.warp()
             dock.changing_targets()
+            dock.focused_tabs()
+            dock.quota()
             saved=dock.page.evaluate("outputs.filter(m=>m.action==='prefs'||m.action==='analyze')")
             assert all(text not in json.dumps(saved,ensure_ascii=False) for text in [TITLE, LINK, PLACE, '草稿'])
             standalone(new_page(browser,url),url)

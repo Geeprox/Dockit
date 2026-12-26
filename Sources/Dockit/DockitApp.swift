@@ -381,6 +381,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 } else { usage["error"] = "本时段额度不可用。" }
                 if let other = snapshot.windows.first(where:{ $0.id == "codex.secondary" && !$0.expired && $0.minutes == 10080 }) {
                     usage["secondary"] = 100 - other.used
+                    usage["secondaryReset"] = other.resets?.timeIntervalSince1970
                 }
             } else if codex.snapshot?.stale == true { usage["error"] = "额度已过期，正在等待新数据。" }
             payload["codex"] = usage

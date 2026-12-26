@@ -83,7 +83,7 @@ function quotaGlance(d){
  const left=d.remaining==null?'Codex':'剩余 '+percent(d.remaining);
  const reset=d.remaining==null?'暂无额度数据':d.reset?remainingTime(d.reset):'暂无重置时间';
  const t=inlineItem?.app==='codex'?inlineItem:null;
- return (t?`<div class="pending-caption">${icon('bell',14)}${esc(t.title)}</div>`:'')+`<div class="glance-title">${left}<small>${esc(reset)}</small></div>${d.tasks.slice(0,3).map(t=>`<div class="mini-task">${ring(t.progress)}<span>${esc(t.title)}</span><small>${t.waiting?'等你确认':t.progress==null?'运行中':percent(t.progress)}</small></div>`).join('')}`
+ return (t?`<div class="pending-caption">${icon('bell',14)}${esc(t.title)}</div>`:'')+`<div class="glance-title">${left}<small>${esc(reset)}</small></div>${d.tasks.slice(0,3).map(t=>`<div class="mini-task">${taskSymbol(t)}<span>${esc(t.title)}</span><small>${t.waiting?'等你确认':t.progress==null?'运行中':percent(t.progress)}</small></div>`).join('')}`
 }
 function spark(series,animated=false,capacity=40){
  const n=series.length;

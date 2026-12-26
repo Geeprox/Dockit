@@ -211,6 +211,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 return NSRect(x:rect[0],y:panel.frame.height-rect[1]-rect[3],width:rect[2],height:rect[3])
             }
             web.noteTileRect = obj["memoRect"] as? [Double]
+            web.canEditText = obj["typing"] as? Bool == true
             web.noteTextRect = needsKeys ? obj["memoTextRect"] as? [Double] : nil
             web.warpTileRect = obj["warpRect"] as? [Double]
             web.shelfTileRect = obj["shelfTileRect"] as? [Double]

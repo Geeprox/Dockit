@@ -54,7 +54,7 @@ const demoQueue=()=>{
   {id:'tab-26',lane:'quiet',app:'chrome',label:'Chrome · Apple Developer',title:'NSPanel · Developer Documentation',reason:'这是当前工作用到的参考资料，没有需要你处理的请求。',target:'Chrome · 标签页 6',cta:'返回标签页'}
  ];
 };
-const demoCodex=()=>({remaining:37,minutes:300,reset:Date.now()/1000+7200,secondary:84,tasks:[{title:'优化 Dock 弹簧动画',progress:76},{title:'接入天气小组件',progress:42}]});
+const demoCodex=()=>({remaining:37,minutes:300,reset:Date.now()/1000+7200,secondary:84,secondaryReset:Date.now()/1000+241920,tasks:[{title:'优化 Dock 弹簧动画',progress:76},{title:'接入天气小组件',progress:42}]});
 const sample=n=>Array.from({length:n},(_,i)=>[32,29,30,27,25,38,34,41,36,30,32,45,62,43,45,42,37,41,52,49,66,64,65,73,64,69,46,50,47,52,46,60,61,56,55,73,64,70,69,72][i%40]);
 const state={
   overlays:native?[]:[{overlayApp:'idea',progress:63,value:'构建中'}],loadSamples:new Map(),

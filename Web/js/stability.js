@@ -23,7 +23,7 @@ function currentTabButton(b){
  return !!b&&b.dataset.connection===(state.connection||'')&&state.tabs?.some(t=>String(t.id)===b.dataset.arg&&t.title===b.dataset.title)
 }
 function lockPanel(name){
- if(!receivingLive||!interacting(panel)||!['memo','warp','due','codex','ticket','connections','system','duo','pings','repos','library','mode','plugins','ai','task','external'].includes(name))return false;
+ if(!receivingLive||!interacting(panel)||!['memo','warp','due','codex','ticket','connections','tabs','system','duo','pings','repos','library','mode','plugins','ai','task','external'].includes(name))return false;
  held.panel=name;
  // Mark rows which no longer have a valid destination as unavailable.
  for(const b of panel.querySelectorAll('button[data-action]')){
@@ -43,6 +43,48 @@ function lockPanel(name){
    row.classList.add('ack');
    const label=row.querySelector('.db-row-main span:not(.db-icon)');
    if(label)label.textContent=b.dataset.action==='agentDismiss'?'提示已移除':'项目已移除'
+  }
+ }
+ if(name==='codex'){
+  // Update the readings without moving buttons. Admit new rows once the
+  // pointer and keyboard focus have left the list.
+  const d=state.codex,strip=panel.querySelector('.account-strip');
+  if(strip){
+   strip.style.height=strip.getBoundingClientRect().height+'px';
+   strip.innerHTML=quotaSummary(d);
+   panel.querySelector('.run-heading span').textContent=taskSummary(d);
+   const source=panel.querySelector(':scope>.note');
+   if(source)source.textContent=usageSource(d);
+   for(const row of panel.querySelectorAll('.run-row')){
+    const btn=row.querySelector('button.task'),task=d.tasks.find(t=>t.id===btn.dataset.arg);
+    row.classList.toggle('waiting',!!task?.waiting);
+    const progress=btn.querySelector('.progress');
+    if(!task){
+     btn.disabled=true;
+     const pin=row.querySelector('[data-action=pinThread]');
+     if(pin)pin.disabled=true;
+     progress.textContent='已结束';
+     btn.querySelector('svg').outerHTML=icon('check',16);
+     continue
+    }
+    progress.textContent=taskProgress(task);
+    btn.querySelector('svg').outerHTML=taskSymbol(task)
+   }
+  }
+ }
+ if(name==='tabs'||name==='connections'){
+  for(const row of panel.querySelectorAll('.db-tab')){
+   const button=row.querySelector('.tab-row');
+   if(!button)continue;
+   if(button.disabled){
+    button.removeAttribute('title');delete button.dataset.title;
+    button.querySelector('span').textContent='标签已变化';
+    const pin=row.querySelector('[data-action=pinTab]');
+    if(pin){pin.removeAttribute('title');pin.setAttribute('aria-label','标签已变化');delete pin.dataset.title}
+   }else{
+    const tab=state.tabs.find(t=>String(t.id)===button.dataset.arg);
+    if(tab)button.querySelector('svg').outerHTML=icon(tab.active?'check':'open',15)
+   }
   }
  }
  if(name==='system'){

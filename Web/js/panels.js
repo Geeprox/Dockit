@@ -13,16 +13,55 @@ const foot=(a,b,c,d,target='')=>`<div class="actions">${act(a,b,'','btn')}${act(
 function ring(n){
  return `<svg class="ring ${n==null?'busy':''}" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke-width="2.8"><circle cx="12" cy="12" r="9.5" stroke="#ffffff30"/><circle pathLength="100" cx="12" cy="12" r="9.5" stroke="currentColor" stroke-dasharray="${n??30} 100" stroke-linecap="round" transform="rotate(-90 12 12)"/></svg>`;
 }
+// A color key is always paired with its period and numeric reading. Zero,
+// a missing reading and a missing reset time represent different states.
+function quotaInstrument(d){
+ const label=d.minutes===10080?'7 天':d.minutes?d.minutes%60===0?d.minutes/60+' 小时':d.minutes+' 分钟':'当前窗口';
+ const periods=[[label,d.remaining,d.reset,'window'],['7 天',d.secondary,d.secondaryReset,'week']].filter(p=>Number.isFinite(p[1]));
+ if(!periods.length)return '';
+ const rings=periods.map(([,n,,key],i)=>{
+   const r=i?25:37,arc=clamped(n,0,100);
+   const circle=`cx="45" cy="45" r="${r}" pathLength="100" fill="none"`;
+   return `<circle ${circle} class="arc-bed"/><circle ${circle} class="arc" stroke="url(#quota-${key})" stroke-dasharray="${arc} 100" stroke-linecap="${arc<3||arc>97?'butt':'round'}" transform="rotate(-90 45 45)"/>`
+ }).join('');
+ const lines=periods.map(([name,n,reset,key])=>{
+   const when=Number.isFinite(reset)?reset*1000>Date.now()?recentStamp(reset)+' 重置':'等待更新':'';
+   return `<div class="quota-window ${key}"><div>${esc(name)}余量${when?'<time>'+esc(when)+'</time>':''}</div><strong>${percent(n)}</strong></div>`
+ }).join('');
+ return `<div class="quota-face">
+  <svg width="90" height="90" viewBox="0 0 90 90" stroke-width="9.4" aria-hidden="true">
+   <defs>${linear('quota-window','#72c6ff','#2859ed',.8)}${linear('quota-week','#54e5cb','#038e95',.8)}</defs>
+   ${rings}
+   <path d="M34 45h6l3.5-7 4 14 3-7H56" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+  </svg><div>${lines}</div></div>`
+}
+function quotaSummary(d){
+ return quotaInstrument(d)+(d.remaining==null?note(d.error||'正在读取本机额度…'):'')
+}
+function taskSummary(d){
+ const running=taskCount(d),pending=d.tasks.length-running;
+ return [running?running+' 运行中':'',pending?pending+' 待确认':''].filter(Boolean).join(' · ')||'暂无活动'
+}
+function taskSymbol(t){
+ return t.waiting?icon('bell',16):ring(t.progress)
+}
+function taskProgress(t){
+ return t.waiting?'待确认':t.progress==null?'运行中':percent(t.progress)
+}
+function usageSource(d){
+ return [d.recorded?'额度更新于 '+recentStamp(d.recorded):d.source,d.status||'仅显示已观察到的本机任务'].filter(Boolean).join(' · ')
+}
 function codexCard(){
- const d=state.codex;
- const top=head('Codex',round('launchApp','open','打开 Codex','codex'),brandIcon('codex'));
- const reset=remainingTime(d.reset);
- const label=d.minutes?(d.minutes%60===0?d.minutes/60+' 小时':d.minutes+' 分钟'):'当前窗口';
- const meter=d.remaining==null?note(prefs.codex?(d.error||'正在读取本机额度…'):'开启后会查询 Codex 本地客户端的额度，并在本机读取近期会话文件末尾的起止事件。不会上传会话内容。'):`<div class="quota"><div><span>${label}剩余额度</span><strong>${percent(d.remaining)}</strong></div><span class="level"><i style="width:${d.remaining}%"></i></span><div class="secondary"><span>${reset}</span><span>${d.secondary==null?'':'周剩余 '+percent(d.secondary)}</span></div></div>`;
- const visibleCount=native&&!prefs.codex?'本机任务未连接':taskCount(d)+' 个任务运行中'+(d.tasks.some(t=>t.waiting)?' · '+d.tasks.filter(t=>t.waiting).length+' 个待确认':'');
- const tasks=d.tasks.map((t,i)=>act('task',ring(t.progress)+`<span>${esc(t.title)}</span><span class="progress">${t.waiting?'待确认':t.progress!=null?percent(t.progress):'运行中'}</span>`,t.id??i,'task')).join('');
- return top+meter+`<div class="task-title"><i class="online"></i>${visibleCount}</div>`+tasks+threadLink()+
-   (native?(!prefs.codex?act('toggle','连接本机 Codex','codex','btn primary full'):note((d.source||'本机')+' · '+(d.status||'仅显示已观察到的任务'))+act('connect','重新读取额度','codex','btn full')):'');
+ const d=state.codex,linked=!native||prefs.codex;
+ const reload=native&&linked?round('connect','refresh','重新读取额度','codex'):'';
+ const top=head('Codex',reload+round('launchApp','open','打开 Codex','codex'),brandIcon('codex'));
+ if(!linked)return top+note('授权后，从本机 Codex 读取余量和近期任务状态。不会上传会话内容。')+act('toggle','连接本机 Codex','codex','btn primary full');
+ const tasks=d.tasks.map((t,i)=>{
+   const mark=t.id?deskIcon('pinThread','marker','留回程签 · '+t.title,t.id):'';
+   return `<div class="run-row${t.waiting?' waiting':''}">${act('task',taskSymbol(t)+`<span dir="auto">${esc(t.title)}</span><span class="progress">${taskProgress(t)}</span>`,t.id??i,'task')}${mark}</div>`
+ }).join('');
+ const source=native?note(usageSource(d)):'';
+ return top+`<div class="account-strip">${quotaSummary(d)}</div><div class="run-heading">本机任务<span>${taskSummary(d)}</span></div>`+(tasks?'<div class="run-list">'+tasks+'</div>':'')+threadLink()+source
 }
 function systemCard(){
  const list=state.top.slice(0,5).map(t=>act('process',`<span>${esc(t.name)}</span><b class="${state.hot.includes(t.id)?'orange':''}">${percent(t.cpu)}</b><span>${t.mem?.toFixed(1)} GB</span>`,t.id,'proc',!native||!t.id||t.id.startsWith("pid-"))).join('');
@@ -98,6 +137,7 @@ function cardHTML(name){
   case 'matches':return matchesCard();
   case 'threads':return threadsCard();
   case 'connections':return connectionsCard();
+  case 'tabs':return watchedCard();
   case 'codex':return codexCard();
   case 'spaces':return spaceCard();
   case 'system':return systemCard();
@@ -118,7 +158,7 @@ function cardHTML(name){
     const t=state.thread?state.codex.tasks.find(t=>t.id===state.thread):state.codex.tasks[state.task];
     return head('任务详情',round('open','left','返回','codex'))+note(t?.title||'任务已结束')+(t?row('进度',t.waiting?'待确认':t.progress==null?'运行中':percent(t.progress)) :'')+(t?.id?act('openThread','回到这条会话　↗',t.id,'btn primary full')+act('pinThread','留一张回程签',t.id,'btn full'):act('launchApp','打开 Codex　↗','codex','btn primary full'))
   }
-  case 'demo':return head('演示场景','',icon('play'))+go('dailyDemo','日常开发组合','widgets')+go('workDemo','项目与暂存夹','widgets')+go('replay','只看应用与进度','widgets','quiet')+go('replay','Codex 等待确认','code','test')+go('replay','同时有审核即将到期','bell','rush')+go('replay','专注时暂缓打断','moon','focus')+go('build',state.overlays[0]?.progress===100?'重新构建':'完成 IntelliJ 构建','check')+go('welcome','重播启动动效','spark')+go('open','预览圆形组件','clock','dials')+go('moonPreview','预览月升专注','moon')+go('skyPreview','预览天光变化','sun')+go('demoScene','切换表盘材质','clock','clock')+go('quotaDemo','切换 Codex 额度','pulse')+go('demoScene','最近下载','open','folder')+go('demoScene','设计调色板','design','palette')+go('inbox','展开接手提醒','spark')+go('demoFocus','专注时切换工作','moon')+go('heat',state.simHot?'负载恢复正常':'Chrome 持续高负载','pulse')+go('complete','Codex 完成一个任务','check')+go('context','切换到设计工作','design')+note('浏览器使用示例应用和任务，实况天气可手动更新。');
+  case 'demo':return head('演示场景','',icon('play'))+go('dailyDemo','日常开发组合','widgets')+go('previewTabs','筛选已关注的标签页','search')+go('open','Codex 额度和任务','pulse','codex')+go('workDemo','项目与暂存夹','widgets')+go('replay','只看应用与进度','widgets','quiet')+go('replay','Codex 等待确认','code','test')+go('replay','同时有审核即将到期','bell','rush')+go('replay','专注时暂缓打断','moon','focus')+go('build',state.overlays[0]?.progress===100?'重新构建':'完成 IntelliJ 构建','check')+go('welcome','重播启动动效','spark')+go('open','预览圆形组件','clock','dials')+go('moonPreview','预览月升专注','moon')+go('skyPreview','预览天光变化','sun')+go('demoScene','切换表盘材质','clock','clock')+go('quotaDemo','切换 Codex 额度','pulse')+go('demoScene','最近下载','open','folder')+go('demoScene','设计调色板','design','palette')+go('inbox','展开接手提醒','spark')+go('demoFocus','专注时切换工作','moon')+go('heat',state.simHot?'负载恢复正常':'Chrome 持续高负载','pulse')+go('complete','Codex 完成一个任务','check')+go('context','切换到设计工作','design')+note('浏览器使用示例应用和任务，实况天气可手动更新。');
   case 'context':return head('切换到设计模式？','',brandIcon('figma'))+note('你正在 Figma 中处理界面。切换后会使用你保存的设计布局。')+`<div class="suggested-dock">${modePreview('design')}</div>`+foot('close','暂不切换','accept','切换模式','design');
   case 'app':{
     const id=state.anchor;
@@ -161,7 +201,7 @@ function updatePanel(name){
  const wasWriting=rememberMemoPosition();
  const y=panel.scrollTop;panel.innerHTML=cardHTML(name);panel.scrollTop=y;
  if(name==='memo')mountMemo(wasWriting);
- if(name==='connections'||name==='ticket'||name==='memo')markTabButtons();
+ if(['connections','ticket','memo','tabs'].includes(name))markTabButtons();
  if(name==='threads')updateThreadBadges();
  if(name==='spaces')paintSpace();
  if(name==='clock')tickDials();
@@ -186,7 +226,13 @@ function show(name,anchor=plugins.has(name)?name:''){
  syncPeek();panel.dataset.name=name;panel.hidden=false;panel.setAttribute('role','dialog');panel.setAttribute('aria-label',appNames[name]||'Dockit');
  panel.scrollTop=0;updatePanel(name);
  if(!reduce()&&name!=='folder'&&name!=='dials')panel.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:318,easing:'cubic-bezier(.2,.8,.2,1)'});
+ if(name==='codex'&&!reduce()){
+  for(const arc of panel.querySelectorAll('.quota-face .arc')){
+   arc.animate([{strokeDasharray:'0 100'},{strokeDasharray:arc.getAttribute('stroke-dasharray')}],{duration:550,easing:'cubic-bezier(.22,.75,.26,1)'})
+  }
+ }
  if(name==='launch')$('#search').focus();
+ if(name==='tabs')$('#tab-filter')?.focus({preventScroll:true});
  if(name==='connections'&&native)reportRects();
  deskRequest(name);
  setTimeout(reportRects,345);
@@ -194,7 +240,7 @@ function show(name,anchor=plugins.has(name)?name:''){
 function closeFly(){fly.hidden=true;state.fly='';$$('#bar .active').forEach(el=>el.classList.remove('active'));syncPeek();reportRects()}
 function closePanel(){
  if(state.open==='memo')rememberMemoPosition();
- if(['memo','due'].includes(state.open))panel.replaceChildren();
+ if(['memo','due','tabs','connections'].includes(state.open))panel.replaceChildren();
  if(state.open==='threads'){desk.threads={items:[],error:'',loading:false};panel.replaceChildren()}
  if(state.open==='dials')stopDials();state.files=null;cancelSwitch();panel.hidden=true;state.open='';state.anchor='';closeFly();scheduleSlot()}
 let toastTimeout;

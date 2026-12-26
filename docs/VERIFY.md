@@ -7,11 +7,11 @@
 | 检查 | 结果与限制 |
 | --- | --- |
 | `swift test -j 4` | Linux 上 91 项通过，含备忘录回执与拖入、提醒跨天与时区、Warp 目录、会话多批追加、半行、轮次切换、日志替换与过期，另测项目、许可、应用往返、模型请求和静默约束 |
-| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51947690839) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51947695671) 测试构建分别通过了 92 项 Swift 测试，包含 macOS 专项。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后九张卡片的高度测量。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
+| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51948922264) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51948931967) 测试构建分别通过了 92 项 Swift 测试，包含 macOS 专项。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后九张卡片的高度测量。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
 | `python3 Checks/native_bridge.py` | 隔离目录中的 DockitTabs 通过模拟 Chrome 消息、连接隔离、标题变更、一次性切换和回执检查 |
 | `python3 Checks/browser.py` | 源码网页通过接手、暂缓、唤回、返回、热度、天气、表盘、桌面和模拟原生消息检查。模拟 23 个入口在 1200 至 2560 点宽的显示区域间切换，检查主入口、溢出列表与卡片高度 |
 | `python3 Checks/workbench.py` | 九张卡片与八种视口、应用匹配与独立授权、项目简称与各自编辑器、文件操作、历史筛选、回程签时钟、失效和重连 |
-| `python3 Checks/daily.py` | 日常开发组合、撤销、速记来源与回执、粘贴容量、首行空行、选区与滚动位置、系统授权状态、目录 ID。4 种窗口宽度下共 36 次按下与抬起之间的目标变更 |
+| `python3 Checks/daily.py` | 日常开发组合、撤销、速记来源与回执、粘贴容量、首行空行、选区与滚动位置、系统授权状态、目录 ID、Chrome 标题筛选与重连、Codex 双窗口与原位留签。4 种窗口宽度下共 36 次按下与抬起之间的目标变更 |
 | `python3 Checks/targets.py` | 先把指针放在实际坐标，插入不同的应用、采样或回执后再按下或抬起。检查误点、焦点、拖动中退出、旧请求和失败重试 |
 | 独立 HTML | Chromium 在回环地址、WebKit 通过 `file://` 直接读取导出文件，分别运行同组检查。无脚本错误、控制台错误或意外网络请求。此项不覆盖 macOS 双击文件的系统行为 |
 | 视觉与动作 | 见[视觉验收](../design-qa.md)。常规动效截图与减少动态效果下的操作测试分别检查 |

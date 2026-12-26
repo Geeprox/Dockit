@@ -235,7 +235,7 @@ function shelfGeometry(){
  const canDrop=!state.review&&!state.fly&&!state.drag;
  return {shelfRect:state.open==='shelf'?get($('.db-drop')):null,shelfTileRect:canDrop?get(nodeFor('shelf')):null,
    memoRect:canDrop?get(nodeFor('memo')):null,memoTextRect:canDrop&&state.open==='memo'?get($('#memo-text')):null,
-   warpRect:canDrop&&daily.warp.installed?get(nodeFor('warp')):null,typing:state.open==='memo'}
+   warpRect:canDrop&&daily.warp.installed?get(nodeFor('warp')):null,typing:state.open==='memo'||!!panel.querySelector('#tab-filter,#thread-filter,#project-name,#search')&&!panel.hidden}
 }
 function ticketCheck(){
  const t=desk.ticket;

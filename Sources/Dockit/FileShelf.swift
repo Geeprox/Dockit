@@ -535,9 +535,10 @@ final class ShelfWebView: WKWebView {
     private var intercept = false
 
     // An accessory app has no main Edit menu to forward text shortcuts.
-    // Route them only while editing this draft in our own key panel.
+    // Route them only while a local text editor is available in our key panel.
+    var canEditText = false
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if noteTextRect != nil, window?.isKeyWindow == true,
+        if canEditText, window?.isKeyWindow == true,
            event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
            let key = event.charactersIgnoringModifiers?.lowercased(),
            let selector = ["a": "selectAll:", "c": "copy:", "x": "cut:", "v": "paste:"][key],
