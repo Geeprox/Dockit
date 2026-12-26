@@ -95,7 +95,7 @@ function systemGlance(id){
 function startGlance(id,tip,el){
  glance=id;
  tip.className='glance';
- if(desks[id]){tip.className='';tip.textContent=deskDescription(id)}
+ if(desks[id]){tip.className='';tip.textContent=deskTip(id,el)}
  else if(inspectLoads&&state.top.some(t=>t.id===id))tip.innerHTML=systemGlance(id);
  else if(id==='weather'&&state.weather){
   const w=state.weather;

@@ -99,8 +99,18 @@ def exercise(page):
     send('repositories',repos)
     find('.id-repos .config').click()
     expect(find('.db-status.warning')).to_have_count(1)
+    expect(find('.id-repos .db-counts')).to_contain_text('1 ·')
     act('selectRepo','p1').click()
+    expect(find('.id-repos .db-counts')).to_contain_text('2 ·')
     find('#repo-editor').select_option('idea')
+    act('repoLabel','p1').click()
+    find('#project-name').fill('API')
+    find('#project-name').press('Enter')
+    expect(find('.id-repos .db-counts')).to_contain_text('API')
+    act('selectRepo','p0').click()
+    expect(find('#repo-editor')).to_have_value('finder')
+    act('selectRepo','p1').click()
+    expect(find('#repo-editor')).to_have_value('idea')
     off()
     find('.id-repos .graph').click()
     assert last('repoOpen')==dict(action='repoOpen',id='p1',editor='idea')
@@ -108,7 +118,11 @@ def exercise(page):
     act('pinRepo','p1').click()
     find('.id-ticket .wide').click()
     assert last('repoOpen')['id']=='p1'
+    off()
+    send('repositories',{**repos,'editors':[]})
+    expect(find('.id-repos .graph')).to_have_count(0)
     send('repositories',dict(items=[data_repo(0)],editors=[]))
+    assert page.evaluate("!prefs.repoSetup.p1")
     assert page.evaluate('desk.ticket.expired')
     print('PASS project switching, other-project conflicts, editor choice and revoked bookmarks')
 
@@ -189,8 +203,9 @@ def exercise(page):
 
     off()
     events=lambda seq:dict(items=[dict(id='e'+str(i),time=1800000000-i,source='qoder') for i in seq],enabled=['qoder'])
-    send('agentEvents',events([1,2,3]))
+    send('agentEvents',{**events([1,2,3]),'unavailable':['claude']})
     show('pings')
+    expect(find('#panel')).to_contain_text('本机提示记录不可用')
     ignore=act('agentDismiss','e2')
     ignore.hover()
     before=ignore.bounding_box()
@@ -222,6 +237,8 @@ def preview(page):
     assert_geometry(page, native=False)
     for width in [320,375,390,600,720,860,1280,1660]:
         page.set_viewport_size(dict(width=width,height=720))
+        # Chromium delivers the resize event on the next rendering update.
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))")
         assert page.evaluate("""() => {
           const bounds=dock.getBoundingClientRect()
           return [...dock.querySelectorAll('.item')].every(el=>{

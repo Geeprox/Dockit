@@ -116,6 +116,7 @@ function endTake({nonce,ok,timeout}){
  clearTimeout(timer);transfer=null;
  if(!ok){if(timeout)toast('未收到切换确认，已保留提醒。');return}
  const t=state.queue.find(row=>keyOf(row)===key);
+ if(returnToken&&prefs.keepReturn&&nodeFor('ticket')&&!desk.ticket)post('pinReturn',{token:returnToken,automatic:true});
  if(!t||t.id.startsWith('local.codex.'))return;
  state.dismissed.add(key);
  state.queue=state.queue.filter(v=>keyOf(v)!==key);

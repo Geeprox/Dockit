@@ -114,7 +114,7 @@ window.addEventListener('keydown',e=>{
 window.addEventListener('keyup',e=>{if(e.key==='Alt')inspectResources(false)});
 window.addEventListener('blur',()=>inspectResources(false));
 const returnPoint=$('#returnPoint');
-let returnTimer,returnName='';
+let returnTimer,returnName='',returnToken='';
 function placeReturn(){
  const blocked=state.open||state.fly||state.review||!night.hidden||!horizon.hidden||!peek.hidden;
  returnPoint.hidden=!returnName||!!blocked;
@@ -125,12 +125,13 @@ function placeReturn(){
  returnPoint.style.left=clamped(x-returnPoint.offsetWidth/2,10,innerWidth-returnPoint.offsetWidth-10)+'px'
 }
 function clearReturn(){
- clearTimeout(returnTimer);returnName='';returnPoint.hidden=true;reportRects()
+ clearTimeout(returnTimer);returnName='';returnToken='';returnPoint.hidden=true;reportRects()
 }
-function offerReturn(name){
+function offerReturn(name,token=''){
  clearTimeout(returnTimer);
- returnName=name;
- returnPoint.innerHTML=act('returnApp',icon('left',14)+'回到 '+esc(name),'','rewind');
+ returnName=name;returnToken=token;
+ const pin=token&&!desk.ticket?deskIcon('pinReturn','marker','留在回程签中',token):'';
+ returnPoint.innerHTML=act('returnApp',icon('left',14)+'回到 '+esc(name),token,'rewind')+pin;
  placeReturn();reportRects();returnTimer=setTimeout(clearReturn,15000)
 }
 let exitTimer,inlineItem=null;

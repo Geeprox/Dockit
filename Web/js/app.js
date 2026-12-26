@@ -139,8 +139,11 @@ function onAction(action,arg,node){
    refreshItem('codex');
    break;
  case 'replay':arbDemo(arg);break;
+ case 'pinReturn':
+  if(native&&returnToken&&returnToken===arg&&!desk.ticket)post('pinReturn',{token:arg});
+  break;
  case 'returnApp':
-  if(native)post('returnApp');
+  if(native)post('returnApp',{token:arg});
   else{closePanel();toast('演示 · 已回到 IntelliJ IDEA')}
   clearReturn();break;
  case 'welcome':closePanel();welcome();break;
@@ -258,7 +261,9 @@ document.addEventListener('contextmenu',e=>{
  e.preventDefault();menu(e.target.closest('[data-id]')?.dataset.id||'options',null,e.clientX,e.clientY)
 });
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!e.defaultPrevented){if(state.review)foldReview();else if(state.fly)closeFly();else if(!modeNotice.hidden)dismissModeNotice();else if(!recall.hidden)hideRecall();else if(!state.open&&(!peek.hidden||inlineItem)&&firstNow()){mutedPeek=keyOf(firstNow());updateSlot(true);syncPeek()}else closePanel()}
+ if(e.key==='Escape'&&!e.defaultPrevented){
+  if(!state.review&&!state.open&&!state.fly&&dock.contains(document.activeElement))document.activeElement.blur();
+  if(state.review)foldReview();else if(state.fly)closeFly();else if(!modeNotice.hidden)dismissModeNotice();else if(!recall.hidden)hideRecall();else if(!state.open&&(!peek.hidden||inlineItem)&&firstNow()){mutedPeek=keyOf(firstNow());updateSlot(true);syncPeek()}else closePanel()}
  if(e.metaKey&&e.key===','){e.preventDefault();show('settings')}
  if(!e.defaultPrevented&&e.target.closest('#dock')&&['ArrowLeft','ArrowRight'].includes(e.key)){
    const nodes=$$('#dock button:not(:disabled)').filter(n=>n.offsetWidth);

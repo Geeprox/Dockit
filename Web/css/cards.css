@@ -32,8 +32,6 @@
  background:radial-gradient(85% 170% at 13% 113%,#b8e7e3a9,transparent 68%),linear-gradient(120deg,#f7fffe 2%,#f2fafa 55%,#e0eeef);box-shadow:var(--rim)}
 .db-graph{flex:none;display:grid;place-items:center;width:39px;height:56px;color:#247e88;filter:drop-shadow(0 1px .25px #fff) drop-shadow(0 .7px .5px #08404227)}
 .db-route{color:#29aa9b}
-.db-gem{color:#229f93;fill:#c6fbef}
-.db-repo.has-conflict .db-gem{color:#cd6706;fill:#ffc255}
 .db-repo.has-conflict .db-counts i:first-child{color:#ac4b0c}
 .db-counts{display:flex;flex-direction:column;align-items:start;justify-content:center;min-width:0;gap:7px;width:100%;text-align:start;overflow:hidden}
 .db-counts>span:first-child{font-size:17px;line-height:21px;font-weight:610;letter-spacing:-.4px;max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
@@ -106,3 +104,22 @@
  body:not(.native) #dock .db-repo{gap:2px;padding-inline:3px}
  body:not(.native) #dock .db-counts{gap:2px}
 }
+
+.db-chime.hosted .db-icon{width:45px;height:45px;filter:drop-shadow(0 1px 1.5px #273d7540)}
+.db-chime.hosted.listening .db-icon{translate:-6px 0}
+.db-chime.hosted .db-num{bottom:8px;right:6px;min-width:22px;border-radius:13px;background:linear-gradient(135deg,#fff9df,#ffda88);color:#8c4701;text-align:center;line-height:22px;font-size:13px;letter-spacing:0;box-shadow:0 1px 2px #82401535,inset 0 .7px 0 #fff}
+.db-chime.hosted.listening .db-led{right:12px}
+#returnPoint{display:flex;align-items:center;gap:4px}
+#returnPoint .db-ctl{background:#f7fafff0;color:#1457a0;height:34px;width:34px;box-shadow:var(--float-shadow)}
+#returnPoint .db-ctl:hover{background:#fff}
+#returnPoint .rewind{max-width:calc(100vw - 60px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.calm .db-papers{transition:none}
+
+.db-stub{position:relative}
+.db-stub>i{position:absolute;display:grid;place-items:center;right:7px;bottom:9px;width:19px;height:19px;border-radius:50%;color:#885224;background:linear-gradient(135deg,#fff6dd,#f9d29a);box-shadow:inset .4px .7px .6px #fff,0 1px 2px #58310840}
+.db-stub>i svg{stroke-width:2.6}
+.db-stub>svg+i{bottom:17px;right:15px}
+.db-return svg{stroke-width:2}
+.db-return svg:only-child{stroke-width:3.5}
+.db-chime.hosted.listening .db-num{pointer-events:none}
+#dock .db-item:has(.db-hit:disabled) .db-hit:disabled{background:#ffffff4a}

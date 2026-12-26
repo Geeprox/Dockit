@@ -68,7 +68,7 @@ function receiveNative(type,data){
  case 'connections':connectionsChanged(data);break;
  case 'spaceResult':workSpaceResult(data);spaceResult(data);break;
  case 'takeResult':endTake(data);break;
- case 'returnApp':if(data.name)offerReturn(data.name);else clearReturn();break;
+ case 'returnApp':if(data.name)offerReturn(data.name,data.token);else clearReturn();break;
  case 'invalidate':{
    const ids=new Set(data.ids);
    state.modelEvents=(state.modelEvents||[]).filter(t=>!ids.has(t.id));

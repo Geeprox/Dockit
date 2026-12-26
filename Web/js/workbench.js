@@ -58,6 +58,7 @@ function duoCard(){
  const guided=suggestions.filter(({a,b})=>!pair.includes(a)||!pair.includes(b)).map(({a,b,count})=>suggestRow(a,b,count+' 次切换')).join('');
  const presets=guided||suggestDuo();
  return deskHeader('duo')+current+act('pick','选择两款应用','duo','btn primary full')+
+ (pair.length?toggle('mergePair','收起重复的普通图标',!!arrangement().mergePair):'')+
  (presets?sub(guided?'最近常往返':'可固定的组合')+presets:'')+
  toggle('enablePairs','本次运行中学习往返',on)+
  (on?`<div class="db-footer">${previous?act('swap','返回 '+esc(deskName(previous)),previous,'db-text'):''}${act('clearPairs','清空记录','','db-text')}</div>`:'')+
@@ -70,9 +71,9 @@ function repoBadge(item){
 function repoPanel(){
  const {items,editors}=desk.repos,r=repoItem();
  const entry=item=>`<div class="db-row">
-  ${act('selectRepo',icon(item===r?'check':'branch',17)+`<span><strong dir="auto">${esc(item.name)}</strong><small dir="auto">${esc(item.state==='ready'?item.branch:repoMeaning(item))}</small></span>`,item.id,'db-row-main'+(item===r?' active':''))}
+  ${act('selectRepo',icon(item===r?'check':'branch',17)+`<span title="${esc(item.name)}"><strong dir="auto">${esc(repoTitle(item))}</strong><small dir="auto">${esc(item.state==='ready'?item.branch:repoMeaning(item))}</small></span>`,item.id,'db-row-main'+(item===r?' active':''))}
   ${item.state==='ready'?repoBadge(item):''}
-  ${item.state==='ready'?deskIcon('pinRepo','marker','留一张回程签',item.id):''}${deskIcon('repoRemove','minus','从列表移除',item.id)}
+  ${item.state==='ready'?deskIcon('pinRepo','marker','留一张回程签',item.id,repoEditor(item).missing):''}${deskIcon('repoRemove','minus','从列表移除',item.id)}
  </div>`;
  let details='';
  if(r?.state==='ready'){
@@ -80,10 +81,11 @@ function repoPanel(){
   const cached=Number.isFinite(r.ahead)&&Number.isFinite(r.behind)?'与本机缓存的上游相比　↑ '+r.ahead+'　↓ '+r.behind:'没有可比较的上游记录';
   details=`<div class="db-stats">${counts}</div><div class="db-upstream">${esc(cached)}</div>`
  }else if(r)details=note(repoMeaning(r)+'。');
- const editorList=[{id:'finder',name:'访达'},...editors];
+ const active=repoEditor(r);
+ const editorList=[finderEditor,...editors,...(active.missing?[active]:[])];
  return deskHeader('repos',deskIcon('repoRefresh','refresh','刷新'))+
   (r?items.map(entry).join('')+details+
-  `<div class="db-opener"><select id="repo-editor" aria-label="打开项目的应用">${editorList.map(e=>`<option value="${esc(e.id)}" ${repoEditor().id===e.id?'selected':''}>${esc(e.name)}</option>`).join('')}</select>${act('repoQuick','打开项目',r.id,'btn primary',r.state!=='ready')}</div>`:
+  `<div class="db-opener">${deskIcon('repoLabel','changed','设置 Dock 中的项目简称',r.id)}<select id="repo-editor" data-project="${esc(r.id)}" aria-label="打开项目的应用">${editorList.map(e=>`<option value="${esc(e.id)}" ${active.id===e.id?'selected':''} ${e.missing?'disabled':''}>${esc(e.name)}</option>`).join('')}</select>${act('repoQuick','打开项目',r.id,'btn primary',r.state!=='ready'||active.missing)}</div>`:
   note('选择有 .git 目录的本地仓库。点分支图案直接用指定的编辑器打开，点右侧查看和切换项目。'))+
   (items.length<4?act('repoAdd',icon('plus',16)+' 添加本机仓库','',r?'btn full':'btn primary full'):'')+
   note('最多四个仓库。只在本机读取，每 30 秒更新，不执行 fetch。未跟踪目录合并计数。')
@@ -112,14 +114,15 @@ function sourcesCard(){
    tabs.map(tab=>source('pinTab',tab.id,'chrome',tab.title)).join('')+
    tasks.filter(task=>task.id).map(task=>source('pinThread',task.id,'codex',task.title)).join(''):
    (native?go('open','连接 Chrome 或 Codex','widgets','connections'):''))+
-  threadLink()+note('点左边返回，点右边改签。计时结束只改变卡面。应用级返回无法指定窗口，退出 Dockit 后记录消失。')
+  threadLink()+(native?toggle('toggle','接手成功时自动留位',!!prefs.keepReturn,'keepReturn'):'')+note('点左边返回，点右边改签。自动留位只用空签，保留原应用，不指定窗口。计时结束只改变卡面，退出后清除。')
 }
 function agentPanel(){
  const body=Object.entries(desk.types).map(([source,label])=>{
   const on=desk.events.enabled.includes(source),host=prefs.hosts?.[source];
   const events=desk.events.items.filter(e=>e.source===source);
+  const warning=desk.events.unavailable?.includes(source)?note('本机提示记录不可用。请检查目录权限，再重新启用。'):'';
   const rows=events.map(e=>`<div class="db-row">${act('openAgent',host?miniArt(host):icon('bell',17),e.id,'db-agent-mark')}${act('openAgent',`<span>收到许可提示<small>${new Date(e.time*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} · ${host?'回到 '+esc(deskName(host)):'选择返回应用'}</small></span>`,e.id,'db-row-main')}${deskIcon('agentDismiss','x','忽略这条提示',e.id)}</div>`).join('');
-  return `<section class="db-agent"><div><strong>${label}</strong><div class="spacer"></div>${act('agentSetup',on?'复制配置':'启用并复制配置',source,'db-text')}${on?act('agentDisable','停用',source,'db-text'):''}</div>${rows}${on?act('pick',(host?miniArt(host):icon('open',16))+'<span>'+(host?esc(deskName(host)):'选择返回的 IDE 或终端')+'</span>'+more,source,'db-source'):''}</section>`
+  return `<section class="db-agent"><div><strong>${label}</strong><div class="spacer"></div>${act('agentSetup',on?'复制配置':'启用并复制配置',source,'db-text')}${on?act('agentDisable','停用',source,'db-text'):''}</div>${warning}${rows}${on?act('pick',(host?miniArt(host):icon('open',16))+'<span>'+(host?esc(deskName(host)):'选择返回的 IDE 或终端')+'</span>'+more,source,'db-source'):''}</section>`
  }).join('');
  return deskHeader('pings')+body+note('把复制的 hooks 合并进项目的 settings.local.json，重启助手。已有配置请保留。只接收最近 10 分钟内发来的许可提示，可能已处理。不会代你授权。')+
   (native?note('Qoder 使用 .qoder/settings.local.json，Claude Code 使用 .claude/settings.local.json。停用后也可移除对应配置。'):'')

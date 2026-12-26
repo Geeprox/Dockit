@@ -52,6 +52,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private var settle: Task<Void,Never>?
     private var observers: [DispatchSourceFileSystemObject] = []
     private var spaceRequest: (direction:Int, started:Date)?
+    private var returnID = UUID()
     private var returnSource: NSRunningApplication?
     private var returnTarget: String?
     private var returnUntil = Date.distantPast
@@ -212,8 +213,15 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             guard let id = obj["id"] as? String, let nonce = obj["nonce"] as? String, UUID(uuidString:nonce) != nil else { return }
             takeReceipt = (selection,nonce)
             focus(id)
+        case "pinReturn":
+            let automatic = obj["automatic"] as? Bool == true
+            guard (!automatic || prefs["keepReturn"] as? Bool == true),
+                  let app = returnSource, Date() < returnUntil, !app.isTerminated,
+                  obj["token"] as? String == returnID.uuidString else { return }
+            workbench.remember(app, automatic: automatic)
+            clearReturn()
         case "returnApp":
-            if let app = returnSource, !app.isTerminated, Date() < returnUntil,
+            if obj["token"] as? String == returnID.uuidString, let app = returnSource, !app.isTerminated, Date() < returnUntil,
                NSWorkspace.shared.frontmostApplication?.bundleIdentifier == returnTarget {
                 app.unhide()
                 if !app.activate(options:[]) { toast("未能返回之前的应用。") }
@@ -404,7 +412,13 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             returnSource = source
             returnTarget = destination
             returnUntil = Date().addingTimeInterval(15)
-            surface.send("returnApp",["name":name])
+            let token = UUID()
+            returnID = token
+            surface.send("returnApp",["name":name,"token":token.uuidString])
+            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+                guard let self, self.returnSource != nil, self.returnID == token else { return }
+                self.clearReturn()
+            }
         }
     }
     private func handoff(to target:String) {
@@ -545,10 +559,10 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             acknowledge(token, false); return
         }
         let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let root = sessions
+        let root = sessions, prior = lastActivity
         Task {
             var valid = await Task.detached(priority: .userInitiated) {
-                Activity.recent(in: root).tasks.contains {
+                Activity.recent(in: root, previous: prior).tasks.contains {
                     $0["id"] as? String == id && (!waitingOnly || $0["waiting"] as? Bool == true)
                 }
             }.value

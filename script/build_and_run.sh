@@ -90,7 +90,8 @@ case "$MODE" in
     hdiutil create -ov -format UDZO -volname "Dockit 0.9" -srcfolder "$IMAGE" dist/Dockit-0.9.0-universal.dmg
     hdiutil verify dist/Dockit-0.9.0-universal.dmg
     if [[ "$IMAGE" == "$PWD"/dist/.image.* ]]; then /bin/rm -rf "$IMAGE"; fi
-    (cd dist && shasum -a 256 Dockit-0.9.0-universal.{dmg,zip} Dockit-IntelliJ.zip > SHA256SUMS)
+    python3 script/export_local.py dist/Dockit-0.9.html
+    (cd dist && shasum -a 256 Dockit-0.9.0-universal.{dmg,zip} Dockit-IntelliJ.zip Dockit-0.9.html > SHA256SUMS)
     ;;
   --build) echo "$APP";;
   --debug) lldb -- "$APP/Contents/MacOS/Dockit";;

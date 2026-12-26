@@ -115,8 +115,12 @@ function folded(id,mode=prefs.mode){
 }
 function visiblePlugins(mode){
   const order=arrangement(mode).order;
+  // Only collapse ordinary duplicate launchers, never a privileged source,
+  // a status overlay, or the system Finder anchor.
+  const pair=arrangement(mode).mergePair&&enabled(plugins.get('duo'),mode)?pairIDs():[];
+  const duplicate=p=>pair.includes(p.id)&&p.action==='app'&&!['finder','idea','chrome'].includes(p.id)&&!progressFor(p.id);
   const rank=p=>p.id==='mode'?-1:order.includes(p.id)?order.indexOf(p.id):order.length;
-  return [...plugins.values()].filter(p=>p.id!=='more'&&enabled(p,mode))
+  return [...plugins.values()].filter(p=>p.id!=='more'&&enabled(p,mode)&&!duplicate(p))
    .sort((a,b)=>a.group-b.group||rank(a)-rank(b))
    .map(p=>folded(p.id,mode)?{...p,width:tileSize}:p)
 }

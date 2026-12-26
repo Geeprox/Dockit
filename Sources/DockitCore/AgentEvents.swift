@@ -43,6 +43,7 @@ public struct AgentEventStore: Sendable {
 
         public var payload: [String: Any] {
             ["enabled": enabled.map(\.rawValue),
+             "unavailable": unavailable.map(\.rawValue),
              "items": items.map { ["id": $0.id, "source": $0.source.rawValue, "time": $0.time] as [String: Any] }]
         }
     }

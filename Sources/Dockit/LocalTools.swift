@@ -123,7 +123,7 @@ final class LocalTools {
                 "pinned": pinned, "art": icon(url) ?? ""]
     }
 
-    private func icon(_ url: URL) -> String? {
+    func icon(_ url: URL) -> String? {
         // Limit each PNG even when the system supplies a 1024-pixel master.
         var rect = NSRect(x: 0, y: 0, width: 96, height: 96)
         let image = workspace.icon(forFile: url.path)

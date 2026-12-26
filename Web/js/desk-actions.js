@@ -18,7 +18,7 @@ function updateDeskPanel(name){
 function deskReceive(type,data){
  switch(type){
  case 'recentThreads':
-  if(prefs.codex&&!!data.showNames===!!prefs.threadNames){
+  if(state.open==='threads'&&prefs.codex&&!!data.showNames===!!prefs.threadNames){
    desk.threads={...data,loading:false};updatePanel('threads')
   }
   break;
@@ -36,13 +36,19 @@ function deskReceive(type,data){
   if(state.open==='pickTool'){desk.filter='';deskAction('pickTool',data.id)}
   break;
  case 'pinned':
-  desk.pins=data.names;Object.assign(desk.images,data.art);
+  desk.pins=data.names;refreshDesk('pings');Object.assign(desk.images,data.art);
   refreshDesk('duo');updateDeskPanel('duo');updatePanel('pings');break;
  case 'pairs':
   desk.pairs=data;updateDeskPanel('duo');break;
  case 'repositories':{
   if(JSON.stringify(desk.repos)===JSON.stringify(data))return;
   const a=repoItem();desk.repos=data;const b=repoItem();
+  for(const e of data.editors)if(e.art)desk.images[e.id]=e.art;
+  if(prefs.repoSetup){
+   const ids=new Set(data.items.map(r=>r.id));
+   const removed=Object.keys(prefs.repoSetup).filter(id=>!ids.has(id));
+   if(removed.length){for(const id of removed)delete prefs.repoSetup[id];save()}
+  }
   refreshDesk('repos',!!b&&b.state==='ready'&&JSON.stringify(a)!==JSON.stringify(b));
   updateDeskPanel('repos');ticketCheck();break
  }
@@ -57,7 +63,10 @@ function deskReceive(type,data){
   const fresh=data.items.some(v=>!desk.events.items.some(old=>old.id===v.id));
   desk.events=data;refreshDesk('pings',fresh);updateDeskPanel('pings');break
  }
- case 'bookmark':setTicket({kind:'app',app:data.app,id:data.id,name:data.name});break;
+ case 'bookmark':
+  if(data.automatic&&(desk.ticket||!prefs.keepReturn||!nodeFor('ticket')))break;
+  setTicket({kind:'app',app:data.app,id:data.id,name:data.name,automatic:!!data.automatic});
+  break;
  case 'bookmarkExpired':
   if(data.id===desk.ticket?.id){desk.ticket.expired=true;refreshDesk('ticket');updateDeskPanel('ticket')}
   break
@@ -77,7 +86,9 @@ function installDesk(id){
 function setPair(a,b){
  if(!a||!b||a===b)return;
  prefs.duo=[a,b];
- pinTools();installDesk('duo');refreshDesk('duo',true);
+ pinTools();installDesk('duo');
+ if(arrangement().mergePair)renderDock(true);
+ refreshDesk('duo',true);
  if(state.open==='pickTool')show('duo');else updateDeskPanel('duo')
 }
 function setTicket(target){
@@ -85,6 +96,10 @@ function setTicket(target){
  if(native&&(target.kind==='thread'||desk.ticket?.kind==='thread'))post('pinThread',{id:target.kind==='thread'?target.ref:null});
  desk.ticket={id:crypto.randomUUID(),since:Date.now(),expired:false,...target};
  desk.lastAge=ticketAge();
+ if(target.automatic){
+  passiveUpdate(()=>{refreshDesk('ticket',true);updateDeskPanel('ticket')});
+  return
+ }
  installDesk('ticket');refreshDesk('ticket',true);
  if(state.open==='ticket')updatePanel('ticket');
  else{closePanel();toast('已留回程签 · '+target.name)}
@@ -142,6 +157,7 @@ function deskAction(action,arg,node){
   if(state.open==='library'&&!on&&((arg==='duo'&&!pairIDs().length)||(arg==='repos'&&!repoItem())||(arg==='pings'&&!desk.events.enabled.length)))show(arg);
   break
  }
+ case 'mergePair':arrangement().mergePair=!arrangement().mergePair;apply(true);break;
  case 'pick':
   desk.edit=arg;desk.draft=pairIDs().slice();desk.filter='';show('pickTool',arg==='duo'?'duo':'pings');break;
  case 'filterTools':desk.filter=arg;updateDeskPanel('pickTool');$('.db-apps').scrollTop=0;break;
@@ -153,7 +169,7 @@ function deskAction(action,arg,node){
    else desk.draft=[...desk.draft.slice(-1),arg];
    updateDeskPanel('pickTool')
   }else if(desk.types[desk.edit]){
-   prefs.hosts={...prefs.hosts,[desk.edit]:arg};pinTools();show('pings')
+   prefs.hosts={...prefs.hosts,[desk.edit]:arg};pinTools();refreshDesk('pings');show('pings')
   }
   break;
  case 'savePair':setPair(...desk.draft);break;
@@ -169,6 +185,20 @@ function deskAction(action,arg,node){
   if(native){post(action==='clearPairs'?'resetPairs':'pairing',{enabled});break}
   deskReceive('pairs',{enabled,current:'',previous:'',names:{},suggestions:[]});break
  }
+ case 'repoLabel':{
+  const r=repoItem();
+  if(!r||r.id!==arg)break;
+  const box=panel.querySelector('.db-opener');
+  box.innerHTML=`<input id="project-name" maxlength="16" placeholder="留空恢复默认" value="${esc(repoPref(r).label||'')}" aria-label="Dock 中的项目简称">${deskIcon('cancelLabel','x','取消修改')}${act('saveLabel','保存',arg,'btn primary')}`;
+  $('#project-name').select();
+  break
+ }
+ case 'cancelLabel':updatePanel('repos');break;
+ case 'saveLabel':{
+  const r=repoItem(),field=$('#project-name');
+  if(field&&r&&r.id===arg)repoChoice(r,{label:field.value.trim().slice(0,16)});
+  break
+ }
  case 'selectRepo':
   if(desk.repos.items.some(r=>r.id===arg)){prefs.repo=arg;save();refreshDesk('repos',true);updateDeskPanel('repos')}
   break;
@@ -183,14 +213,14 @@ function deskAction(action,arg,node){
   break;
  case 'repoQuick':{
   const r=desk.repos.items.find(v=>v.id===arg);
-  if(r?.state!=='ready')break;
-  if(native){post('repoOpen',{id:arg,editor:repoEditor().id});closePanel()}
-  else demoTool('',repoEditor().name+' · '+r.name);
+  if(r?.state!=='ready'||repoEditor(r).missing){show('repos');break}
+  if(native){post('repoOpen',{id:arg,editor:repoEditor(r).id});closePanel()}
+  else demoTool('',repoEditor(r).name+' · '+repoTitle(r));
   break
  }
  case 'pinRepo':{
   const r=desk.repos.items.find(v=>v.id===arg);
-  if(r?.state==='ready')setTicket({kind:'repo',ref:r.id,name:r.name,app:repoEditor().id,editor:repoEditor().id});
+  if(r?.state==='ready'&&!repoEditor(r).missing)setTicket({kind:'repo',ref:r.id,name:repoTitle(r),app:repoEditor(r).id,editor:repoEditor(r).id});
   break
  }
  case 'shelfClear':case 'shelfRemove':case 'shelfAdd':case 'shelfReveal':
@@ -259,9 +289,14 @@ function deskAction(action,arg,node){
 }
 document.addEventListener('change',e=>{
  if(e.target.id==='repo-editor'){
-  prefs.editor=e.target.value;
-  save();refreshDesk('repos');updatePanel('repos')
+  const r=repoItem();
+  if(r?.id===e.target.dataset.project)repoChoice(r,{editor:e.target.value})
  }
+});
+panel.addEventListener('keydown',e=>{
+ if(e.target.id!=='project-name'||e.isComposing)return;
+ if(e.key==='Enter'){e.preventDefault();panel.querySelector('[data-action=saveLabel]').click()}
+ if(e.key==='Escape'){e.preventDefault();updatePanel('repos')}
 });
 panel.addEventListener('scroll',()=>{if(state.open==='shelf')reportRects(true)},{passive:true});
 // The preview is self-contained. None of these samples is installed on Mac.
@@ -285,7 +320,7 @@ function workPreview(reset=false){
  desk.files=['构建报告.pdf','时间线.png','日志.zip'].map((name,i)=>({id:'f'+i,name,available:true}));
  desk.events={items:[{id:'sample',source:'qoder',time:Date.now()/1000}],enabled:['qoder']};
  if(reset||!prefs.workshop){
-  prefs.duo=['messages','figma'];prefs.editor='idea';prefs.repo='sample-0';prefs.mode='all';
+  prefs.duo=['messages','figma'];prefs.repoSetup={'sample-0':{editor:'idea'},'sample-1':{editor:'idea'}};prefs.repo='sample-0';prefs.mode='all';
   Object.assign(arrangement().visibility,{duo:false,messages:false,figma:false,safari:false,clock:true,weather:true,pings:false,desktops:false,shelf:true,ticket:true,repos:true});
   prefs.workshop=true
  }

@@ -215,6 +215,7 @@ final class AgentEventsTests: XCTestCase {
         let snapshot = try store.snapshot(now: now)
         XCTAssertEqual(snapshot.enabled, [.claude])
         XCTAssertEqual(snapshot.unavailable, [.qoder])
+        XCTAssertEqual(snapshot.payload["unavailable"] as? [String], ["qoder"])
         let other = try XCTUnwrap(snapshot.items.first)
         try store.dismiss(other, now: now)
         XCTAssertTrue(try store.snapshot(now: now).items.isEmpty)

@@ -166,6 +166,7 @@ function updatePanel(name){
  if(name==='folder')panel.scrollTop=panel.scrollHeight;
 }
 function show(name,anchor=plugins.has(name)?name:''){
+ if(state.open==='threads'&&name!=='threads')desk.threads={items:[],error:'',loading:false};
  stopSky();if(name==='inbox'){openReview();return}
  if(state.review)foldReview(true);
  if(name!=='switch')cancelSwitch();
@@ -185,7 +186,9 @@ function show(name,anchor=plugins.has(name)?name:''){
  setTimeout(reportRects,345);
 }
 function closeFly(){fly.hidden=true;state.fly='';$$('#bar .active').forEach(el=>el.classList.remove('active'));syncPeek();reportRects()}
-function closePanel(){if(state.open==='dials')stopDials();state.files=null;cancelSwitch();panel.hidden=true;state.open='';state.anchor='';closeFly();scheduleSlot()}
+function closePanel(){
+ if(state.open==='threads'){desk.threads={items:[],error:'',loading:false};panel.replaceChildren()}
+ if(state.open==='dials')stopDials();state.files=null;cancelSwitch();panel.hidden=true;state.open='';state.anchor='';closeFly();scheduleSlot()}
 let toastTimeout;
 function toast(message){
  const t=$('#toast');t.textContent=message;t.hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>t.hidden=true,3000)

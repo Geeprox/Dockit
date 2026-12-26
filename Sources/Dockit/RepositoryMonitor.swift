@@ -7,12 +7,16 @@ final class RepositoryMonitor {
     var publish: (([String: Any]) -> Void)?
     var report: ((String) -> Void)?
 
+    var icon: ((URL) -> String?)?
     private static let key = "localRepositoryRoots.v1"
     private static let limit = 4
     private static let editors: [(id: String, name: String, bundles: [String])] = [
         ("idea", "IntelliJ IDEA", ["com.jetbrains.intellij", "com.jetbrains.intellij.ce"]),
         ("vscode", "VS Code", ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders"]),
         ("cursor", "Cursor", ["com.todesktop.230313mzl4w4u92"]),
+        ("qoder", "Qoder", ["com.qoder.app"]),
+        ("pycharm", "PyCharm", ["com.jetbrains.pycharm", "com.jetbrains.pycharm.ce"]),
+        ("webstorm", "WebStorm", ["com.jetbrains.WebStorm"]),
         ("zed", "Zed", ["dev.zed.Zed"]),
         ("xcode", "Xcode", ["com.apple.dt.Xcode"])
     ]
@@ -90,7 +94,10 @@ final class RepositoryMonitor {
     func refresh(manual: Bool = false) {
         if manual {
             editors = Self.editors.compactMap { app in
-                application(for: app.id) == nil ? nil : ["id": app.id, "name": app.name]
+                guard let url = application(for: app.id) else { return nil }
+                var row = ["id": app.id, "name": app.name]
+                if !roots.isEmpty { row["art"] = icon?(url) }
+                return row
             }
             send()
         }

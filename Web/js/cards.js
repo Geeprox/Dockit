@@ -1,6 +1,6 @@
 'use strict';
 // Live values never enter preferences. The only persisted choices on this
-// surface are the user's layout, app keys, editor and selected project ID.
+// surface are the user's layout, app keys, project IDs, editor choices and optional short labels.
 const desks={
  duo:{name:'往返',width:142,glyph:'exchange',copy:'两款常用应用，左右固定'},
  repos:{name:'项目',width:144,glyph:'branch',copy:'看改动，直接打开项目'},
@@ -38,7 +38,30 @@ const deskImage=id=>{
 const miniArt=id=>`<span class="db-icon">${deskImage(id)}</span>`;
 const pairIDs=()=>Array.isArray(prefs.duo)&&prefs.duo.length===2?prefs.duo:[];
 const repoItem=()=>desk.repos.items.find(r=>r.id===prefs.repo)||desk.repos.items[0];
-const repoEditor=()=>desk.repos.editors.find(e=>e.id===prefs.editor)||{id:'finder',name:'访达'};
+// A Rust workspace and a web project can both be on main. Name the
+// destination first when more than one project has been granted access.
+const repoPref=r=>prefs.repoSetup?.[r?.id]||{};
+const repoName=r=>repoPref(r).label||r.name;
+function repoTitle(r){
+ const same=desk.repos.items.filter(v=>repoName(v)===repoName(r));
+ return (same.length>1?(same.indexOf(r)+1)+' · ':'')+repoName(r)
+}
+const finderEditor={id:'finder',name:'访达'};
+function repoEditor(r=repoItem()){
+ const id=repoPref(r).editor||'finder';
+ if(id==='finder')return finderEditor;
+ return desk.repos.editors.find(e=>e.id===id)||{id,name:'编辑器不可用',missing:true}
+}
+function repoChoice(r,values){
+ if(!r)return;
+ prefs.repoSetup={...prefs.repoSetup,[r.id]:{...repoPref(r),...values}};
+ save();refreshDesk('repos');updatePanel('repos');
+ if(desk.ticket?.kind==='repo'){
+   const target=desk.repos.items.find(v=>v.id===desk.ticket.ref);
+   if(target)desk.ticket.name=repoTitle(target);
+   refreshDesk('ticket')
+ }
+}
 const repoStates={unavailable:'检查本机 Git 或目录访问权限',unsupported:'暂不支持此仓库结构',timeout:'读取超时',loading:'正在检查'};
 const fileArt=f=>f.art?`<img src="${esc(f.art)}" alt="" draggable="false">`:icon('file',22);
 const deskCount=n=>n>99?'99+':String(n);
@@ -49,15 +72,23 @@ const repoMeaning=r=>!r?'添加本地 Git 仓库':r.state!=='ready'?repoStates[r
  repoFigures.filter(([k])=>r[k]).map(([k,g,label])=>label+' '+r[k]).join(' · ')||'工作区干净';
 function repoFace(r){
  const ready=r?.state==='ready',visible=ready?repoFigures.filter(([k])=>r[k]):[],conflict=ready&&!!r.conflicts;
- const marks=visible.slice(0,2).map(([k,g])=>`<i>${icon(g,13)}${deskCount(r[k])}</i>`).join('');
+ const label=!r?'Git':repoPref(r).label||desk.repos.items.length>1||!ready?repoTitle(r):r.branch||r.name;
+ const paint='commit-'+(++artSequence);
+ const capacity=visible.slice(0,2).some(([k])=>r[k]>=100)||visible.length>2&&visible.slice(0,2).every(([k])=>r[k]>9)?1:2;
+ const marks=visible.slice(0,capacity).map(([k,g])=>`<i>${icon(g,13)}${deskCount(r[k])}</i>`).join('');
  const flag=!r?'plus':!ready?r.state==='loading'?'clock':'warning':'check';
  return `<span class="db-face db-repo ${conflict?'has-conflict':''}"><span class="db-graph">
   <svg aria-hidden="true" width="41" height="54" viewBox="0 0 41 54" fill="none">
+   <defs>
+    <linearGradient id="${paint}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#45ccc2"/><stop offset=".54" stop-color="#12a697"/><stop offset="1" stop-color="#147383"/></linearGradient>
+    <radialGradient id="${paint}-led" cx=".33" cy=".18" r=".78"><stop stop-color="#fff"/><stop offset=".38" stop-color="${conflict?'#ffe4a4':'#99f7ee'}"/><stop offset="1" stop-color="${conflict?'#f39831':'#30c8ae'}"/></radialGradient>
+   </defs>
+   <path d="M10.5 8v38" stroke="#fcffff" stroke-width="5.4"/>
    <path d="M10.5 8v38" stroke="currentColor" stroke-width="3.6"/>
-   <path class="db-route" d="M10.5 44c0-19 20-8 20-27v-6" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/>
-   <g fill="#fbffff" stroke="currentColor" stroke-width="3.3"><circle cx="10.5" cy="8" r="5.1"/><circle cx="10.5" cy="45" r="5.1"/><circle class="db-gem" cx="30.5" cy="11" r="5.4"/></g>
-  </svg></span><span class="db-counts"><span dir="auto">${esc(ready?r.branch||r.name:r?.name||'Git')}</span>
-  <span>${marks||icon(flag,19)}${visible.length>2?'<b>···</b>':''}</span></span></span>`
+   <path class="db-route" d="M10.5 44c0-19 20-8 20-27v-6" stroke="url(#${paint})" stroke-width="3.6" stroke-linecap="round"/>
+   <g fill="#fbffff" stroke="currentColor" stroke-width="3.2"><circle cx="10.5" cy="8" r="5.1"/><circle cx="10.5" cy="45" r="5.1"/><circle cx="30.5" cy="11" r="5.7" stroke-width="1.5" fill="url(#${paint}-led)" stroke="${conflict?'#cc750f':'#159783'}"/></g>
+  </svg></span><span class="db-counts"><span dir="auto">${esc(label)}</span>
+  <span>${marks||icon(flag,19)}${visible.length>capacity?'<b>···</b>':''}</span></span></span>`
 }
 function duoFace(){
  const [a,b]=pairIDs();
@@ -81,10 +112,13 @@ function ticketAge(){
 }
 function ticketFace(){
  const t=desk.ticket,age=ticketAge();
- return `<span class="db-face db-ticket ${t?.expired?'expired':age==='到时'?'due':''}"><span class="db-stub">${t?miniArt(t.app):icon('marker',28)}</span><span class="db-perf"></span><span class="db-return">${icon(t?.expired?'x':t?'back':'plus',19)}<span>${esc(age)}</span></span></span>`
+ return `<span class="db-face db-ticket ${t?.expired?'expired':age==='到时'?'due':''}"><span class="db-stub">${t?miniArt(t.app):icon('marker',28)}${!t?.expired?`<i>${icon(t?'back':'plus',14)}</i>`:''}</span><span class="db-perf"></span><span class="db-return">${icon(t?.expired?'x':t?'clock':'more',17)}<span>${esc(age)}</span></span></span>`
 }
 function pingFace(){
  const n=desk.events.items.length;
+ const source=desk.events.items[0]?.source??(desk.events.enabled.length===1?desk.events.enabled[0]:'');
+ const app=prefs.hosts?.[source];
+ if(app)return `<span class="db-face db-chime hosted${n?' listening':''}">${miniArt(app)}<span class="db-led"></span>${n?`<span class="db-num">${deskCount(n)}</span>`:''}</span>`;
  return `<span class="db-face db-chime ${n?'listening':''}"><span class="db-inset"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="db-led"></span>${n?`<span class="db-num">${deskCount(n)}</span>`:''}</span>`
 }
 function desktopFace(){
@@ -94,13 +128,27 @@ function desktopFace(){
 function deskFace(id){
  return ({duo:duoFace,repos:()=>repoFace(repoItem()),shelf:shelfFace,ticket:ticketFace,pings:pingFace,desktops:desktopFace})[id]()
 }
+function deskTip(id,el){
+ const target=el?.querySelector('.db-hit:hover,.db-hit:focus-visible');
+ if(target?.dataset.action==='open'&&id==='ticket'&&desk.ticket&&!desk.ticket.expired)return '改签或设置倒计时';
+ if(target&&target.dataset.action!=='open')return target.getAttribute('aria-label');
+ return deskDescription(id)
+}
+dock.addEventListener('pointerover',e=>{
+ if(!glance||!desks[glance]||!e.target.closest('.db-hit')||$('#tip').hidden)return;
+ const el=e.target.closest('.db-item');
+ if(el?.dataset.id!==glance)return;
+ const tip=$('#tip'),r=el.getBoundingClientRect();
+ tip.textContent=deskTip(glance,el);
+ tip.style.left=clamped(r.x+r.width/2,tip.offsetWidth/2+6,innerWidth-tip.offsetWidth/2-6)+'px'
+});
 function deskDescription(id){
  const r=repoItem(),t=desk.ticket,[a,b]=pairIDs();
  switch(id){
  case 'duo':return a&&b?deskName(a)+'  ⇄  '+deskName(b)+' · 点中间修改':'选择两款常用应用';
  case 'repos':{
   const others=desk.repos.items.filter(v=>v!==r&&v.state==='ready'&&v.conflicts>0);
-  return (r?r.name+' · ':'')+repoMeaning(r)+(others.length?' · 另有 '+others.length+' 个项目冲突':'')
+  return (r?repoTitle(r)+' · '+(r.branch?r.branch+' · ':''):'')+repoMeaning(r)+(others.length?' · 另有 '+others.length+' 个项目冲突':'')
  }
  case 'shelf':return desk.files.length?'暂存了 '+desk.files.length+' 项 · 点开拖走':'把文件拖到这里，或点开选取';
  case 'ticket':return t?(t.expired?'已失效 · ':'回到 ')+t.name:'点左边记录前台应用，右边选标签或任务';
@@ -118,15 +166,19 @@ function deskControls(id){
   const [a,b]=pairIDs();
   return hit('tool','打开 '+deskName(a),a)+open+hit('tool','打开 '+deskName(b),b)
  }
+ if(id==='pings'&&desk.events.items.length===1){
+  const event=desk.events.items[0],host=prefs.hosts?.[event.source];
+  if(host)return hit('openAgent','回到 '+deskName(host),event.id,'wide')+open
+ }
  if(id==='desktops')return hit('quickSpace','上一个桌面',-1)+hit('quickSpace','下一个桌面',1);
  if(id==='ticket'){
   const t=desk.ticket;
   if(t?.expired)return open;
   return hit(t?'resumeTicket':'rememberFront',t?'回到 '+t.name:'记录当前前台应用',t?.id||'','wide')+open
  }
- if(id==='repos'&&repoItem()?.state==='ready'){
+ if(id==='repos'&&repoItem()?.state==='ready'&&!repoEditor().missing){
   const r=repoItem();
-  return hit('repoQuick','用'+repoEditor().name+'打开 '+r.name,r.id,'graph')+open
+  return hit('repoQuick','用'+repoEditor().name+'打开 '+repoTitle(r),r.id,'graph')+open
  }
  return open
 }
@@ -142,7 +194,7 @@ function refreshDesk(id,animate=false){
  if(area.innerHTML!==test.innerHTML){
   if(receivingLive&&(interacting(el)||state.drag)){
    held.faces.add(id);
-   if(id==='repos'&&repoItem()?.state!=='ready')area.querySelector('.graph')?.setAttribute('disabled','');
+   if(id==='repos'&&(repoItem()?.state!=='ready'||repoEditor().missing))area.querySelector('.graph')?.setAttribute('disabled','');
    if(id==='ticket'&&desk.ticket?.expired)area.querySelector('.wide')?.setAttribute('disabled','');
    return
   }
@@ -152,8 +204,10 @@ function refreshDesk(id,animate=false){
  }
  face.innerHTML=deskFace(id);
  describeTile(el,id);
- if(glance===id)$('#tip').textContent=deskDescription(id);
+ if(glance===id)$('#tip').textContent=deskTip(id,el);
  if(animate&&!reduce()){
+  const route=face.querySelector('.db-route');
+  if(route)route.animate([{strokeDasharray:'0 60'},{strokeDasharray:'60 60'}],{duration:460,easing:'cubic-bezier(.22,.7,.3,1)'});
   const moving=face.querySelector('.db-papers,.db-icon,.db-counts,.db-inset,.db-led');
   moving?.animate([{translate:'0 4px',opacity:.45},{translate:'0 -0.6px',opacity:1,offset:.72},{translate:'0 0'}],{duration:345,easing:'cubic-bezier(.22,.7,.3,1)'})
  }

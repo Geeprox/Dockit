@@ -19,6 +19,7 @@ final class Workbench {
         self.apps = apps
         let report: (String) -> Void = { [weak surface] in surface?.send("toast", ["text": $0]) }
         repos.publish = { [weak surface] in surface?.send("repositories", $0) }
+        repos.icon = { [weak tools] url in tools?.icon(url) }
         repos.report = report
         agents.publish = { [weak surface] in surface?.send("agentEvents", $0) }
         agents.report = report
@@ -62,16 +63,16 @@ final class Workbench {
 
     /// An app-level bookmark is bound to one running instance, never just a
     /// display name or PID. A quit and relaunch must not revive the old ticket.
-    private func rememberFrontmost() {
-        guard let app = NSWorkspace.shared.frontmostApplication,
+    func remember(_ candidate: NSRunningApplication?, automatic: Bool = false) {
+        guard let app = candidate, !app.isTerminated,
               app.activationPolicy == .regular, app.processIdentifier != getpid(),
               let bundle = app.bundleIdentifier, let name = app.localizedName else {
-            toast("没有可记录的前台应用。")
+            if !automatic { toast("没有可记录的前台应用。") }
             return
         }
         let id = UUID().uuidString
         bookmark = (id, app)
-        surface.send("bookmark", ["id": id, "app": Applications.key(for: bundle), "name": name])
+        surface.send("bookmark", ["id": id, "app": Applications.key(for: bundle), "name": name, "automatic": automatic])
     }
 
     func handle(_ action: String, _ obj: [String: Any], downloads: [URL]) {
@@ -129,7 +130,7 @@ final class Workbench {
         case "agentSetup": agents.setup(source: source)
         case "agentDisable": agents.disable(source: source)
         case "agentDismiss": agents.dismiss(id: id)
-        case "rememberApp": rememberFrontmost()
+        case "rememberApp": remember(NSWorkspace.shared.frontmostApplication)
         case "forgetApp": bookmark = nil
         case "resumeApp":
             guard let point = bookmark, point.id == id, !point.app.isTerminated else {

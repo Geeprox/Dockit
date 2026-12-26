@@ -58,7 +58,10 @@
 .db-stats>span{font-size:11px;color:var(--db-muted)}
 .db-stats b{display:block;font-size:17px;font-weight:580}
 .db-upstream{color:var(--db-muted);font-size:12px;text-align:center;margin-top:8px}
-.db-opener{justify-content:space-between;gap:10px;margin-top:12px}
+.db-opener{justify-content:space-between;gap:8px;margin-top:12px}
+.db-opener select,.db-opener input{min-width:0;flex:1}
+.db-opener input{height:34px;border-radius:9px;color:var(--db-ink);font-size:13px;border:1px solid var(--db-edge);background:var(--db-paper);padding:0 10px}
+.db-opener button.btn{white-space:nowrap}
 #panel #repo-editor{flex:1;min-width:0;font-size:13px;min-height:34px;border:1px solid var(--db-edge);background-color:var(--db-paper);color:var(--db-ink)}
 .db-drop{width:100%;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:520;font-size:13px;min-height:62px;border:1.5px dashed #91afe0;border-radius:14px;background:var(--db-well);color:var(--db-accent)}
 .db-drop:hover,.db-drop:focus-visible{background:var(--db-focus)}
