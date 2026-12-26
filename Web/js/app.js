@@ -289,7 +289,7 @@ window.addEventListener('resize',()=>{
 setInterval(()=>{
  updateTime();
  const now=Date.now();
- ticketCheck();
+ passiveUpdate(ticketCheck);
  if(state.snooze.length)wakeReminders(now);
  if(routeNotices(now))refreshInbox();
  for(const t of rowsFor('now')){
@@ -320,7 +320,7 @@ if(native)post('ready');else{
  syncPeek(true);
  const previewRoute=()=>{
   const route=location.hash.slice(1);
-  if(!route||route==='work'||route==='cards'||desks[route]){workPreview();if(route==='cards'||desks[route])show(route==='cards'?'library':route)}
+  if(!route||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview();if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
   else if(route==='dials')show('dials');
   else if(['quiet','rush','focus','test'].includes(route))arbDemo(route);
   else if(route==='spaces')show('spaces');

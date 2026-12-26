@@ -185,8 +185,25 @@ def exercise(page):
     send('recentThreads',reply)
     assert PRIVATE not in find('#panel').inner_text()
     act('threadNames').click()
-    send('recentThreads',reply)
+    extra=[dict(id=f'019aacc1-c9d4-7c08-9991-{i:012d}',time=1800000000-i,title='Test work '+str(i)) for i in range(1,24)]
+    send('recentThreads',{**reply,'items':reply['items']+extra})
+    search=find('#thread-filter')
+    expect(search).to_be_visible()
+    y=search.bounding_box()['y']
+    search.fill('private')
+    expect(find('.db-history .db-row:visible')).to_have_count(1)
+    send('sample',signal([dict(id=THREAD,title='Live task',waiting=True)]))
+    expect(find('[data-thread-status="'+THREAD+'"]')).to_have_text('待确认')
+    expect(search).to_have_value('private')
+    search.fill('XYZ-no-result')
+    expect(find('#no-thread')).to_be_visible()
+    assert search.bounding_box()['y']==y
+    search.press('Escape')
+    expect(find('.db-history .db-row:visible')).to_have_count(24)
+    search.fill(THREAD[-6:])
+    expect(find('.db-history .db-row:visible')).to_have_count(1)
     act('pinThread',THREAD).click()
+    assert page.evaluate('desk.ticket.name')==PRIVATE
     assert last('pinThread')['id']==THREAD
     send('sample',signal([]))
     assert not page.evaluate('desk.ticket.expired')
@@ -230,6 +247,45 @@ def exercise(page):
     print('PASS permission events stay passive, unambiguous scrolling, private fields excluded from preferences')
 
 
+def on_device_fit(page):
+    find=page.locator
+    send=lambda name,data: page.evaluate('([k,v])=>dockitReceive(k,v)', [name,data])
+    send('ready',dict(prefs=dict(motion=False),hasKey=False))
+    send('show',dict(name='library'))
+    assert page.evaluate("!outputs.some(m=>m.action==='catalog')")
+    find('[data-arg=matches]').click()
+    assert page.evaluate("outputs.filter(m=>m.action==='catalog').length===1")
+    send('localTools',dict(apps=[],art={}))
+    expect(find('#panel')).to_contain_text('暂时没找到')
+    find('[data-arg=matches]').click()
+    tools=[dict(id='codex',name='Codex',category='开发',running=True,pinned=True),
+           dict(id='other.editor',editor='qoder',name='Qoder',category='开发',running=True,pinned=False),
+           dict(id='run.chat',name=PRIVATE,category='协作',running=True,pinned=False)]
+    send('localTools',dict(apps=tools,art={}))
+    expect(find('.db-match')).to_have_count(5)
+    expect(find('[data-action=fitPair]')).to_contain_text('都在运行')
+    expect(find('[data-action=fitCard][data-arg=pings]')).to_contain_text('需手动配置')
+    assert page.evaluate("!outputs.some(m=>['repoAdd','pairing','agentSetup','prefs','pinTools','connect'].includes(m.action))")
+    assert find('img[src=untrusted]').count()==0
+    find('[data-action=fitCard][data-arg=ticket]').click()
+    assert page.evaluate("!!nodeFor('ticket')&&!prefs.codex&&!prefs.ai")
+    send('show',dict(name='matches'))
+    send('pairs',dict(enabled=True,current='codex',previous='run.chat',names={},
+                       suggestions=[dict(a='run.chat',b='codex',count=6)]))
+    send('localTools',dict(apps=tools,art={}))
+    expect(find('[data-action=fitPair]')).to_contain_text('切换 6 次')
+    find('[data-action=fitPair]').click()
+    assert page.evaluate("pairIDs().join(',')==='run.chat,codex'")
+    send('show',dict(name='matches'))
+    send('localTools',dict(apps=tools,art={}))
+    expect(find('[data-action=fitPair]')).to_have_count(0)
+    for width in (320, 390, 800, 1366):
+        page.set_viewport_size(dict(width=width,height=640))
+        assert page.evaluate("panel.scrollWidth<=panel.clientWidth+1"),width
+    assert not page.evaluate("text=>outputs.some(m=>m.action==='prefs'&&JSON.stringify(m).includes(text))", PRIVATE)
+    print('PASS app recipes require deliberate matching, separate consent and explicit pinning')
+
+
 def preview(page):
     page.goto(page.url.split('#')[0]+'#cards')
     expect(page.locator('.db-entry')).to_have_count(6)
@@ -251,6 +307,19 @@ def preview(page):
             assert page.evaluate("panel.scrollWidth<=panel.clientWidth+1"),(width,key)
         page.evaluate("closePanel()")
     print('PASS gallery and six expanded cards at eight viewport widths')
+    page.evaluate("show('ticket')")
+    expect(page.locator('#panel [data-action=pinTab][data-arg=\"5\"]')).to_have_count(0)
+    page.locator('#panel [data-arg=threads]').click()
+    page.locator('#thread-filter').fill('已结束')
+    page.locator('#panel [data-action=pinThread][data-arg=demo-done]').click()
+    assert page.evaluate("desk.ticket.ref==='demo-done'")
+    page.evaluate("show('ticket')")
+    page.locator('#panel [data-action=ticketTimer][data-arg=\"10\"]').click()
+    due=page.evaluate('desk.ticket.due')
+    page.locator('#panel [data-arg=threads]').click()
+    page.locator('#panel [data-action=pinThread][data-arg=demo-done]').click()
+    assert page.evaluate('desk.ticket.due')==due
+    print('PASS search, resume, duplicate pin and existing timer')
 
 
 if __name__ == '__main__':
@@ -261,6 +330,7 @@ if __name__ == '__main__':
             page=new_page(browser,url,True)
             page.set_viewport_size(dict(width=1780,height=640))
             exercise(page)
+            on_device_fit(new_page(browser,url,True))
         finally:
             browser.close()
             if errors:

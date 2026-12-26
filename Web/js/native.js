@@ -112,7 +112,7 @@ function receiveNative(type,data){
    const danger=state.top.find(p=>state.hot.includes(p.id));
    if(prefs.showHeat&&danger&&!wasHot.includes(danger.id)&&!nodeFor(danger.id))toast(danger.name+' 持续占用较高资源');
    syncLocalNotices();
-   if(usageChanged){ticketCheck();updatePanel('connections');updatePanel('codex');updatePanel('task');updatePanel('ticket')}
+   if(usageChanged){updateThreadBadges();ticketCheck();updatePanel('connections');updatePanel('codex');updatePanel('task');updatePanel('ticket')}
    updatePanel('system');updatePanel('external');break
  }
  case 'show':show(data.name);break;

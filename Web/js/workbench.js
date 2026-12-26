@@ -14,8 +14,53 @@ function libraryCard(){
    <div>${act('open',meta.name,id,'db-link')}${deskIcon('libraryToggle',on?'check':'plus',(on?'移除':'添加')+meta.name,id)}</div>
    <p>${meta.copy}</p></section>`
  }).join('');
- return head('卡片库',`<span class="db-mode">${modes[prefs.mode][0]}模式</span>`)+
+ return head('卡片库',`<span class="db-mode">${modes[prefs.mode][0]}模式</span>`+act('open',icon('widgets',14)+(native?'匹配本机应用':'应用搭配'),'matches','db-match-link'))+
  `<div class="db-grid">${entries}</div><div class="db-footer">${act('open','排列与显示'+icon('right',13),'plugins','db-text')}${native?act('open','应用连接'+icon('right',13),'connections','db-text'):act('workDemo','恢复演示','','db-text')}</div>`
+}
+// Deliberate capability lookup. Installation enables a recipe. Only an
+// actual, opt-in transition count may be presented as a usage preference.
+function matchesCard(){
+ const header=head('应用搭配',deskIcon('open','refresh','重新匹配','matches',!desk.matchLoaded),deskIcon('open','left','返回卡片库','library'));
+ if(!desk.matchLoaded)return header+note('正在查找可搭配的本机应用…');
+ const rank=a=>(a.running?2:0)+(a.pinned?1:0);
+ const apps=desk.catalog.slice().sort((a,b)=>rank(b)-rank(a));
+ const named=id=>apps.find(a=>a.id===id);
+ const editor=apps.find(a=>a.editor),codex=named('codex'),chrome=named('chrome');
+ const chat=apps.find(a=>a.category==='协作'),design=apps.find(a=>a.category==='设计');
+ const qoder=apps.find(a=>a.editor==='qoder'),rows=[];
+ function entry(id,sources,label,detail,fix=false){
+  const on=enabled(plugins.get(id));
+  const marks=sources.map(a=>miniArt(a.id)).join('');
+  const action=fix?`data-action="fitPair" data-arg="${esc(sources[0].id)}" data-second="${esc(sources[1].id)}"`:`data-action="fitCard" data-arg="${id}"`;
+  return `<button class="db-match" ${action}><span class="db-marks">${marks}</span><span><strong>${esc(label)}</strong><small>${esc(detail)}</small></span><b>${fix?'固定':on?'设置':'添加'}</b></button>`
+ }
+ const trend=desk.pairs.enabled&&desk.pairs.suggestions.find(s=>named(s.a)&&named(s.b));
+ const both=([a,b])=>a&&b&&a.running&&b.running&&a.id!==b.id;
+ const pair=trend?[named(trend.a),named(trend.b)]:[[editor,codex],[editor,chrome],[design,chat],[editor,chat],[codex,chrome]].find(both);
+ if(pair&&!pairIDs().length){
+  rows.push(entry('duo',pair,deskName(pair[0].id)+' ⇄ '+deskName(pair[1].id),
+   trend?'近 30 分钟内共切换 '+trend.count+' 次':'两款应用都在运行，可固定在左右两侧',true))
+ }
+ const target=codex||chrome;
+ if(codex&&chrome){
+  const hasCodex=prefs.codex||!native,hasTab=!!state.tabs?.length;
+  const hint=hasCodex&&hasTab?'从最近会话或已关注的标签留一个入口':
+    hasCodex?'可选最近会话。标签需另接 Chrome 扩展':
+    hasTab?'可选已关注标签。会话需另接本机 Codex':'连接 Codex 或 Chrome 后可选会话或标签';
+  rows.push(entry('ticket',[codex,chrome],'Codex 与 Chrome · 回程签',hint))
+ }else if(target){
+  const isCodex=target===codex;
+  const connected=isCodex?(prefs.codex||!native):state.tabs?.length;
+  const line=isCodex?(connected?'从最近会话选一条留在 Dock':'连接本机 Codex 后可选最近会话'):(connected?'从已关注的标签里保留一个入口':'安装扩展并选中标签后可留签');
+  rows.push(entry('ticket',[target],target.name+' · 回程签',line))
+ }
+ if(editor)rows.push(entry('repos',[editor],editor.name+' · 项目','选一个本机 Git 仓库，查看改动并直接打开'));
+ if(qoder)rows.push(entry('pings',[qoder],'Qoder · 许可提示','需手动配置 hooks，收到提示时亮灯'));
+ const receiver=chat||design;
+ if(receiver)rows.push(entry('shelf',[receiver],receiver.name+' · 暂存夹','攒齐日志和截图，再手动拖到目标窗口'));
+ if(!rows.length)return header+note('暂时没找到能直接搭配的应用。仍可从访达选择两款应用。')+act('open','选择两款应用','duo','btn full');
+ return header+rows.join('')+
+  note(native?'在本机匹配常见、运行中和固定的应用。添加卡片不会开启数据连接，固定往返会保存所选组合。':'此处用示例应用。Mac 版在本机匹配，连接需另行开启。')
 }
 function appList(){
  const picked=desk.edit==='duo'?desk.draft:[prefs.hosts?.[desk.edit]];
@@ -104,17 +149,21 @@ function shelfCard(){
   note('只在本次运行保留引用。点文件名在访达中显示，移除不会删除原文件。')
 }
 function sourcesCard(){
- const t=desk.ticket,tabs=state.tabs||[],tasks=state.codex.tasks||[];
+ const t=desk.ticket;
+ const tabs=(state.tabs||[]).filter(v=>t?.kind!=='tab'||t.expired||t.ref!==v.id).sort((a,b)=>Number(!!b.active)-Number(!!a.active));
+ const tasks=(state.codex.tasks||[]).filter(v=>v.id&&(t?.kind!=='thread'||t.expired||t.ref!==v.id)).sort((a,b)=>Number(!!b.waiting)-Number(!!a.waiting));
  const source=(action,ref,id,name)=>act(action,miniArt(id)+'<span dir="auto">'+esc(name)+'</span>'+icon('marker',16),ref,'db-source');
  const current=t?`<div class="db-now">${miniArt(t.app)}<span><strong dir="auto">${esc(t.name)}</strong><small>${t.expired?'原目标已变化，请重新选择':t.kind==='app'?'返回应用':'返回'+({thread:'会话',tab:'标签页',repo:'项目'})[t.kind]}</small></span>${deskIcon('clearTicket','x','移除回程签')}</div>`+
  (!t.expired?`<div class="db-footer">${[0,10,25].map(n=>act('ticketTimer',n?n+' 分钟':'不计时',n,'db-chip'+((t.minutes||0)===n?' selected':''))).join('')}${act('resumeTicket','返回'+icon('back',14),t.id,'btn primary')}</div>`:''):'';
  return deskHeader('ticket')+current+
   act('rememberFront',icon('marker',15)+(t?'改为当前前台应用':'记录前台应用'),'',t?'btn full':'btn primary full')+
+  threadLink()+
   ((tabs.length||tasks.length)?sub('或选择已连接的目标')+
-   tabs.map(tab=>source('pinTab',tab.id,'chrome',tab.title)).join('')+
-   tasks.filter(task=>task.id).map(task=>source('pinThread',task.id,'codex',task.title)).join(''):
-   (native?go('open','连接 Chrome 或 Codex','widgets','connections'):''))+
-  threadLink()+(native?toggle('toggle','接手成功时自动留位',!!prefs.keepReturn,'keepReturn'):'')+note('点左边返回，点右边改签。自动留位只用空签，保留原应用，不指定窗口。计时结束只改变卡面，退出后清除。')
+   '<div class="db-sources">'+tasks.map(task=>source('pinThread',task.id,'codex',task.title)).join('')+
+   tabs.map(tab=>source('pinTab',tab.id,'chrome',tab.title)).join('')+'</div>':
+   (native&&!prefs.codex&&!state.tabs?.length?go('open','连接 Chrome 或 Codex','widgets','connections'):''))+
+  (native?toggle('toggle','接手成功时自动留位',!!prefs.keepReturn,'keepReturn'):'')+
+  note('左边返回，右边改签。计时到点只改变卡面，退出后清除。'+(native?'自动留位只用空签，保留原应用，不指定窗口。':''))
 }
 function agentPanel(){
  const body=Object.entries(desk.types).map(([source,label])=>{
@@ -162,15 +211,48 @@ function forgetThreadNames(){
   refreshDesk('ticket');updatePanel('ticket')
  }
 }
+function recentRows(){
+ if(native)return desk.threads.items;
+ const sample=state.codex.tasks.concat([{title:'测试工具 · 已结束',id:'demo-done'}]);
+ return sample.map((t,i)=>({...t,id:t.id||'demo-'+i,time:Date.now()/1000-([120,360,33600][i]||i*600)}))
+}
+// A history hit only has a status if it also has a matching live signal.
+// Keep row geometry and the user's search string untouched during updates.
+function updateThreadBadges(){
+ if(state.open!=='threads')return;
+ for(const badge of panel.querySelectorAll('[data-thread-status]')){
+  const task=state.codex.tasks.find(t=>t.id===badge.dataset.threadStatus);
+  badge.textContent=task?(task.waiting?'待确认':'运行中'):'';
+  badge.classList.toggle('waiting',!!task?.waiting)
+ }
+}
+function filterThreads(q){
+ const query=q.trim().toLocaleLowerCase();
+ const list=panel.querySelector('.db-history');
+ list.style.height=list.offsetHeight+'px';
+ let shown=0;
+ for(const row of panel.querySelectorAll('.db-history .db-row')){
+   const title=row.querySelector('strong').textContent;
+   const time=row.querySelector('small').textContent;
+   const code=row.querySelector('[data-action=openThread]').dataset.arg.slice(-6);
+   row.hidden=![title,time,code].some(v=>v.toLocaleLowerCase().includes(query));
+   if(!row.hidden)shown++
+ }
+ $('.db-history').scrollTop=0;
+ $('#no-thread').hidden=!!shown
+}
 function threadsCard(){
- const headRow=head('最近会话',deskIcon('refreshThreads','refresh','刷新','',desk.threads.loading),deskIcon('open','left','返回 Codex','codex'));
+ const back=desk.historyFrom==='ticket'?'ticket':'codex';
+ const headRow=head('最近会话',deskIcon('refreshThreads','refresh','刷新','',desk.threads.loading),deskIcon('open','left','返回'+(back==='ticket'?'回程签':' Codex'),back));
  if(native&&!prefs.codex)return headRow+go('open','连接本机 Codex','code','codex');
- const {items,loading,error}=native?desk.threads:{items:state.codex.tasks.concat([{title:'测试工具 · 已结束',id:'demo-done'}]).map((t,i)=>({...t,time:Date.now()/1000-[120,360,33600][i]}))};
+ const items=recentRows(),{loading,error}=desk.threads;
  const row=t=>`<div class="db-row">
-  ${act('openThread',icon('open',15)+`<span title="${esc(t.title)}"><strong dir="auto">${esc(t.title)}</strong><small>${esc(recentStamp(t.time))}</small></span>`,t.id,'db-row-main')}
+  ${act('openThread',icon('open',15)+`<span title="${esc(t.title)}"><strong dir="auto">${esc(t.title)}</strong><small>${esc(recentStamp(t.time))}</small></span><em data-thread-status="${esc(t.id)}"></em>`,t.id,'db-row-main')}
   ${deskIcon('pinThread','marker','留一张回程签',t.id)}
  </div>`;
- return headRow+(loading?note('正在查询本机索引…'):error?note(error):items.length?`<div class="db-history">${items.map(row).join('')}</div>`:note('没有最近会话。'))+
+ const hint=native&&!prefs.threadNames?'按时间或编号查找':'按名称、时间或编号查找';
+ const search=items.length>1?`<input id="thread-filter" type="search" placeholder="${hint}" aria-label="${hint}" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="100">`:'';
+ return headRow+(loading?note('正在查询本机索引…'):error?note(error):items.length?search+`<div class="db-history">${items.map(row).join('')}<p id="no-thread" class="note" hidden>没有匹配的会话</p></div>`:note('没有最近会话。'))+
  (native?toggle('threadNames','在本机显示会话名称',prefs.threadNames):'')+
- note('按最近更新时间排序，包含已结束的会话。点会话返回，点书签留在 Dock 中。')
+ note('最近更新的 24 条未归档会话。点标题返回，点书签留在 Dock 中。')
 }

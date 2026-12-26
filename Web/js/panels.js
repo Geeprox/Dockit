@@ -95,6 +95,7 @@ function aiCard(){
 function cardHTML(name){
  if(desks[name]||name==='library'||name==='pickTool')return workbenchCard(name);
  switch(name){
+  case 'matches':return matchesCard();
   case 'threads':return threadsCard();
   case 'connections':return connectionsCard();
   case 'codex':return codexCard();
@@ -159,6 +160,7 @@ function updatePanel(name){
  held.panel='';
  const y=panel.scrollTop;panel.innerHTML=cardHTML(name);panel.scrollTop=y;
  if(name==='connections'||name==='ticket')markTabButtons();
+ if(name==='threads')updateThreadBadges();
  if(name==='spaces')paintSpace();
  if(name==='clock')tickDials();
  if(name==='dials'&&!native)presentDials();
@@ -166,6 +168,8 @@ function updatePanel(name){
  if(name==='folder')panel.scrollTop=panel.scrollHeight;
 }
 function show(name,anchor=plugins.has(name)?name:''){
+ if(name==='matches')desk.matchLoaded=!native;
+ if(name==='threads'&&state.open!=='threads')desk.historyFrom=state.open;
  if(state.open==='threads'&&name!=='threads')desk.threads={items:[],error:'',loading:false};
  stopSky();if(name==='inbox'){openReview();return}
  if(state.review)foldReview(true);

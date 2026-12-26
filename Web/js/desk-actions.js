@@ -2,7 +2,7 @@
 function deskRequest(name){
  if(!native)return;
  if(name==='threads'&&prefs.codex)requestThreads();
- if(name==='duo'||name==='pickTool'&&!desk.loaded)post('catalog');
+ if(name==='duo'||name==='matches'||name==='pickTool'&&!desk.loaded)post('catalog');
  if(name==='shelf')post('shelfSend');
  if(name==='repos')post('repoRefresh')
 }
@@ -10,10 +10,10 @@ function updateDeskPanel(name){
  if(state.open!=='library'&&state.open!==name)return;
  const row=document.activeElement;
  const key=panel.contains(row)?[row.dataset.action,row.dataset.arg]:null;
- const scroll=[...panel.querySelectorAll('.db-apps,.db-filter,.db-list')].map(el=>[el.scrollLeft,el.scrollTop]);
+ const scroll=[...panel.querySelectorAll('.db-apps,.db-filter,.db-list,.db-sources')].map(el=>[el.scrollLeft,el.scrollTop]);
  updatePanel(state.open);
  if(key&&key[0])Array.from(panel.querySelectorAll('button')).find(b=>b.dataset.action===key[0]&&b.dataset.arg===key[1])?.focus({preventScroll:true});
- panel.querySelectorAll('.db-apps,.db-filter,.db-list').forEach((el,i)=>{if(scroll[i])el.scrollTo(...scroll[i])})
+ panel.querySelectorAll('.db-apps,.db-filter,.db-list,.db-sources').forEach((el,i)=>{if(scroll[i])el.scrollTo(...scroll[i])})
 }
 function deskReceive(type,data){
  switch(type){
@@ -28,8 +28,8 @@ function deskReceive(type,data){
   }
   break;
  case 'localTools':
-  desk.catalog=data.apps;desk.loaded=true;Object.assign(desk.images,data.art);
-  updateDeskPanel(state.open==='pickTool'?'pickTool':'duo');break;
+  desk.catalog=data.apps;desk.loaded=true;desk.matchLoaded=true;Object.assign(desk.images,data.art);
+  updateDeskPanel(['matches','pickTool'].includes(state.open)?state.open:'duo');break;
  case 'chosenTool':
   if(!desk.catalog.some(v=>v.id===data.id))desk.catalog.unshift(data);
   if(data.art)desk.images[data.id]=data.art;
@@ -92,6 +92,13 @@ function setPair(a,b){
  if(state.open==='pickTool')show('duo');else updateDeskPanel('duo')
 }
 function setTicket(target){
+ const prior=desk.ticket;
+ if(prior&&!prior.expired&&target.kind!=='app'&&target.kind===prior.kind&&target.ref===prior.ref&&
+    target.editor===prior.editor&&target.connection===prior.connection&&
+    (target.kind!=='tab'||target.name===prior.name)){
+  if(target.kind==='thread'){prior.name=target.name;refreshDesk('ticket')}
+  installDesk('ticket');closePanel();toast('已在回程签中，保留原计时。');return
+ }
  if(target.kind!=='app'&&native)post('forgetApp');
  if(native&&(target.kind==='thread'||desk.ticket?.kind==='thread'))post('pinThread',{id:target.kind==='thread'?target.ref:null});
  desk.ticket={id:crypto.randomUUID(),since:Date.now(),expired:false,...target};
@@ -149,6 +156,15 @@ function demoFile(name){
 }
 function deskAction(action,arg,node){
  switch(action){
+ case 'fitCard':{
+  if(!desks[arg])break;
+  installDesk(arg);show(arg);break
+ }
+ case 'fitPair':{
+  const ids=[arg,node.dataset.second];
+  if(pairIDs().length||ids.some(id=>!desk.catalog.some(app=>app.id===id))){show('duo');break}
+  setPair(...ids);show('duo');break
+ }
  case 'libraryToggle':{
   if(!desks[arg])break;
   const on=enabled(plugins.get(arg));
@@ -253,7 +269,7 @@ function deskAction(action,arg,node){
   break
  }
  case 'pinThread':{
-  const t=state.codex.tasks.find(v=>v.id===arg)||desk.threads.items.find(v=>v.id===arg);
+  const t=(state.open==='threads'?recentRows():state.codex.tasks).find(v=>v.id===arg);
   if(t)setTicket({kind:'thread',ref:t.id,app:'codex',name:t.title});
   break
  }
@@ -293,8 +309,13 @@ document.addEventListener('change',e=>{
   if(r?.id===e.target.dataset.project)repoChoice(r,{editor:e.target.value})
  }
 });
+panel.addEventListener('input',e=>{if(e.target.id==='thread-filter')filterThreads(e.target.value)});
 panel.addEventListener('keydown',e=>{
- if(e.target.id!=='project-name'||e.isComposing)return;
+ if(e.isComposing)return;
+ if(e.target.id==='thread-filter'&&e.key==='Escape'&&e.target.value){
+  e.preventDefault();e.target.value='';filterThreads('');return
+ }
+ if(e.target.id!=='project-name')return;
  if(e.key==='Enter'){e.preventDefault();panel.querySelector('[data-action=saveLabel]').click()}
  if(e.key==='Escape'){e.preventDefault();updatePanel('repos')}
 });
@@ -313,7 +334,7 @@ function workPreview(reset=false){
  state.connection='preview';
  state.codex.tasks.forEach((t,i)=>{t.id='demo-'+i});
  desk.catalog=['messages','figma','chrome','idea','codex','safari','finder'].map((id,i)=>({
-   id,name:names(id),category:['协作','设计','浏览器','开发','开发','浏览器','文件'][i],running:i<5,pinned:i<3
+   id,name:names(id),editor:id==='idea'?'idea':null,category:['协作','设计','浏览器','开发','开发','浏览器','文件'][i],running:i<5,pinned:i<3
  }));
  desk.loaded=true;
  desk.repos={items:sampleRepos().slice(0,2),editors:[{id:'idea',name:'IntelliJ IDEA'}]};

@@ -1,12 +1,23 @@
 # 哪些事值得在 Dock 里看一眼
 
-最值得先试的是三件事。查完资料能回到刚才的仓库，助手发出许可提示时知道该看哪一边，构建失败时能直接打开出错的位置。三者共用一个临时展开位，平时保留原来的应用图标。
+当程序能继续工作时，让结果留在图标里。用户需要决定时，给出能核实的来源和明确的返回动作。下面区分已交付的功能与值得继续试验的落点。
 
-**研究范围**　以 0.8 预览版（`b2d8c64`）为基线，2026-12-26 核对源码、公开文档与开源实现。下文区分基线能力、本轮实现的许可提示和仍待验证的接口。未连接个人账户，未在真实 Mac 上测量成功率或耗电。
+**研究范围**　以 0.8 预览版（`b2d8c64`）为基线，2026-12-26 核对源码、公开文档与开源实现。0.9 的卡片能力见下表。其余内容包括待验证的集成方案。未连接个人账户，未在真实 Mac 上测量成功率或耗电。
 
 **已有能力**　[主程序](../Sources/Dockit/DockitApp.swift)有 15 秒应用级返回和相邻桌面切换。[Chrome](../Extensions/Chrome/worker.js)可聚焦主动授权的标签。[IDEA](../Extensions/IntelliJ/src/app/dockit/idea/BuildListener.java)按进程合并构建。[Codex](../Sources/DockitCore/Signals.swift)可读额度及部分本机任务事件。[最近下载](../Sources/Dockit/Tools.swift)按需列出五个文件，支持在访达中选中。系统监控能指出负载来源，无法据此判断任务卡住。
 
-## 先试哪些卡片
+## 0.9 预览已实现的范围
+
+| 用户动作 | 证据和可返回的目标 | 不能保证的部分 |
+| --- | --- | --- |
+| 选两款本机应用 | [应用目录](../Sources/Dockit/LocalTools.swift)查已注册标识、运行和固定项。可另从访达选应用。[本机统计](../Sources/DockitCore/AppPairs.swift)须主动开启 | 安装不证明使用频率，前台切换也不证明任务完成 |
+| 查完资料回项目 | [本机 Git](../Sources/DockitCore/RepositoryStatus.swift)检查目录与改动，[项目面板](../Sources/Dockit/RepositoryMonitor.swift)只交给允许的编辑器或访达 | 没有原文件、行号和光标位置。IDEA 失败也只打开应用 |
+| 找回中断点 | 回程签可记应用进程、已授权的 Chrome 标签、项目或者[最近的 Codex 会话](../Sources/DockitCore/RecentThreads.swift) | 应用层回执不能证明目标内容已经显示。普通应用签只找原进程 |
+| 收拢几份文件 | [暂存夹](../Sources/Dockit/FileShelf.swift)保留显式选择的普通文件，操作前复核 | 原文件移动后需要重选。不会自行发送给任何联系人 |
+| 收到许可提示 | Qoder 和 Claude Code 手动安装 hooks，点灯后返回所选宿主应用 | 只说明曾发出提示，不承诺仍在等待 |
+| 前往相邻桌面 | 两个固定按键或分隔线滚轮，等待系统变化事件 | 不提供绝对桌面编号或跨屏精确定位 |
+
+## 后续候选与验证顺序
 
 | 顺序 | 可以少做的一次检查 | 常态读数示例 | 点击后的落点 |
 | --- | --- | --- | --- |
@@ -65,8 +76,8 @@
 | 收到文件、转交 NAS | 对用户选定目录按[文件权限](https://support.apple.com/guide/mac-help/control-access-to-files-and-folders-on-mac-mchld5a35146/mac)读取。[FSEvents](https://developer.apple.com/documentation/coreservices/file_system_events) 只触发复查。[Chrome 下载](https://developer.chrome.com/docs/extensions/reference/api/downloads)需新增 downloads 权限才可监听 complete | 文件出现不等于传完。点击前重查并在[访达选中](https://developer.apple.com/documentation/appkit/nsworkspace/activatefileviewerselecting(_:))，不自动打开。[挂载事件](https://developer.apple.com/documentation/appkit/nsworkspace/didmountnotification)只说明卷已挂载。按需核验[指定网络目录](https://developer.apple.com/documentation/bundleresources/information-property-list/nsnetworkvolumesusagedescription)，超时显示未知 |
 | 音乐控制 | 原生 macOS 不在 [SystemMusicPlayer](https://developer.apple.com/documentation/musickit/systemmusicplayer) 支持平台内。需验证 Music 的[脚本字典](https://support.apple.com/guide/script-editor/view-an-apps-scripting-dictionary-scpedt1126/mac)与自动化授权 | 最多做用户主动点击的[播放或暂停](https://github.com/raycast/extensions/blob/main/extensions/music/src/toggle-play-pause.tsx)。不常驻轮询，不占接手位 |
 
-## 怎样验证真的少打断
+## 正式发布前的实机验证目标
 
-1. **先测误开。** 在两台不同架构的 Mac 上交叉测试同名仓库、相同标题标签、跨屏、休眠和撤权。累计 100 次已知目标往返，逐次比对目标标识与实际焦点。单记精确命中、降级和误开，打开应用不能算命中。任何误开或自动批准均阻止发布。
+1. **先测误开。** 在两台不同架构的 Mac 上交叉测试同名仓库、相同标题标签、跨屏、休眠和撤权。累计 100 次已知目标往返，逐次比对目标标识与实际焦点。单记精确命中、降级和误开，打开应用不能算命中。任何误开或自动批准均阻止正式发布。
 2. **再测误提醒。** 用合成事件回放快速批准、并行工具、旧轮迟到、取消、断连、CI 重跑、会议信息更新和下载中断。记录应撤未撤、重复提示、漏掉的限时事项与提示延迟。核对磁盘记录不含正文或令牌。
 3. **最后测净收益。** 同一人用系统 Dock 与候选版各做一组相同任务，交换顺序。比较每次接手前主动检查次数、正确落点耗时中位数和每小时误打断。用 Instruments 比较空闲唤醒、CPU 和网络请求。只有检查次数下降、误开为零且关键漏报没有增加，才考虑默认启用。

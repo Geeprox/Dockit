@@ -18,7 +18,7 @@ Object.assign(glyphs,{
  warning:'M12 3 1.5 21h21ZM12 9v4m0 3v.4',marker:'M5 4q0-2 2-2h10q2 0 2 2v17l-7-5-7 5Z',
  minus:'M4 12h16',grip:'M9 5h.1M9 12h.1M9 19h.1M15 5h.1M15 12h.1M15 19h.1'
 });
-Object.assign(appNames,{library:'卡片库',pickTool:'选取应用'});
+Object.assign(appNames,{library:'卡片库',pickTool:'选取应用',matches:'应用搭配'});
 for(const [id,meta] of Object.entries(desks)){
  appNames[id]=meta.name;
  register(id,meta.name,1,meta.width,()=>deskFace(id));

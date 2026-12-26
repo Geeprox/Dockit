@@ -1,18 +1,18 @@
 # Dockit
 
-**让正在运行的工作留在图标里，让等你决定的事浮到手边。**
+**离开手头的工作，给自己留一张回程签。**
 
-Dockit 是一个 macOS 程序坞替代品的开发预览。打开 Codex 看进度、找出占用 CPU 的应用、回到等你审核的标签页，都可以从同一排熟悉的图标开始。
+Dockit 是一款 macOS 程序坞替代品，目前处于开发预览阶段。查资料时能看到 IDE 构建结果，接手任务后能直接回到之前选好的项目、Codex 会话或 Chrome 标签。后台更新时，指针下的目标保持原位。
 
-![Dockit 中的 Codex 余量、接手提醒、时钟与天气](docs/images/dockit.png)
+![Dockit 浏览器演示，含 Codex 用量、项目、暂存夹、回程签、时钟和天气](docs/images/toolbar.jpg)
 
-## 下载 0.8 预览版
+## 下载 0.9 预览版
 
-[下载通用 DMG](https://github.com/Geeprox/Dockit/releases/download/v0.8.0-preview.1/Dockit-0.8.0-universal.dmg) · [安装和连接说明](docs/INSTALL.md) · [发布页和校验文件](https://github.com/Geeprox/Dockit/releases/tag/v0.8.0-preview.1)
+[下载通用 DMG](https://github.com/Geeprox/Dockit/releases/download/v0.9.0-preview.1/Dockit-0.9.0-universal.dmg) · [下载独立网页演示](https://github.com/Geeprox/Dockit/releases/download/v0.9.0-preview.1/Dockit-0.9.html) · [安装和连接说明](docs/INSTALL.md) · [发布页和校验文件](https://github.com/Geeprox/Dockit/releases/tag/v0.9.0-preview.1)
 
 适用于 macOS 14 及以上的 Apple Silicon 和 Intel Mac。将 Dockit 拖进「应用程序」，从那里启动。使用临时签名，未经 Apple 公证。系统拦截时先核实来源，再在「系统设置 → 隐私与安全性」中仅对此应用选择「仍要打开」。
 
-默认保留系统程序坞和原有壁纸。菜单栏波纹图标 →「应用连接」可分别接入 Codex、Chrome、IntelliJ IDEA 和相邻桌面。以上功能无需 OpenAI API 密钥。应用已包含两个扩展的安装文件，仍需在 Chrome 和 IDEA 中各安装一次。
+默认保留系统程序坞和原有壁纸。点菜单栏的波纹图标，在「应用连接」里分别接入 Codex、Chrome、IntelliJ IDEA 和相邻桌面。以上功能无需 OpenAI API 密钥。应用已包含两个扩展的安装文件，仍需在 Chrome 和 IDEA 中各安装一次。
 
 | 读数 | 交互 |
 | --- | --- |
@@ -20,6 +20,27 @@ Dockit 是一个 macOS 程序坞替代品的开发预览。打开 Codex 看进�
 | Chrome | 只在主动选择的标签上工作。点角标查看标题并切换。校验连接、标签 ID 和标题，再等待浏览器回执 |
 | IntelliJ IDEA | 构建时显示活动条，结束后显示结果。失败信息可从接手列表返回 IDE 查看 |
 | 相邻桌面 | 滚动时钟旁的分隔线，或点击后用方向键切换。需要辅助功能和系统默认的 Control + 方向键 |
+
+## 先试一张回程签
+
+打开菜单栏波纹图标 →「卡片库」，或右键 Dock 中的图标 →「卡片库」。点「匹配本机应用」查看已安装软件能搭配哪些卡片，或点加号把卡片放到当前工作模式。在使用中的应用里，点空白回程签的左侧，切走后再点同一处。右侧可改签或设一个无声的 10 分钟倒计时。
+
+![卡片库和当前模式，使用网页演示数据](docs/images/card-library.jpg)
+
+六张卡片各自可选。Mac 上默认不添加，网页用样例预先摆出三张。日常只需保留能少做一步的卡片。
+
+| 卡片 | 常用操作 | 数据边界 |
+| --- | --- | --- |
+| 回程签 | 给原应用、授权标签页、项目或本机 Codex 会话留一个返回键。可在接手成功时自动填入空签 | 应用签只识别原进程。计时结束不抢焦点，退出 Dockit 清除 |
+| 项目 | 右侧切换仓库，铅笔设置简称。点左侧分支图形，直接用各自的编辑器打开 | 手选最多 4 个本机 Git 根目录。只读本地状态，上游比较不执行 fetch |
+| 暂存夹 | 从几个位置攒齐文件，一次拖出。也可复制内容引用或路径 | 最多 12 个本机普通文件。移除和退出只清除引用 |
+| 往返 | 左右各固定一款应用，点中间更换。可收起重复的普通图标 | 从本机运行、固定和常见应用中选取。自愿开启的切换统计只在内存中保存 |
+| 许可提示 | 有助手发来许可请求时点亮指示灯，点开回到指定 IDE 或终端 | 用户自行配置 Qoder / Claude Code 的 hooks。仅提示，不会代为批准 |
+| 桌面切换 | 点左、右两侧直接切换相邻桌面 | 需要辅助功能与系统快捷键。实际位置以系统通知为准 |
+
+### 找回隔天的 Codex 会话
+
+连接本机 Codex，右键图标 →「额度和任务」→「最近的 Codex 会话」。按时间、编号或开启后的名称查找，点书签保留入口。只查询本机客户端返回的最近 24 条未归档会话。状态标记另取自近期本机任务信号。需要等待确认的事项仍须在原应用处理。
 
 ## 在本地试交互
 
@@ -32,6 +53,8 @@ open Dockit-local.html
 
 | 想试的操作 | 从哪里开始 |
 | --- | --- |
+| 中途切走 | 点项目右边的名字，换到另一个仓库，点该行书签。点回程签左边模拟回到这个项目 |
+| 整理排障材料 | 点暂存夹，添加一份样例，再试「复制文件」。演示版只显示反馈，Mac 版操作真实文件 |
 | 看任务 | 悬停在 Codex 上看剩余额度、重置时间和运行进度。点数字查看原因或暂缓，铃铛直接回到来源 |
 | 比较两条请求 | 点「演示 → 同时有审核即将到期」。Chrome 审核先出现，处理后 Codex 会接上。移开指针让 Dock 安全换位 |
 | 指认高负载 | 在「演示」中触发 Chrome 持续高负载。图标下沿出现采样曲线。按住 Option 或 Alt 比较各应用单核 CPU 百分比 |
@@ -39,7 +62,7 @@ open Dockit-local.html
 | 试表盘和天气 | 点时钟换材质，秒针会继续走。悬停天气横向滑动预览未来几小时。键盘聚焦天气后按 ↑ 开始、← → 浏览 |
 | 精简布局 | 右键单个组件折叠、隐藏或改用圆盘，拖动同组图标排序。每种工作模式分别保存 |
 
-也可在预览地址后加 `#quiet`、`#test`、`#rush`、`#focus` 或 `#spaces` 进入指定场景。天气可按需向 Open-Meteo 请求更新。网页只模拟应用和桌面切换。
+也可在预览地址后加 `#work`、`#cards`、`#matches`、`#ticket`、`#quiet`、`#test`、`#rush`、`#focus` 或 `#spaces` 进入指定场景。天气可按需向 Open-Meteo 请求更新。网页只模拟应用和桌面切换。
 
 ![滚轮切到开发桌面](docs/images/spaces.png)
 
@@ -63,7 +86,7 @@ swift test
 
 ### 构建安装包
 
-在 macOS 上安装 JDK 21 后运行 `./script/build_and_run.sh --package`。脚本校验构建依赖，编译 IntelliJ 插件、Swift 主程序与 Chrome 通信程序，输出通用 DMG、ZIP、插件及 SHA256SUMS。开发构建要带上 IDEA 插件可先运行 `python3 script/build_idea.py`。[GitHub Actions](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) 在推送时运行测试、打包，启动 AppKit 并检查 WebKit 中的实际工具栏尺寸。
+在 macOS 上安装 JDK 21 后运行 `./script/build_and_run.sh --package`。脚本校验构建依赖，编译 IntelliJ 插件、Swift 主程序与 Chrome 通信程序，输出通用 DMG、ZIP、插件、独立 HTML 和 SHA256SUMS。开发构建要带上 IDEA 插件可先运行 `python3 script/build_idea.py`。[GitHub Actions](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) 在推送时运行测试、打包，启动 AppKit 并检查 WebKit 中的实际工具栏尺寸。
 
 ### 智能判断与隐私
 
@@ -71,10 +94,12 @@ Mac 菜单栏选择「OpenAI 智能」，在原生窗口中设置个人 API 密�
 
 分析会发送本地时间、当前模式、前台应用名和已允许的标签标题与活动状态。按设置可附加插件事件。标题本身可能包含敏感信息。不会主动采集网页正文、浏览历史、屏幕图像或系统通知中心。API 用量由密钥所属账户承担。模型无法批准任务、打开任意网址或执行插件脚本。
 
-[判断与排序规则](docs/DECISIONS.md) · [插件协议](docs/WIDGETS.md) · [验证步骤](docs/VERIFY.md)
+项目路径、暂存文件、回程签、应用往返统计、许可提示和最近会话列表都不参与模型分析。前台应用名与单独授权的标签标题仍按上面的设置发送。
+
+[卡片与应用接口调研](docs/CARD-RESEARCH.md) · [判断与排序规则](docs/DECISIONS.md) · [插件协议](docs/WIDGETS.md) · [验证步骤](docs/VERIFY.md)
 
 ## 项目进度
 
-0.8 已在 GitHub 托管的 Mac 构建和启动。用户桌面的系统 Dock 恢复、跨屏切换、真实账户和模型延迟仍需实机验证。暂不建议作为唯一的生产环境启动器。
+0.9 已在 GitHub 托管的 Mac 构建和启动，核对了图标对齐与六张卡片的渲染。用户桌面的系统 Dock 恢复、跨屏切换、真实账户和模型延迟仍需实机验证。暂不建议作为唯一的生产环境启动器。
 
 [产品取舍与迭代路线](docs/DESIGN.md) · [参考片逐段研究](docs/REFERENCES.md) · [帧差与动作分析](docs/MOTION-STUDY.md) · [视觉验收](design-qa.md) · [第三方声明](THIRD_PARTY_NOTICES.md)

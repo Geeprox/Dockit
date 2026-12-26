@@ -165,8 +165,10 @@ final class LocalTools {
             if rows.count % 4 == 0 { await Task.yield() }
             let name = live[id]?.localizedName ?? apps.fmName(item.url)
             let category = Self.categories[item.bundle] ?? "其他"
-            rows.append(["id": id, "name": name, "category": category,
-                         "running": live[id] != nil, "pinned": pinned.contains(id)])
+            var row: [String: Any] = ["id": id, "name": name, "category": category,
+                                      "running": live[id] != nil, "pinned": pinned.contains(id)]
+            row["editor"] = RepositoryMonitor.editorID(for: item.bundle)
+            rows.append(row)
             art[id] = icon(item.url)
         }
         directory = found.mapValues(\.bundle)

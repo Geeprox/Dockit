@@ -5,6 +5,9 @@ import DockitCore
 @main
 struct RepositoryMacCheck {
     @MainActor static func main() async throws {
+        precondition(RepositoryMonitor.editorID(for: "com.qoder.app") == "qoder")
+        precondition(RepositoryMonitor.editorID(for: "com.jetbrains.intellij.ce") == "idea")
+        precondition(RepositoryMonitor.editorID(for: "com.apple.finder") == nil)
         let files = FileManager.default
         let suite = "app.dockit.tests." + UUID().uuidString
         let defaults = UserDefaults(suiteName: suite)!

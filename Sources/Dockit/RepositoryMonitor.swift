@@ -20,6 +20,10 @@ final class RepositoryMonitor {
         ("zed", "Zed", ["dev.zed.Zed"]),
         ("xcode", "Xcode", ["com.apple.dt.Xcode"])
     ]
+    static func editorID(for bundle: String) -> String? {
+        editors.first { $0.bundles.contains(bundle) }?.id
+    }
+
     private let defaults: UserDefaults
     private var roots: [RepositoryRoot] = []
     private var results: [UUID: Result<RepositoryStatus, RepositoryIssue>] = [:]
