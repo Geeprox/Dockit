@@ -35,6 +35,15 @@ final class AgentEventsTests: XCTestCase {
         return try! JSONSerialization.data(withJSONObject: fields)
     }
 
+    #if os(macOS)
+    func testDarwinAliasesAreNormalizedWithoutFollowingUserLinks() {
+        XCTAssertEqual(DockitPaths.localPath("/var/folders/test"), "/private/var/folders/test")
+        XCTAssertEqual(DockitPaths.localPath("/tmp/test"), "/private/tmp/test")
+        XCTAssertEqual(DockitPaths.localPath("/Users/demo/Library"), "/Users/demo/Library")
+        XCTAssertEqual(DockitPaths.localPath("/various/dir"), "/various/dir")
+    }
+    #endif
+
     func testNoConsentCreatesNothingAndDisableStopsFutureWrites() throws {
         try store.receive(event(), from: .qoder, now: now)
         try store.disable(.qoder)

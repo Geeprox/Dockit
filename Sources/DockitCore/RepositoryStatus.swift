@@ -20,7 +20,7 @@ public struct RepositoryRoot: Codable, Equatable, Sendable {
 
     public init(selecting url: URL) throws {
         guard url.isFileURL, url.host?.isEmpty != false else { throw RepositoryIssue.unsupported }
-        let path = Self.localPath(url.path)
+        let path = DockitPaths.localPath(url.path)
         let identity = try Self.identity(path)
         try Self.checkGitDirectory(path)
         self.path = path
@@ -36,17 +36,6 @@ public struct RepositoryRoot: Codable, Equatable, Sendable {
         guard try Self.identity(path) == (device, inode) else { throw RepositoryIssue.unavailable }
         try Self.checkGitDirectory(path)
         return URL(fileURLWithPath: path, isDirectory: true)
-    }
-
-    fileprivate static func localPath(_ path: String) -> String {
-        #if os(macOS)
-        // Foundation often spells /private/var/folders as /var/folders. Do not resolve arbitrary
-        // user symlinks (which may point at an automounted share) while canonicalizing these aliases.
-        if path.hasPrefix("/var/") || path.hasPrefix("/tmp/") || path.hasPrefix("/etc/") {
-            return "/private" + path
-        }
-        #endif
-        return path
     }
 
     static func overlapsMount(_ path: String, _ mount: String) -> Bool {
@@ -128,7 +117,7 @@ public struct RepositoryRoot: Codable, Equatable, Sendable {
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         let root = try validatedDirectory()
         let files = FileManager.default
-        let scratch = URL(fileURLWithPath: Self.localPath(files.temporaryDirectory.path), isDirectory: true)
+        let scratch = URL(fileURLWithPath: DockitPaths.localPath(files.temporaryDirectory.path), isDirectory: true)
             .appendingPathComponent("Dockit-" + UUID().uuidString, isDirectory: true)
         try files.createDirectory(at: scratch, withIntermediateDirectories: false,
                                   attributes: [.posixPermissions: 0o700])

@@ -228,7 +228,7 @@ public struct AgentEventStore: Sendable {
         #else
         let flags = O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW
         #endif
-        let dir = open(directory.path, flags)
+        let dir = open(DockitPaths.localPath(directory.path), flags)
         if dir < 0 && errno == ENOENT && !create { return }
         guard dir >= 0 else { throw Failure.unavailable }
         defer { close(dir) }

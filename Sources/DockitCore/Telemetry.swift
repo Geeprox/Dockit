@@ -96,6 +96,17 @@ public struct Widget: Codable {
 }
 
 public enum DockitPaths {
+    static func localPath(_ path: String) -> String {
+        #if os(macOS)
+        // Foundation often spells /private/var/folders as /var/folders. Do not resolve arbitrary
+        // user symlinks (which may point at an automounted share) while canonicalizing these aliases.
+        if path.hasPrefix("/var/") || path.hasPrefix("/tmp/") || path.hasPrefix("/etc/") {
+            return "/private" + path
+        }
+        #endif
+        return path
+    }
+
     public static var support: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/Dockit", isDirectory: true)
