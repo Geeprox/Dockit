@@ -1,0 +1,38 @@
+/* A single pre-lit volume is shared by the tiny forecast and the transient sky. */
+.wisp,.cumulus{background:transparent url(../assets/cumulus.png) center / 100% 100% no-repeat;aspect-ratio:2}
+.landscape .wisp{left:46%;top:16%;width:52%;height:auto;border-radius:0;filter:none;animation-duration:21s}
+.landscape .wisp:before,.landscape .wisp:after{display:none}
+.compact .landscape .wisp{top:25%;width:68%}
+.landscape svg{transform:translateY(7px)}
+.landscape .sun{top:9px;right:16%;box-shadow:inset 0 1px 2px #fff,0 0 10px #ffd66a,0 0 20px 9px #ffe39994}
+[data-sky=amber] .landscape .sun{transform:translate(8px,14px) scale(1.38)}
+[data-sky=night] .landscape .sun{box-shadow:0 0 9px #e4e7ffb0}
+#horizon{position:fixed;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;z-index:2;--warm:0;--night:0}
+.air,.evendockit,.night-air,.drifting,.forecast-line,.hour-path{position:absolute;inset:0}
+.air{background:linear-gradient(177deg,#062452c9,#106ab6a1 40%,#83c4ff6e 78%,#455280a1);backdrop-filter:blur(12px) saturate(1.35);-webkit-backdrop-filter:blur(12px) saturate(1.35)}
+.evendockit{background:radial-gradient(ellipse at 40% 79%,#ffb0508c,transparent 56%),linear-gradient(174deg,#452773e0,#ad5360aa 51%,#f39a63bc 80%,#65528a9e)}
+.night-air{background:linear-gradient(158deg,#030b2eed,#0b1748d9 40%,#4f489cc4 82%,#283680e3)}
+.cumulus{display:block;position:absolute;top:0;left:0;transform-origin:50% 50%;will-change:transform,opacity;mask-image:linear-gradient(#000 62%,transparent 99%);-webkit-mask-image:linear-gradient(#000 62%,transparent 99%)}
+.drifting{filter:sepia(calc(var(--warm)*.41)) hue-rotate(calc(var(--warm)*-19deg + var(--night)*9deg)) brightness(calc(1 - var(--night)*.22 - var(--warm)*.09)) saturate(calc(1.27 + var(--night)*1.06))}
+.drifting:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,#060b3fc4,#1c348d68 38%,transparent 64%);opacity:var(--night)}
+.city-sky{position:absolute;left:50%;display:flex;align-items:center;flex-direction:column;text-shadow:0 2px 26px #03265630;line-height:1.25;font-weight:500;white-space:nowrap}
+.city-sky div{font-size:clamp(16px,1.8vw,28px);display:flex;align-items:center;gap:10px}
+.city-sky small{font-size:12px;letter-spacing:.8px;font-weight:500;background:#ffffff1a;border:.7px solid #ffffff65;padding:3px 7px;border-radius:9px}
+.city-sky strong{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Helvetica Neue',Arial,sans-serif;font-weight:230;font-size:var(--size);line-height:1.08;letter-spacing:-.065em;padding-left:.22em}
+.city-sky>span{margin-top:.48em;font-size:clamp(13px,1.45vw,23px);letter-spacing:.02em}
+.hour-path{filter:drop-shadow(0 2px 4px #02194844)}
+.hour-point{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;text-shadow:0 1px 4px #00174666}
+.hour-point i{position:absolute;border-radius:50%;width:8px;height:8px;background:#fff;box-shadow:0 0 11px #fff6}
+.hour-point small,.hour-point b{position:absolute;font-size:clamp(12px,1.31vw,19px);white-space:nowrap;transition:transform .36s,opacity .32s,bottom .3s}
+.hour-point small{top:24px;font-weight:450;opacity:.84}
+.hour-point b{bottom:25px;font-size:clamp(16px,1.85vw,28px);font-weight:540;opacity:.86;letter-spacing:-.04em}
+.chosen-hour small,.chosen-hour b{opacity:1;transform:scale(1.16)}
+.day-orb{position:absolute;top:0;left:0;border-radius:50%;width:clamp(17px,2.3vw,35px);aspect-ratio:1;background:linear-gradient(#fffff8,#dfefff);box-shadow:0 0 10px #fff,0 0 37px 6px #a2dcff,0 0 120px 33px #9b8bff57}
+.day-orb:after{position:absolute;content:"";inset:0;border-radius:50%;background:linear-gradient(#fff,#fff3c1);box-shadow:0 0 14px 5px #ffde8f,0 0 70px 26px #ffbc5480,0 0 198px 72px #ffb86170;opacity:var(--day)}
+@media(max-width:1040px){#bar button.sky-button{display:none}}
+@media(max-height:630px){
+ .city-sky{margin-top:-8px}
+ .city-sky div{font-size:16px}.city-sky>span{font-size:14px}
+ .hour-point b{bottom:18px;font-size:18px}.hour-point small{top:18px;font-size:13px}
+ .day-orb{width:21px}
+}

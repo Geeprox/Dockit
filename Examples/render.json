@@ -1,0 +1,9 @@
+{
+  "id": "render",
+  "name": "渲染队列",
+  "value": "81%",
+  "tone": "amber",
+  "presentation": "ring",
+  "progress": 81,
+  "detail": "示例数据。每次任务进度更新时替换该文件。"
+}

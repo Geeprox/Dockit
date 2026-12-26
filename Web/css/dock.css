@@ -1,0 +1,101 @@
+:root{color-scheme:dark;--accent:#65c3ff;--secondary:#ffffffb0;--frost:rgba(218,235,255,.2);--pane:rgba(21,29,45,.59);--edge:rgba(255,255,255,.26);--bottom:clamp(16px,3.2vh,40px)}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:transparent;color:white;user-select:none;-webkit-user-select:none;font:14px/1.4 -apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',Arial,'PingFang SC','Noto Sans CJK SC',sans-serif;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+body.native{--bottom:12px}
+.native #bar,.native #wall{display:none}
+[data-finish=graphite]{--frost:rgba(17,19,28,.56);--pane:rgba(22,22,26,.8);--accent:#cbc8ff}
+[data-finish=peach]{--frost:rgba(255,192,159,.3);--pane:rgba(73,44,47,.78);--accent:#ffc4a2}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit}
+button{border:0;background:transparent;padding:0;cursor:pointer;outline-offset:2px;flex:none;touch-action:manipulation}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #8ed5ff}
+button:disabled{opacity:.45;cursor:default}
+button:active:not(.item){filter:brightness(.82)}
+svg{flex:none;display:block;overflow:visible}
+#wall{position:fixed;inset:0;background:linear-gradient(180deg,#11142f32 0%, transparent 14%,transparent 63%,#00183a44),url(../assets/dolomites.png) center center/cover no-repeat,#273958}
+#bar{position:fixed;inset:0 0 auto;height:31px;display:flex;align-items:center;gap:1px;padding:0 14px;font-weight:500;font-size:13.5px;background:linear-gradient(#18273b43,#18273b10);text-shadow:0 1px 5px #0004;z-index:4}
+#bar button,#bar .status{display:flex;align-items:center;gap:6px;padding:0 10px;border-radius:6px;height:100%;text-shadow:inherit}
+#bar button:hover,#bar button.active{background:#ffffff2f}
+#bar .brand{font-weight:700;font-size:15px}
+#bar .status{padding:0 7px}
+.spacer{flex:1}
+#stage{position:fixed;bottom:var(--bottom);left:50%;transform-origin:center bottom;transform:translateX(-50%) scale(var(--zoom,1));isolation:isolate}
+#dock{position:relative;width:max-content;display:flex;align-items:center;height:104px;gap:13px;padding:15px 18px 21px;border:1px solid #fff6;border-bottom-color:#fff5;border-top-color:#ffffffa8;border-radius:34px;
+background:linear-gradient(168deg,#ffffff1e 0%,#ffffff05 38%,#d7deff11 71%,#fff3),var(--frost);
+-webkit-backdrop-filter:blur(32px) saturate(165%);backdrop-filter:blur(32px) saturate(165%);box-shadow:inset 0 0 3px 1px #fff4,inset 0 2px 10px #fff2,0 2px 4px #05092022,0 16px 38px -6px #030c234d,0 1px 1px #12153366}
+.native #dock{background-color:#42526bbc}
+#dock:before{content:"";position:absolute;pointer-events:none;inset:-1px 18% auto 5%;height:1px;background:linear-gradient(90deg,transparent,#fff9 18%,transparent 52%,#ffffff50 81%,transparent)}
+.divide{height:60px;width:1px;border-left:1px solid #14213a47;box-shadow:1px 0 0 #fff6;margin:0 1px}
+.item{position:relative;height:66px;display:block;transform-origin:center bottom;border-radius:16px;isolation:isolate;touch-action:none}
+.tile,.app-icon,.art{display:block;width:100%;height:100%;position:relative}
+.tile{transition:filter .17s ease,translate .24s;filter:drop-shadow(0 3px 2px #030f2c36) drop-shadow(0 1px .5px #040c201c)}
+.app-icon:after,.c-logo:after{position:absolute;content:"";inset:0;border-radius:24%;box-shadow:inset 0 1.4px 1.5px #ffffff6b,inset 0 -1px 2px #17356728}
+.id-folder .app-icon:after,.id-trash .app-icon:after,.id-run .app-icon:after{display:none}
+.item:active .tile{filter:brightness(.7)}
+.item.moving{z-index:6}.item.moving .tile{translate:0 -11px}
+.running{position:absolute;left:50%;width:5px;height:5px;border-radius:50%;bottom:-13px;background:#fafcff;box-shadow:0 1px 2px #0006;transform:translateX(-50%)}
+.needle,.rotor,.id-clock :is(.hour,.minute,.second){transform-origin:50% 50%;transition:transform .7s cubic-bezier(.15,.84,.33,1.4)}
+.id-clock .art .second{transition:none}
+.id-safari:hover .needle{transform:rotate(-38deg)}
+.id-chrome:hover .rotor{transform:rotate(90deg)}
+.id-messages:hover .app-icon{animation:hello .5s ease-in-out}
+@keyframes hello{30%{transform:rotate(-7deg)}70%{transform:rotate(6deg)}}
+.badge{position:absolute;display:grid;place-items:center;right:-6px;top:-7px;border-radius:100px;min-width:23px;height:23px;padding:0 5px;background:linear-gradient(#ff6b62,#f4202f);font:bold 14px/1 -apple-system,BlinkMacSystemFont,Arial,sans-serif;box-shadow:inset 0 1px 1px #ffffff7a,0 1px 3px #3002,0 3px 7px #47212b36}
+.widget{height:100%;width:100%;border-radius:19px;overflow:hidden;display:flex;position:relative;text-align:left;align-items:center;justify-content:space-between;box-shadow:inset 0 1px 1px #ffffff80,inset 0 0 1px 1px #ffffff33;font-variant-numeric:tabular-nums}
+.codebox{padding:0 14px 0 10px;gap:11px;background:radial-gradient(100% 130% at 10% 0%,#2769b2,transparent 83%),linear-gradient(120deg,#123979,#102042 78%,#142a57)}
+.c-logo{width:45px;height:45px;position:relative;filter:drop-shadow(0 2px 4px #0032838c)}
+.readout{display:flex;flex:1;flex-direction:column;line-height:1.1;color:#d9ebff;font-size:12px;gap:5px}
+.readout b,.task-count{display:flex;align-items:center;color:white}
+.readout b{justify-content:space-between;font-size:15px;letter-spacing:-.2px}
+.task-count{font-size:12px;gap:4px;font-weight:500}
+.task-count i,.online:before{display:inline-block;width:6px;height:6px;border-radius:50%;background:#59efbb;box-shadow:0 0 9px #28ffaaad;animation:pulse 2s infinite alternate}
+@keyframes pulse{to{opacity:.57}}
+.level{height:5px;border-radius:6px;display:block;background:#b2c9ff36;overflow:hidden}
+.level i{position:relative;height:100%;border-radius:inherit;background:linear-gradient(90deg,#358aff,#67f5ff);display:block;overflow:hidden;transition:width .6s}
+.level i:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent,#fff9,transparent);animation:glide 3.6s ease-in-out infinite}
+@keyframes glide{0%,40%{transform:translateX(-100%)}85%,100%{transform:translateX(100%)}}
+.weather{background:radial-gradient(at 34% 92%,#a4ddff,transparent 68%),linear-gradient(156deg,#176edb,#54acff 68%,#92d8ff);justify-content:space-evenly;text-align:left;text-shadow:0 1px 3px #18478336}
+.weather-label{display:grid;line-height:1.1;gap:2px;min-width:43px;font-size:12px;font-weight:500}
+.weather-label b{font-size:29px;font-weight:500;letter-spacing:-1.4px}
+.sky{font-size:1px;width:57em;height:49em;position:relative;display:block}
+.sky i{position:absolute;right:4em;top:3em;border-radius:50%;width:32em;height:32em;background:linear-gradient(160deg,#fff477,#ffae00 78%);box-shadow:inset 0 1em 2em #fff693,0 0 13em 3em #ffe351a6}
+.sky b{height:19em;width:46em;position:absolute;bottom:5em;left:0;display:block;border-radius:50em;background:linear-gradient(#fff,#e0f1ff);filter:drop-shadow(0 2em 4em #396ca72b);animation:drift 6s ease-in-out infinite alternate}
+.sky b:before,.sky b:after{position:absolute;content:"";bottom:3em;border-radius:50%;width:25em;height:25em;background:linear-gradient(#fff 52%,#f3f9ff00);left:6em}
+.sky b:after{left:22em;width:18em;height:18em}
+.clear b,.rain i{display:none}.clear i{right:11em;top:8em}.cloudy i{opacity:.6}
+.rain em{position:absolute;bottom:0;left:15em;width:3em;height:7em;border-radius:4em;transform:rotate(22deg);background:#2675dc;box-shadow:8em 0 #2675dc,16em 0 #2675dc}
+@keyframes drift{to{transform:translateX(5em)}}
+.system{background:linear-gradient(145deg,#2d3c4c,#111c2a 90%);display:grid;align-content:start;padding:9px 12px;gap:3px}
+.system span{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:#e6edf7;letter-spacing:.1px}
+.system b{font-size:15px;color:#76f7bc}.trace{width:100%;height:30px;color:#58f9ad}
+.ext{display:grid;padding:6px 14px;background:linear-gradient(140deg,#6838bb,#22224e)}
+.ext b,.ext small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.ext progress{width:100%;height:4px}
+#tip,#toast{position:fixed;z-index:9;padding:6px 12px;border-radius:10px;background:#121b2bcf;border:1px solid var(--edge);white-space:nowrap;font-size:13px;-webkit-backdrop-filter:blur(25px);backdrop-filter:blur(25px);box-shadow:0 4px 24px #05102822;transform:translateX(-50%);pointer-events:none}
+#toast{top:54px;left:50%;border-radius:22px;max-width:92%;white-space:normal;padding:10px 18px;animation:reveal .26s}
+.native #toast{top:10px}
+@media(max-width:719px){
+ :root{--bottom:calc(12px + env(safe-area-inset-bottom))}
+ #bar{padding:0 6px;font-size:13px}#bar button,#bar .status{padding:0 6px}#bar .wide{display:none}
+ #dock{width:370px;max-height:218px;flex-wrap:wrap;justify-content:center;height:auto;border-radius:29px;padding:13px;gap:11px}
+ #dock .item{width:57px!important;height:57px;order:2}
+ #dock .id-codex{order:0;width:165px!important;height:62px}
+ #dock .id-weather{order:0;width:132px!important;height:62px}
+ #dock :is(.id-system,.id-folder,.id-trash,.divide){display:none}
+ #dock .id-clock{order:1}
+ #dock .running{bottom:-8px;width:4px;height:4px}
+ #dock .moving{translate:none!important}
+ .native #dock{width:max-content;max-height:none;flex-wrap:nowrap}
+}
+.calm *,.calm *:before,.calm *:after{animation:none!important;transition:none!important}
+@media (max-width:719px){#dock .id-clock{order:2}#dock{gap:10px}#dock .item{width:48px!important;height:48px}#dock .id-codex{height:62px}#dock .id-weather{height:62px}}
+.more-apps{display:grid;place-items:center;background:#fff2;height:54px;margin-top:6px}
+.native .id-run .art,.native .id-monitor .art{width:118%;height:118%;margin:-9% 0 0 -9%}
+.native #dock{background:linear-gradient(161deg,#ffffff34,#cfe8ff19);border-radius:34px}
+.c-logo{isolation:isolate;border-radius:23%;overflow:hidden}
+.c-logo .dockit-fill{position:absolute;inset:auto -32% -49%;height:100%;background:linear-gradient(#52e0ff99,#1379ffda);mix-blend-mode:multiply;border-radius:42% 53% 0 0;transform-origin:50% 38%;animation:surge 4.8s ease-in-out infinite alternate;pointer-events:none}
+@keyframes surge{from{transform:translate(-3%,4%) rotate(6deg)}to{transform:translate(4%,-1%) rotate(-7deg)}}
+@media(max-width:719px){
+ #dock .item.id-codex{width:165px!important}
+ #dock .item.id-weather{width:132px!important}
+ #bar #time{font-size:11px;padding-inline:2px}
+}

@@ -1,0 +1,421 @@
+import AppKit
+import CoreGraphics
+import UniformTypeIdentifiers
+import DockitCore
+
+@main
+@MainActor
+final class DockitApp: NSObject, NSApplicationDelegate {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = DockitApp()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+    private let surface = Surface()
+    private let apps = Applications()
+    private let codex = CodexAccountUsage()
+    private var meter = Monitor()
+    private var downloadURLs: [URL] = []
+    private var loadingDownloads = false
+    private var status: NSStatusItem!
+    private var timer: Timer?
+    private var replaceItem: NSMenuItem!
+    private var collecting = false
+    private var gate = DecisionGate()
+    private var inFlight: Task<Void,Never>?
+    private var revision = 0
+    private var settle: Task<Void,Never>?
+    private var observers: [DispatchSourceFileSystemObject] = []
+    private var spaceRequest: (direction:Int, started:Date)?
+    private var returnSource: NSRunningApplication?
+    private var returnTarget: String?
+    private var returnUntil = Date.distantPast
+    private var latest = [String:Candidate]()
+    private var prefs = UserDefaults.standard.dictionary(forKey:"prefs") ?? [:]
+    private var hasKey = false
+    private var flags: (ai:Bool,codex:Bool) { (prefs["ai"] as? Bool == true, prefs["codex"] as? Bool == true) }
+    private func toast(_ text:String) { surface.send("toast",["text":text]) }
+
+    func applicationDidFinishLaunching(_ notification:Notification) {
+        guard NSRunningApplication.runningApplications(withBundleIdentifier:Bundle.main.bundleIdentifier ?? "app.dockit.dock").count < 2 else {
+            NSApp.terminate(nil); return
+        }
+        NativeDock.report = { [weak self] message in self?.toast(message) }
+        NativeDock.recover()
+        status = NSStatusBar.system.statusItem(withLength:NSStatusItem.variableLength)
+        status.button?.image = NSImage(systemSymbolName:"water.waves", accessibilityDescription:"Dockit")
+        status.button?.toolTip = "Dockit"
+        let menu = NSMenu()
+        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("小组件与应用","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
+            let item = menu.addItem(withTitle:label,action:#selector(reveal(_:)),keyEquivalent:id == "settings" ? "," : "")
+            item.representedObject = id; item.target = self
+        }
+        menu.addItem(.separator())
+        replaceItem = menu.addItem(withTitle:"替换系统程序坞",action:#selector(replaceDock),keyEquivalent:"")
+        replaceItem.target = self
+        menu.addItem(withTitle:"退出 Dockit",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = NSApp
+        status.menu = menu
+        surface.receive = { [weak self] action,data in self?.handle(action,data) }
+        surface.start()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(activityChanged(_:)),
+            name:NSWorkspace.didActivateApplicationNotification, object:nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector:#selector(spaceChanged(_:)),
+            name:NSWorkspace.activeSpaceDidChangeNotification, object:nil)
+        watchChanges()
+    }
+    func applicationWillTerminate(_ notification:Notification) {
+        guard status != nil else { return }
+        observers.forEach { $0.cancel() }
+        settle?.cancel()
+        inFlight?.cancel()
+        timer?.invalidate();codex.stop();NativeDock.apply(false)
+    }
+
+    @objc private func reveal(_ item:NSMenuItem) {
+        guard let name = item.representedObject as? String else { return }
+        surface.send("show",["name":name])
+    }
+    @objc private func replaceDock() {
+        if !NativeDock.ownsReplacement {
+            let alert = NSAlert()
+            alert.messageText = "暂时隐藏系统程序坞？"
+            alert.informativeText = "Dockit 将备份自动隐藏设置，调整显示延迟并重新启动系统程序坞。退出 Dockit 或取消勾选会恢复。"
+            alert.addButton(withTitle:"替换")
+            alert.addButton(withTitle:"取消")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        NativeDock.apply(!NativeDock.ownsReplacement)
+        replaceItem.state = NativeDock.ownsReplacement ? .on : .off
+        surface.reposition()
+        DispatchQueue.main.asyncAfter(deadline:.now()+1.4) { self.surface.reposition() }
+    }
+    private func updateKey(_ delete:Bool) {
+        let alert = NSAlert()
+        alert.messageText = delete ? "移除 OpenAI 密钥？" : "OpenAI API 密钥"
+        let field = NSSecureTextField(frame:NSRect(x:0,y:0,width:320,height:26))
+        if !delete {
+            field.placeholderString = "sk-…"
+            alert.informativeText = "只存入本机系统钥匙串，用于你开启的智能分析。"
+            alert.accessoryView = field
+            alert.window.initialFirstResponder = field
+        }
+        alert.addButton(withTitle:delete ? "移除" : "存入钥匙串")
+        alert.addButton(withTitle:"取消")
+        NSApp.activate(ignoringOtherApps:true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let value = field.stringValue.trimmingCharacters(in:.whitespacesAndNewlines)
+        field.stringValue = ""
+        guard delete ? KeyVault.remove() : (!value.isEmpty && !value.contains("\n") && KeyVault.save(value)) else {
+            toast("钥匙串更新失败，请检查输入与访问权限。");return
+        }
+        resetAnalysis()
+        hasKey = !delete
+        if delete { latest.removeAll(); prefs["ai"] = false; UserDefaults.standard.set(prefs,forKey:"prefs") }
+        surface.send("key",["hasKey":hasKey])
+    }
+    private func handle(_ action:String,_ obj:[String:Any]) {
+        switch action {
+        case "ready":
+            hasKey = KeyVault.read() != nil
+            surface.send("ready",["prefs":prefs,"hasKey":hasKey,"model":Intelligence.model])
+            if flags.codex { codex.start() }
+            tick()
+            timer?.invalidate()
+            timer = Timer.scheduledTimer(withTimeInterval:4,repeats:true) { [weak self] _ in
+                Task { @MainActor in self?.tick() }
+            }
+        case "prefs":
+            guard let next = obj["prefs"] as? [String:Any] else { return }
+            let previous = flags
+            let invalidate = ["ai","signals","notifications"].contains { field in
+                (prefs[field] as? Bool ?? false) != (next[field] as? Bool ?? false)
+            }
+            prefs = next
+            UserDefaults.standard.set(next,forKey:"prefs")
+            if flags.codex != previous.codex {
+                if flags.codex { codex.start() } else { codex.stop() }
+                tick()
+            }
+            if invalidate { resetAnalysis() }
+            enqueue()
+        case "key","forget":updateKey(action == "forget")
+        case "analyze":analyze(manual:true)
+        case "take":if let id = obj["id"] as? String { focus(id) }
+        case "returnApp":
+            if let app = returnSource, !app.isTerminated, Date() < returnUntil,
+               NSWorkspace.shared.frontmostApplication?.bundleIdentifier == returnTarget {
+                app.unhide()
+                if !app.activate(options:[]) { toast("未能返回之前的应用。") }
+            }
+            clearReturn()
+        case "space":
+            if let direction = obj["direction"] as? Int { stepSpace(direction) }
+        case "launch":if let id = obj["id"] as? String { apps.activate(id) }
+        case "downloads":
+            guard !loadingDownloads else { return }
+            loadingDownloads = true
+            downloadURLs.removeAll()
+            Task {
+                let files = await Task.detached(priority:.userInitiated) {
+                    RecentDownloads.list()
+                }.value
+                loadingDownloads = false
+                downloadURLs = files ?? []
+                surface.send("downloads",["files":downloadURLs.map { $0.lastPathComponent }, "unavailable":files == nil])
+            }
+        case "revealFile":
+            if let i = obj["index"] as? Int, downloadURLs.indices.contains(i) {
+                NSWorkspace.shared.activateFileViewerSelecting([downloadURLs[i]])
+            }
+        case "copyColor":
+            guard let value = obj["hex"] as? String,
+                  value.range(of:"^#[0-9A-F]{6}$",options:.regularExpression) != nil else { return }
+            NSPasteboard.general.clearContents()
+            if NSPasteboard.general.setString(value,forType:.string) { toast("已复制 " + value) }
+        case "directory":if let dir = try? DockitPaths.folder("Widgets") { NSWorkspace.shared.open(dir) }
+        case "addApp":
+            let chooser = NSOpenPanel()
+            chooser.allowedContentTypes = [.applicationBundle]
+            chooser.directoryURL = URL(fileURLWithPath:"/Applications")
+            if chooser.runModal() == .OK, let url = chooser.url {
+                var pinned = UserDefaults.standard.stringArray(forKey:"pinned") ?? []
+                pinned.removeAll { $0 == url.path }
+                pinned.insert(url.path,at:0)
+                UserDefaults.standard.set(pinned,forKey:"pinned");tick()
+            }
+        default:break
+        }
+    }
+    // Only offer relative navigation. Public macOS notifications expose no Space IDs.
+    private func stepSpace(_ direction:Int) {
+        guard spaceRequest == nil, direction == -1 || direction == 1 else { return }
+        guard CGPreflightPostEventAccess() else {
+            surface.send("spaceResult",["text":"需开启辅助功能权限"])
+            toast("请在系统设置的「隐私与安全性 → 辅助功能」中允许 Dockit，或使用 Control + 方向键。")
+            return
+        }
+        let key: CGKeyCode = direction == -1 ? 123 : 124
+        guard let source = CGEventSource(stateID:.combinedSessionState),
+              let down = CGEvent(keyboardEventSource:source, virtualKey:key, keyDown:true),
+              let up = CGEvent(keyboardEventSource:source, virtualKey:key, keyDown:false) else {
+            surface.send("spaceResult",["text":"无法发送快捷键"])
+            return
+        }
+        let start = Date()
+        spaceRequest = (direction,start)
+        for event in [down,up] {
+            event.flags = .maskControl
+            event.post(tap:.cghidEventTap)
+        }
+        DispatchQueue.main.asyncAfter(deadline:.now()+1.3) { [weak self] in
+            guard let self, self.spaceRequest?.started == start else { return }
+            self.spaceRequest = nil
+            self.surface.send("spaceResult",["text":"未检测到桌面切换"])
+        }
+    }
+    @objc private func spaceChanged(_ notification:Notification) {
+        guard let request = spaceRequest else { return }
+        spaceRequest = nil
+        surface.send("spaceResult",["ok":true,"direction":request.direction,"text":"桌面已切换"])
+    }
+    private func tick() {
+        guard !collecting else { return }
+        collecting = true
+        surface.send("apps",apps.collect())
+        let appMap = apps.apps, track = flags.codex
+        Task {
+            let sample = await Task.detached(priority:.utility) {
+                let root = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".codex/sessions")
+                return (Probes.processes(), Probes.memory(), track ? Activity.recent(in:root) : [], Probes.widgets(), Snapshot.read() != nil)
+            }.value
+            defer { collecting = false }
+            let visible = sample.3.map { widget -> [String:Any] in
+                var copy = widget
+                if widget["presentation"] as? String == "overlay",
+                   let bundle = widget["bundleID"] as? String,
+                   let match = apps.live.first(where: { $0.value.bundleIdentifier == bundle && !$0.value.isTerminated }) {
+                    copy["overlayApp"] = match.key
+                }
+                return copy
+            }
+            var payload: [String:Any] = ["external":visible,"chromeConnected":sample.4]
+            if let ps = sample.0 {
+                meter.sample(ps,apps:appMap,cores:ProcessInfo.processInfo.activeProcessorCount)
+                payload["top"] = meter.top.map(\.payload)
+                payload["hot"] = meter.hot;payload["cpu"] = meter.cpu
+                payload["mem"] = sample.1
+            }
+            var usage: [String:Any] = ["tasks":flags.codex ? sample.2 : [], "error":codex.status,
+                                      "status":"仅统计最近 10 分钟仍有事件且可确认启动的本机任务"]
+            if flags.codex, let snapshot = codex.snapshot, !snapshot.stale {
+                let primary = snapshot.windows.first { $0.id == "codex.primary" && !$0.expired }
+                if let primary {
+                    usage["remaining"] = 100 - primary.used
+                    usage["reset"] = primary.resets?.timeIntervalSince1970
+                    usage["minutes"] = primary.minutes
+                } else { usage["error"] = "本时段额度不可用。" }
+                if let other = snapshot.windows.first(where:{ $0.id == "codex.secondary" && !$0.expired && $0.minutes == 10080 }) {
+                    usage["secondary"] = 100 - other.used
+                }
+            } else if codex.snapshot?.stale == true { usage["error"] = "额度已过期，正在等待新数据。" }
+            payload["codex"] = usage
+            surface.send("sample",payload)
+            // Never leave stale links on screen after a source was closed or revoked.
+            if !latest.isEmpty {
+                let live = context().candidates
+                let lost = latest.values.filter { !live.contains($0) }.map(\.id)
+                if !lost.isEmpty {
+                    lost.forEach { latest.removeValue(forKey:$0) }
+                    surface.send("invalidate",["ids":lost])
+                }
+            }
+            if flags.ai && hasKey { analyze() }
+        }
+    }
+
+    // React to atomic writes immediately. The existing 4 s sampler also covers stale
+    // browser snapshots and file providers that don't rename their temporary files.
+    private func watchChanges() {
+        for name in ["Browser","Widgets"] {
+            guard let folder = try? DockitPaths.folder(name) else { continue }
+            let fd = open(folder.path, O_EVTONLY)
+            guard fd >= 0 else { continue }
+            let observer = DispatchSource.makeFileSystemObjectSource(fileDescriptor:fd,
+                eventMask:[.write,.rename], queue:.main)
+            observer.setEventHandler { [weak self] in
+                Task { @MainActor in self?.enqueue() }
+            }
+            observer.setCancelHandler { close(fd) }
+            observers.append(observer)
+            observer.resume()
+        }
+    }
+    @objc private func activityChanged(_ notification: Notification) {
+        if returnSource != nil && (NSWorkspace.shared.frontmostApplication?.bundleIdentifier != returnTarget || Date() >= returnUntil) {
+            clearReturn()
+        }
+        enqueue()
+    }
+    private func clearReturn() {
+        returnSource = nil
+        returnTarget = nil
+        surface.send("returnApp",[:])
+    }
+    private func handoff(to target:String) {
+        let foreground = NSWorkspace.shared.frontmostApplication
+        clearReturn()
+        if let source = foreground, source.processIdentifier != getpid(),
+           let destination = apps.live[target]?.bundleIdentifier,
+           source.bundleIdentifier != destination, let name = source.localizedName {
+            returnSource = source
+            returnTarget = destination
+            returnUntil = Date().addingTimeInterval(15)
+            surface.send("returnApp",["name":name])
+        }
+        apps.activate(target)
+    }
+    private func enqueue() {
+        guard hasKey, flags.ai else { return }
+        settle?.cancel()
+        settle = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds:350_000_000) } catch { return }
+            self?.analyze()
+        }
+    }
+    private func resetAnalysis() {
+        revision += 1
+        settle?.cancel()
+        inFlight?.cancel()
+        inFlight = nil
+        latest.removeAll()
+        gate = DecisionGate()
+        surface.send("cleared")
+    }
+    private func context() -> Context {
+        let front = NSWorkspace.shared.frontmostApplication
+        let browser = front?.bundleIdentifier == "com.google.Chrome"
+        var list = (Snapshot.read()?.tabs ?? []).map { tab in
+            Candidate("tab-\(tab.id)", tab.active == true && browser ? "tab.active" : "tab", tab.title)
+        }
+        let signals = prefs["signals"] as? Bool == true
+        let notifications = prefs["notifications"] as? Bool == true
+        if signals || notifications {
+            for widget in Probes.widgets() {
+                guard let bundle = widget["bundleID"] as? String, let id = widget["id"] as? String,
+                      let pair = apps.live.first(where: { $0.value.bundleIdentifier == bundle && !$0.value.isTerminated })
+                      else { continue }
+                let app = pair.value.localizedName ?? "App"
+                let status = signals ? widget["signal"] as? String : nil
+                let title = notifications ? widget["notificationTitle"] as? String : nil
+                guard title != nil || status != nil else { continue }
+                list.append(Candidate("widget-" + id, status.map { "app." + $0 } ?? "notification",
+                                      title ?? app, target:pair.key, deadlineUnix:widget["deadlineUnix"] as? Int))
+            }
+        }
+        return Context(front:front?.localizedName ?? "", mode:prefs["mode"] as? String ?? "all", candidates:list)
+    }
+
+    private func analyze(manual: Bool = false) {
+        guard manual || (flags.ai && hasKey) else { return }
+        let input = context()
+        if inFlight != nil {
+            if !manual { return }
+            revision += 1
+            inFlight?.cancel()
+            inFlight = nil
+        }
+        guard gate.start(input,manual:manual) else { return }
+        guard let key = KeyVault.read() else {
+            gate.retry()
+            surface.send("aiError",["text":"请先设置 API 密钥。"])
+            return
+        }
+        let token = revision
+        inFlight = Task {
+            defer { if token == revision { inFlight = nil } }
+            do {
+                let start = ProcessInfo.processInfo.systemUptime
+                let decision = try await Intelligence.run(key:key,context:input)
+                let elapsed = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+                guard hasKey, revision == token, !Task.isCancelled else { return }
+                guard input == context() else {
+                    gate.discard()
+                    if manual { surface.send("aiError",["text":"工作内容已变更，已忽略旧结果。"]) }
+                    enqueue()
+                    return
+                }
+                latest = Dictionary(uniqueKeysWithValues:input.candidates.map { ($0.id,$0) })
+                let status = ["app.failed":"任务失败", "app.needsInput":"等待确认", "app.completed":"任务完成"]
+                let notices: [[String:Any]] = decision.attention.map { n in
+                    let item = n.item, tab = item.kind.hasPrefix("tab")
+                    let app = apps.names[item.target] ?? "应用"
+                    let label = tab ? "Chrome · 已允许的标签" : "\(app) · \(status[item.kind] ?? "通知")"
+                    var notice: [String:Any] = ["id":item.id,"title":item.name,"reason":n.reason,"lane":n.lane,
+                        "priority":n.priority, "actionable":n.actionable, "kind":item.kind,
+                        "label":label, "app":tab ? "chrome" : item.target, "cta":tab ? "返回标签页" : "切回应用"]
+                    if let seconds = item.deadlineUnix { notice["deadline"] = seconds * 1_000 }
+                    return notice
+                }
+                surface.send("analysis",["mode":decision.mode,"queue":notices,"requestMs":elapsed])
+            } catch {
+                guard revision == token, !Task.isCancelled else { return }
+                gate.retry()
+                surface.send("aiError",["text":(error as? IntelligenceError)?.errorDescription ?? "分析暂时不可用，请检查网络。","manual":manual])
+            }
+        }
+    }
+    private func focus(_ id:String) {
+        guard let candidate = latest[id], context().candidates.contains(candidate) else {
+            toast("来源已变更或离线，请重新分析。")
+            return
+        }
+        if !candidate.kind.hasPrefix("tab") { handoff(to:candidate.target); return }
+        guard let tab = Snapshot.read()?.tabs.first(where:{ "tab-\($0.id)" == id && $0.title == candidate.name }),
+              let url = try? DockitPaths.folder("Browser").appendingPathComponent("focus.json"),
+              let data = try? JSONEncoder().encode(Snapshot([tab])) else { toast("标签已变更或扩展离线，请重新分析。");return }
+        do { try data.write(to:url,options:.atomic);handoff(to:"chrome") }
+        catch { toast("未能切换标签页。") }
+    }
+}

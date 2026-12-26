@@ -1,0 +1,8 @@
+{
+  "id": "launch",
+  "name": "发布",
+  "value": "等待确认",
+  "bundleID": "com.apple.MobileSMS",
+  "signal": "needsInput",
+  "notificationTitle": "发布流程已暂停，需要你现在确认最后一版文案。"
+}

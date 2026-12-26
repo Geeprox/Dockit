@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Dockit · 标签接手",
+  "description": "点一下允许 Dockit 关注当前标签标题，再点取消。仅在本机与 Dockit 通信。",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "nativeMessaging", "storage"],
+  "action": { "default_title": "允许 Dockit 关注当前标签标题" },
+  "background": { "service_worker": "worker.js" }
+}

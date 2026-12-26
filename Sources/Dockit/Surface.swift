@@ -1,0 +1,144 @@
+import AppKit
+import WebKit
+
+final class DockPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+}
+
+@MainActor
+final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
+    let panel = DockPanel(contentRect: .zero, styleMask:[.borderless, .nonactivatingPanel], backing:.buffered, defer:false)
+    private var glass: [NSVisualEffectView] = []
+    private var web: WKWebView!
+    private var regions: [NSRect] = []
+    var receive: (String, [String:Any]) -> Void = { _,_ in }
+    private var timer: Timer?
+    private var outside: Any?
+    private var expanded = false
+    private var immersive = false
+    private var optionDown = false
+    private var lastPointer = CGPoint.zero
+
+    func start() {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        config.userContentController.add(self, name: "dockit")
+        web = WKWebView(frame:.zero,configuration:config)
+        web.navigationDelegate = self
+        web.setValue(false,forKey:"drawsBackground")
+        panel.isOpaque = false
+        panel.isReleasedWhenClosed = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary,.stationary,.ignoresCycle]
+        panel.ignoresMouseEvents = true
+        panel.acceptsMouseMovedEvents = true
+        panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        let content = NSView(frame:.zero)
+        panel.contentView = content
+        web.autoresizingMask = [.width,.height]
+        content.addSubview(web)
+        reposition()
+        panel.orderFrontRegardless()
+        guard let dir = Bundle.main.resourceURL?.appendingPathComponent("Web") else { return }
+        web.loadFileURL(dir.appendingPathComponent("index.html"), allowingReadAccessTo:dir)
+        NotificationCenter.default.addObserver(self, selector:#selector(reposition),name:NSApplication.didChangeScreenParametersNotification, object:nil)
+        let timer = Timer(timeInterval:1.0/30,repeats:true) { [weak self] _ in
+            Task { @MainActor in self?.hitTest() }
+        }
+        RunLoop.main.add(timer,forMode:.common)
+        self.timer = timer
+        outside = NSEvent.addGlobalMonitorForEvents(matching:[.leftMouseDown,.rightMouseDown]) { [weak self] _ in
+            guard self?.expanded == true else { return }
+            self?.send("close")
+        }
+    }
+
+    private func layoutGlass(_ count: Int) {
+        guard let content = panel.contentView else { return }
+        let trays = regions.prefix(min(4,max(count,0)))
+        while glass.count < trays.count {
+            let view = NSVisualEffectView()
+            view.material = .underWindowBackground
+            view.appearance = NSAppearance(named:.aqua)
+            view.blendingMode = .behindWindow
+            view.state = .active
+            view.wantsLayer = true
+            view.layer?.masksToBounds = true
+            view.layer?.cornerCurve = .continuous
+            content.addSubview(view, positioned:.below, relativeTo:web)
+            glass.append(view)
+        }
+        for (i,view) in glass.enumerated() {
+            view.isHidden = i >= trays.count
+            if !view.isHidden {
+                view.frame = trays[i]
+                view.layer?.cornerRadius = trays[i].height * 0.37
+            }
+        }
+    }
+
+    @objc func reposition() {
+        guard let screen = NSScreen.screens.first else { return }
+        let base = NativeDock.ownsReplacement ? screen.frame : screen.visibleFrame
+        var frame = base
+        if !immersive { frame.size.height = min(base.height, 640) }
+        panel.setFrame(frame,display:true)
+        web.frame = panel.contentView?.bounds ?? .zero
+    }
+
+    func send(_ type:String, _ payload:[String:Any] = [:]) {
+        guard web != nil, JSONSerialization.isValidJSONObject(payload) else { return }
+        web.callAsyncJavaScript("window.dockitReceive?.(type, payload)", arguments:["type":type,"payload":payload],in:nil,in:.page,completionHandler:nil)
+    }
+    private func hitTest(force:Bool = false) {
+        let cursor = NSEvent.mouseLocation
+        let down = !panel.ignoresMouseEvents && NSEvent.modifierFlags.contains(.option)
+        if down != optionDown {
+            optionDown = down
+            send("option",["down":down])
+        }
+        if cursor == lastPointer && !force { return }
+        lastPointer = cursor
+        if NSEvent.pressedMouseButtons != 0 && !panel.ignoresMouseEvents { return }
+        let point = panel.convertPoint(fromScreen:cursor)
+        let outside = !regions.contains { $0.insetBy(dx:-3,dy:-3).contains(point) }
+        if panel.ignoresMouseEvents != outside {
+            panel.ignoresMouseEvents = outside
+            if outside { send("leave") }
+        }
+    }
+    func userContentController(_ c:WKUserContentController,didReceive message:WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, message.frameInfo.request.url?.isFileURL == true,
+              let obj = message.body as? [String:Any], let action = obj["action"] as? String else { return }
+        if action == "immersive" {
+            immersive = obj["enabled"] as? Bool == true
+            reposition()
+            if immersive && obj["passive"] as? Bool != true {
+                panel.makeKey()
+                panel.makeFirstResponder(web)
+            } else {
+                panel.resignKey()
+            }
+        } else if action == "rects" {
+            expanded = obj["expanded"] as? Bool ?? false
+            regions = (obj["rects"] as? [[Double]] ?? []).compactMap { rect in
+                guard rect.count == 4 else { return nil }
+                return NSRect(x:rect[0],y:panel.frame.height-rect[1]-rect[3],width:rect[2],height:rect[3])
+            }
+            layoutGlass(obj["trays"] as? Int ?? 1)
+            hitTest(force:true)
+        } else { receive(action,obj) }
+    }
+    func webView(_ webView:WKWebView,decidePolicyFor action:WKNavigationAction,
+                 decisionHandler:@escaping (WKNavigationActionPolicy)->Void) {
+        decisionHandler(action.request.url?.isFileURL == true ? .allow : .cancel)
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        NativeDock.apply(false)
+        NSApp.terminate(nil)
+    }
+}

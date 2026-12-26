@@ -1,0 +1,76 @@
+/* Porcelain faces share the same 100-unit artwork in the Dock and the player. */
+.mini-dial{
+ --ink:#161b25;--face:#fcfdff;--track:#e1e5eb;--blue:#237bed;--pin:#2775f8;
+ position:relative;display:block;pointer-events:none;width:100%;aspect-ratio:1;border-radius:50%;
+ background:radial-gradient(ellipse at 37% 22%,white,var(--face) 47%,#f1f4f9 84%,#e2e7f2);
+ box-shadow:inset 0 .8px 1px white,inset 0 -1.4px 1.2px #48517a36,inset 0 0 1.7px #20325430;
+ color:var(--ink);isolation:isolate
+}
+.mini-dial>svg{position:absolute;inset:0;width:100%;height:100%}
+.mini-dial text{font-family:ui-rounded,'SF Pro Rounded',-apple-system,Arial,sans-serif;text-anchor:middle}
+.mini-dial[data-metric=weather]{--pin:#268fed}
+.mini-dial .marker{filter:drop-shadow(0 .4px .6px #16509a26)}
+.mini-dial.unknown :is(.marker,.sweep){visibility:hidden}
+.mini-dial.unknown .spectrum{opacity:.22}
+.mini-dial .spectrum{position:absolute;inset:0;border-radius:50%;mask:radial-gradient(closest-side,transparent 69%,#000 70.5% 85.1%,transparent 86.5%);-webkit-mask:radial-gradient(closest-side,transparent 69%,#000 70.5% 85.1%,transparent 86.5%)}
+.spectrum:before,.spectrum:after{content:"";position:absolute;width:8%;height:8%;border-radius:50%;left:18.42%;top:73.58%;background:#49c8e9}
+.spectrum:after{left:73.58%;background:#ee4060}
+.mini-dial .sprinkle path{stroke:#2a99ed;stroke-width:1.02;stroke-linecap:round;opacity:0;animation:drops linear infinite}
+.mini-dial .sprinkle[data-dry] path{animation:none}
+.mini-dial .turning{filter:url(#roll-softness)}
+@keyframes drops{
+ 0%{transform:translate(0,0);opacity:0}
+ 21%{opacity:.75}
+ 70%{opacity:.95}
+ 100%{transform:translate(-7px,46px);opacity:0}
+}
+#dock .compact.id-clock .instrument{border-radius:50%}
+#dock .compact:has(.mini-dial){border-radius:50%}
+#dock .compact .mini-dial{max-height:100%}
+.rain-chance{font-size:10.5px;line-height:1;color:#a7dcff;font-weight:550;font-variant-numeric:tabular-nums}
+#panel[data-name=dials]{
+ width:min(554px,calc(100vw - 28px));padding:18px 22px 16px;
+ background:linear-gradient(152deg,#d3e9ff24,#478cf40b 60%,#bac6fa22),var(--pane);border-radius:30px
+}
+#panel[data-name=dials] .head{margin-bottom:0;padding:0 1px 0 3px}
+.dial-hint{color:#ffffffbd;font-size:12px}
+.specimens{display:grid;grid-template-columns:repeat(4,1fr);gap:21px;margin:24px 2px 19px}
+.specimen{display:grid;gap:11px;font-size:13px;letter-spacing:.15px;text-align:center;align-content:start;font-weight:510}
+.specimen .mini-dial{box-shadow:inset 0 1.3px 1.5px #fff,inset 0 -2.5px 2px #40588c36,inset 0 0 1.5px #36437b45,0 1px 1px #0c153243,0 3px 5px -1px #00163540,0 9px 16px -6px #020e2940}
+.dial-actions{display:flex;align-items:center;gap:13px;border-top:1px solid #ffffff25;padding-top:14px}
+.dial-actions .round{width:32px;height:32px}
+.dial-actions .btn{border-radius:20px;padding-inline:16px;min-height:34px;flex-shrink:0;box-shadow:inset 0 1px 1px #ffffff52,0 1px 3px #14356633}
+#playhead{flex:1;min-width:46px;appearance:none;-webkit-appearance:none;border-radius:0;background:transparent;padding:0 5px 0 1px;height:26px;cursor:pointer}
+#playhead::-webkit-slider-runnable-track{height:4px;border-radius:6px;background:linear-gradient(to right,#fff var(--elapsed),#fff4 var(--elapsed))}
+#playhead::-webkit-slider-thumb{width:12px;height:12px;margin-top:-4px;border-radius:50%;appearance:none;-webkit-appearance:none;background:#fff;box-shadow:0 1px 4px #071c4540}
+#playhead:active::-webkit-slider-thumb{scale:1.3}
+@media(min-width:720px) and (max-width:1140px){
+ #bar button.sky-button{display:none}
+}
+@media(min-width:720px) and (max-width:1040px){
+ #bar .status,#bar [data-arg=help]{display:none}
+}
+@media(min-width:720px) and (max-width:805px){
+ #bar [data-action=moonPreview]{display:none}
+}
+@media(max-width:719px){
+ #dock .item.compact:is(.id-codex,.id-weather,.id-clock,.id-system){width:62px!important;height:62px;order:0}
+ #dock[data-mode=all] .item.id-system.compact{display:block}
+ #dock .item.compact.id-clock .instrument{border-radius:50%}
+}
+@media(max-width:520px){
+ #panel[data-name=dials]{padding:16px}
+ .specimens{gap:9px;margin:20px 0 14px}
+ .specimen{font-size:11px;gap:9px}
+ .dial-actions{gap:10px;padding-top:12px}
+}
+@media(max-width:365px){.specimen{font-size:10px;letter-spacing:0}.specimens{gap:6px}}
+
+
+[data-finish=graphite] .mini-dial{
+ --face:#1a1d24;--ink:#f6f8ff;--track:#3b4048;--blue:#67baff;--pin:#56a5ff;
+ background:radial-gradient(ellipse at 35% 0%,#343842,#191c24 67%,#11151a);
+ box-shadow:inset 0 1.2px 1.4px #ffffff82,inset 0 -1px 1.5px #0008,0 1.5px 2px #04050941,0 7px 13px -7px #0007
+}
+[data-finish=graphite] .mini-dial .sprinkle path{stroke:#80d3ff}
+.mini-dial.landing{position:absolute;inset:0;z-index:1}

@@ -1,0 +1,171 @@
+'use strict';
+// Evidence is classified once. The local clock and focus control visibility between requests.
+function routeNotices(now=Date.now(),queue=state.queue){
+ let changed=false;
+ for(const t of queue){
+   t.baseLane??=t.lane;
+   const remaining=Number.isFinite(t.deadline)?t.deadline-now:Infinity;
+   let lane=t.baseLane;
+   if(t.kind==='tab.active'||t.kind==='app.completed')lane='quiet';
+   else if(remaining<=0&&lane==='now')lane='later';
+   else if(remaining>0&&remaining<=900000&&t.actionable&&t.baseLane!=='quiet')lane='now';
+   if(lane==='now'&&prefs.mode==='focus'&&remaining>120000)lane='later';
+   if(t.lane!==lane){t.lane=lane;changed=true}
+ }
+ return changed
+}
+function compareNotices(a,b,now){
+ const due=t=>Number.isFinite(t.deadline)&&t.deadline>now&&t.deadline-now<=900000?t.deadline:Infinity;
+ return (due(a)-due(b))||((b.priority||0)-(a.priority||0))
+}
+function leadNotice(){
+ const t=firstNow();
+ return t&&prefs.peek&&keyOf(t)!==mutedPeek?t:null
+}
+function inlineSource(active){
+ const t=leadNotice();
+ if(!t||narrow())return null;
+ const p=active.find(p=>p.id===t.app);
+ if(!p||!(p.action==='app'||p.id==='codex')||usesDial(p.id))return null;
+ if(active.reduce((n,p)=>n+p.width+13,46)+224>innerWidth/.76)return null;
+ return t
+}
+function sourceLabel(t){return t.app==='chrome'?'Chrome':names(t.app)}
+function inlineLabel(t){
+ if(t.short)return t.short.replace(' 分钟后截止',' 分钟截止');
+ if(t.app==='codex'){
+   const n=state.codex.tasks.length;
+   return n?n+' 项运行中':'等待操作'
+ }
+ return t.kind==='app.failed'?'执行失败':'需要接手'
+}
+function briefContent(t){
+ const line=esc(sourceLabel(t)+' · '+inlineLabel(t));
+ return `<button class="brief-copy" data-action="inbox" aria-label="查看接手提醒，${esc(t.title)}"><span>${line}</span><strong>${esc(t.title)}</strong></button>
+   <button class="brief-go" data-action="take" data-arg="${esc(t.id)}" aria-label="${esc(t.cta||'前往处理')}">${icon('right',23)}</button>`
+}
+function dockButton(p){
+ const open=inlineItem?.app===p.id;
+ const cls='item id-'+p.id.split('.')[0]+(folded(p.id)?' compact':'');
+ const props=`data-id="${esc(p.id)}" style="width:${open?p.width+224:p.width}px"`;
+ const name=`aria-label="${esc(p.name)}" aria-haspopup="dialog"`;
+ if(!open)return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`;
+ return `<div role="group" class="${cls} hosting" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(inlineItem)}</div></div>`
+}
+function canReflow(){
+ return !(state.review||state.open||state.fly||state.drag||dock.matches(':hover')||dock.querySelector(':focus-visible')||hoverX!=null)
+}
+function updateSlot(force=false){
+ routeNotices();
+ const target=inlineSource(items.map(t=>plugins.get(t.id)).filter(Boolean));
+ if((target?keyOf(target):'')===(inlineItem?keyOf(inlineItem):'')){
+   if(target){
+     const go=dock.querySelector('.brief-go');
+     if(go?.disabled){
+       go.disabled=false;
+       dock.querySelector('.brief-copy strong').textContent=target.title
+     }
+     inlineItem=target;
+     const tag=dock.querySelector('.brief-copy span'),label=sourceLabel(target)+' · '+inlineLabel(target);
+     if(tag&&tag.textContent!==label)tag.textContent=label
+   }
+   return
+ }
+ // Keep the exact target under the mouse. Expired actions become inert immediately.
+ if(!force&&!canReflow()){
+   if(inlineItem&&!state.queue.some(t=>t.lane==='now'&&keyOf(t)===keyOf(inlineItem))){
+     const btn=dock.querySelector('.brief-go');
+     if(btn&&!btn.disabled){btn.disabled=true;dock.querySelector('.brief-copy strong').textContent='查看接手列表'}
+   }
+   return
+ }
+ renderDock(true)
+}
+let inspectLoads=false;
+function inspectResources(visible){
+ if(!visible&&!inspectLoads)return;
+ inspectLoads=visible;
+ dock.classList.toggle('inspecting',visible);
+ for(const t of items){
+   const el=t.el.querySelector('.source-icon')||t.el;
+   const tile=el.querySelector('.tile');
+   if(!tile)continue;
+   const prev=tile.querySelector('.cpu-readout');
+   const row=visible&&state.top.find(row=>row.id===t.id);
+   if(row&&prev){
+     prev.textContent=percent(row.cpu);
+     continue
+   }
+   prev?.remove();
+   if(row)tile.insertAdjacentHTML('beforeend',overlaysFor(t.id,false))
+ }
+}
+window.addEventListener('keydown',e=>{
+ if(e.key==='Alt'&&!e.repeat&&!state.open&&!state.review)inspectResources(true)
+});
+window.addEventListener('keyup',e=>{if(e.key==='Alt')inspectResources(false)});
+window.addEventListener('blur',()=>inspectResources(false));
+const returnPoint=$('#returnPoint');
+let returnTimer,returnName='';
+function placeReturn(){
+ const blocked=state.open||state.fly||state.review||!night.hidden||!horizon.hidden||!peek.hidden;
+ returnPoint.hidden=!returnName||!!blocked;
+ if(returnPoint.hidden)return;
+ const top=dock.getBoundingClientRect().top;
+ returnPoint.style.bottom=innerHeight-top+13+'px';
+ const x=tileCenter(state.handoff?.app||'codex');
+ returnPoint.style.left=clamped(x-returnPoint.offsetWidth/2,10,innerWidth-returnPoint.offsetWidth-10)+'px'
+}
+function clearReturn(){
+ clearTimeout(returnTimer);returnName='';returnPoint.hidden=true;reportRects()
+}
+function offerReturn(name){
+ clearTimeout(returnTimer);
+ returnName=name;
+ returnPoint.innerHTML=act('returnApp',icon('left',14)+'回到 '+esc(name),'','rewind');
+ placeReturn();reportRects();returnTimer=setTimeout(clearReturn,15000)
+}
+let exitTimer,inlineItem=null;
+function scheduleSlot(){
+ clearTimeout(exitTimer);
+ exitTimer=setTimeout(()=>updateSlot(),180)
+}
+function arbDemo(type){
+ if(native)return;
+ closePanel();
+ if(state.review)foldReview(true);
+ mutedPeek='';prefs.peek=true;state.dismissed.clear();state.snooze=[];
+ state.queue=demoQueue();state.codex=demoCodex();
+ state.focusUntil=0;prefs.mode=type==='focus'?'focus':'all';
+ if(type==='quiet')state.queue=state.queue.filter(t=>t.lane!=='now');
+ if(type==='rush'){
+   const tab=state.queue.find(t=>t.app==='chrome');
+   Object.assign(tab,{title:'合并前请审核',priority:2.1,deadline:Date.now()+240000,actionable:true,
+     reason:'你是本次发布的审核人，距合并只剩 4 分钟。'});
+   updateDeadline(tab,Date.now())
+ }
+ apply(true)
+}
+function progressFor(app){return state.overlays.find(w=>w.overlayApp===app)}
+function overlaysFor(app,hot){
+ if(inspectLoads){
+  const row=state.top.find(t=>t.id===app);
+  if(row&&Number.isFinite(row.cpu))return '<span class="cpu-readout">'+Math.round(row.cpu)+'%</span>'
+ }
+ const build=progressFor(app);
+ if(build&&build.progress<100)return `<progress class="build-progress" max="100" value="${build.progress}" aria-label="构建进度"></progress>`;
+ if(!hot)return '';
+ const samples=state.loadSamples.get(app)||[];
+ const max=Math.max(100,...samples);
+ return '<span aria-hidden="true" class="load-strip">'+spark(samples.map(n=>n*100/max),true,16)+'</span>'
+}
+function trackLoad(){
+ for(const row of state.top){
+   if(!row.id||!Number.isFinite(row.cpu))continue;
+   const a=state.loadSamples.get(row.id)||[];
+   state.loadSamples.set(row.id,[...a.slice(-15),row.cpu])
+ }
+ if(inspectLoads)inspectResources(true);
+ if(glance&&document.querySelector('#tip .metrics'))$('#tip').innerHTML=systemGlance(glance);
+ for(const id of state.loadSamples.keys())if(!state.top.some(row=>row.id===id))state.loadSamples.delete(id)
+}
