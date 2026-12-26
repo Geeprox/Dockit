@@ -129,3 +129,6 @@
  .day-where .btn{font-size:12px}
  .day-where .btn svg{display:none}
 }
+.db-item.drop-ready .day-memo{box-shadow:var(--rim),inset 0 0 0 2px #d59524,0 0 12px #ffdfa8}
+.db-item.drop-ready .day-memo .day-pencil{translate:-4px 3px}
+#memo-text.drop-ready{outline:2px solid #d5a444;outline-offset:2px;border-radius:6px}

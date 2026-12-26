@@ -84,8 +84,21 @@ case "$MODE" in
     done
     plutil -lint "$APP/Contents/Info.plist"
     plutil -extract NSRemindersFullAccessUsageDescription raw "$APP/Contents/Info.plist" >/dev/null
-    codesign -d --entitlements - "$APP" > "$PWD/dist/Dockit.entitlements"
-    python3 -c 'import plistlib; assert plistlib.load(open("dist/Dockit.entitlements", "rb")).get("com.apple.security.personal-information.calendars") is True'
+    # codesign -d prints a human-readable tree by default. Require an
+    # XML plist and verify both slices of the shipped app against the source.
+    for arch in arm64 x86_64; do
+      codesign -d --arch "$arch" --entitlements - --xml "$APP" > "dist/$arch.entitlements"
+      python3 - "$arch" <<'VERIFY_PLIST'
+from pathlib import Path
+import plistlib
+import sys
+expected = plistlib.loads(Path("script/App.entitlements").read_bytes())
+assert expected == {"com.apple.security.personal-information.calendars": True}
+actual = plistlib.loads(Path("dist", sys.argv[1] + ".entitlements").read_bytes())
+assert actual == expected, actual
+print("Verified app entitlements on", sys.argv[1])
+VERIFY_PLIST
+    done
     ditto -c -k --keepParent "$APP" dist/Dockit-0.9.0-universal.zip
     IMAGE="$(mktemp -d "$PWD/dist/.image.XXXXXX")"
     ditto "$APP" "$IMAGE/Dockit.app"

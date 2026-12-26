@@ -66,12 +66,13 @@ struct ShelfContents {
 }
 
 enum ShelfRegion {
-    case handle, tile
+    case handle, tile, editor
 
     /// CSS rects use a top-left origin. A native view may use either orientation.
     func frame(_ rect: [Double]?, in bounds: CGRect, flipped: Bool) -> CGRect? {
         guard let rect, rect.count == 4, rect.allSatisfy(\.isFinite) else { return nil }
         switch self {
+        case .editor: guard (100...400).contains(rect[2]), (28...160).contains(rect[3]) else { return nil }
         case .handle: guard (12...460).contains(rect[2]), (12...90).contains(rect[3]) else { return nil }
         case .tile: guard (8...180).contains(rect[2]), (8...180).contains(rect[3]) else { return nil }
         }
@@ -301,9 +302,8 @@ private final class ShelfHandle: NSView, NSDraggingSource {
 final class ShelfWebView: WKWebView {
     weak var shelf: FileShelf? {
         didSet {
-            if !registeredDraggedTypes.contains(.fileURL) {
-                registerForDraggedTypes(registeredDraggedTypes + [.fileURL])
-            }
+            let additions: [NSPasteboard.PasteboardType] = [.fileURL, .URL, .string]
+            registerForDraggedTypes(registeredDraggedTypes + additions.filter { !registeredDraggedTypes.contains($0) })
         }
     }
     var shelfTileRect: [Double]? {
@@ -312,23 +312,50 @@ final class ShelfWebView: WKWebView {
     var warpTileRect: [Double]? {
         didSet { if warpTileRect == nil && hovering == .warp { highlight(nil) } }
     }
+    var noteTileRect: [Double]? {
+        didSet { if noteTileRect == nil && hovering == .memo { highlight(nil) } }
+    }
+    var noteTextRect: [Double]?
+    var noteHover: (Bool) -> Void = { _ in }
+    var noteDrop: ((_ text: String, _ link: Bool) -> Void)?
     var shelfHover: (Bool) -> Void = { _ in }
     var warpHover: (Bool) -> Void = { _ in }
     var warpDrop: ((URL) -> Void)?
-    private enum Destination { case shelf, warp }
+    private enum Destination { case shelf, warp, memo }
     private var hovering: Destination?
-    private var fileDrag = false
+    private var intercept = false
+
+    // An accessory app has no main Edit menu to forward text shortcuts.
+    // Route them only while editing this draft in our own key panel.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if noteTextRect != nil, window?.isKeyWindow == true,
+           event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
+           let key = event.charactersIgnoringModifiers?.lowercased(),
+           let selector = ["a": "selectAll:", "c": "copy:", "x": "cut:", "v": "paste:"][key],
+           NSApp.sendAction(NSSelectorFromString(selector), to: nil, from: self) { return true }
+        return super.performKeyEquivalent(with: event)
+    }
 
     private func highlight(_ next: Destination?) {
         guard hovering != next else { return }
         if hovering == .shelf || next == .shelf { shelfHover(next == .shelf) }
+        if hovering == .memo || next == .memo { noteHover(next == .memo) }
         if hovering == .warp || next == .warp { warpHover(next == .warp) }
         hovering = next
     }
 
     private func overTile(_ sender: NSDraggingInfo) -> Destination? {
-        guard shelf?.accepts(sender) == true else { return nil }
         let point = convert(sender.draggingLocation, from: nil)
+        let board = sender.draggingPasteboard
+        let types = board.types ?? []
+        if noteDrop != nil, sender.draggingSource == nil, sender.draggingSourceOperationMask.contains(.copy),
+           !types.contains(.fileURL), types.contains(.string) || types.contains(.URL),
+           board.pasteboardItems?.count == 1,
+           ShelfRegion.tile.frame(noteTileRect, in: bounds, flipped: isFlipped)?.contains(point) == true ||
+           ShelfRegion.editor.frame(noteTextRect, in: bounds, flipped: isFlipped)?.contains(point) == true {
+            return .memo
+        }
+        guard shelf?.accepts(sender) == true else { return nil }
         if ShelfRegion.tile.frame(shelfTileRect, in: bounds, flipped: isFlipped)?.contains(point) == true {
             return .shelf
         }
@@ -349,31 +376,40 @@ final class ShelfWebView: WKWebView {
         let types = sender.draggingPasteboard.types ?? []
         // Refuse legacy filenames, promised files and external URL navigation
         // even when no modern file URL accompanies them.
-        fileDrag = types.contains(.fileURL) || (sender.draggingSource == nil && types.contains(.URL))
+        intercept = types.contains(.fileURL)
+            || (sender.draggingSource == nil && (types.contains(.URL) || types.contains(.string)))
             || types.contains { type in
                 type.rawValue == "NSFilenamesPboardType" || type.rawValue == "NSFilesPromisePboardType"
                     || NSFilePromiseReceiver.readableDraggedTypes.contains(type.rawValue)
             }
-        return fileDrag ? updateDrop(sender) : super.draggingEntered(sender)
+        return intercept ? updateDrop(sender) : super.draggingEntered(sender)
     }
 
     override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        fileDrag ? updateDrop(sender) : super.draggingUpdated(sender)
+        intercept ? updateDrop(sender) : super.draggingUpdated(sender)
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
-        if fileDrag { highlight(nil) } else { super.draggingExited(sender) }
+        if intercept { highlight(nil) } else { super.draggingExited(sender) }
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        fileDrag ? overTile(sender) != nil : super.prepareForDragOperation(sender)
+        intercept ? overTile(sender) != nil : super.prepareForDragOperation(sender)
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        guard fileDrag else { return super.performDragOperation(sender) }
+        guard intercept else { return super.performDragOperation(sender) }
         defer { highlight(nil) }
         switch overTile(sender) {
         case .shelf: return shelf?.receiveDrop(sender) == true
+        case .memo:
+            // Read only after the user releases a single item over the card.
+            // Never forward markup, files or a promised filename to the editor.
+            let board = sender.draggingPasteboard
+            let link = board.types?.contains(.URL) == true
+            guard let noteDrop, let text = board.string(forType: link ? .URL : .string) else { return false }
+            noteDrop(text, link)
+            return true
         case .warp:
             // Keep paths in the native process. Warp verifies the directory's
             // identity, local volume and folder type before starting a new tab.
@@ -387,12 +423,12 @@ final class ShelfWebView: WKWebView {
     }
 
     override func concludeDragOperation(_ sender: NSDraggingInfo?) {
-        if fileDrag { highlight(nil) } else { super.concludeDragOperation(sender) }
+        if intercept { highlight(nil) } else { super.concludeDragOperation(sender) }
     }
 
     override func draggingEnded(_ sender: NSDraggingInfo) {
-        if fileDrag { highlight(nil) } else { super.draggingEnded(sender) }
-        fileDrag = false
+        if intercept { highlight(nil) } else { super.draggingEnded(sender) }
+        intercept = false
     }
 }
 #endif

@@ -20,7 +20,7 @@ function updateDeskPanel(name){
 }
 function deskReceive(type,data){
  switch(type){
- case 'reminders':case 'warp':case 'warpHover':case 'noteResult':dailyReceive(type,data);break;
+ case 'memoDrop':case 'memoHover':case 'reminders':case 'warp':case 'warpHover':case 'noteResult':dailyReceive(type,data);break;
  case 'recentThreads':
   if(state.open==='threads'&&prefs.codex&&!!data.showNames===!!prefs.threadNames){
    desk.threads={...data,loading:false};updatePanel('threads')
@@ -325,7 +325,7 @@ panel.addEventListener('keydown',e=>{
  if(e.key==='Enter'){e.preventDefault();panel.querySelector('[data-action=saveLabel]').click()}
  if(e.key==='Escape'){e.preventDefault();updatePanel('repos')}
 });
-panel.addEventListener('scroll',()=>{if(state.open==='shelf')reportRects(true)},{passive:true});
+panel.addEventListener('scroll',()=>{if(state.open==='shelf'||state.open==='memo')reportRects(true)},{passive:true});
 // The preview is self-contained. None of these samples is installed on Mac.
 function sampleRepos(){
  return ['Dockit','Companion','Sketchbook','Workbench'].map((name,i)=>({

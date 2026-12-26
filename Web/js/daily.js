@@ -39,7 +39,7 @@ function dailyControls(id,hit,open){
  return launch+(p?.available?hit('warpOpen','在 Warp 新标签打开 '+p.name,p.id,'day-tab')+hit('open','管理常用目录',id,'config day-menu'):open)
 }
 function dailyDescription(id){
- if(id==='memo')return daily.memo.text?'继续上次的速记':'写一条速记';
+ if(id==='memo')return daily.memo.text?'继续上次的速记':'写速记，或拖入文字和网页链接';
  if(id==='warp')return daily.warp.installed?'选择目录，或拖入一个访达文件夹':'设置常用目录';
  const d=daily.due;
  if(d.state==='ready'){
@@ -162,7 +162,7 @@ function memoPanel(){
  const m=daily.memo,start=m.text.length,empty=!m.text.trim();
  return deskHeader('memo',deskIcon('noteOpen','open','打开备忘录','',!!m.pending))+
  `<div class="memo-sheet">
-   <textarea id="memo-text" aria-label="速记内容" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="4096" placeholder="记下一句，稍后接着写…" rows="4">${esc(m.text)}</textarea>
+   <textarea id="memo-text" aria-label="速记内容" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="4096" placeholder="写一句，或拖入文字和网页链接…" rows="4">${esc(m.text)}</textarea>
    <footer><span class="memo-count">${start} / 4096</span>${act('noteClear','清空','','db-text',!start||!!m.pending)}${act('noteUndo','撤销清空','','db-text',!m.undo||!!m.pending)}</footer></div>`+
  memoButtons()+
  `<div class="memo-actions">${act('noteCopy',icon('copy',15)+'复制','','btn',empty||!!m.pending)}
@@ -251,6 +251,8 @@ panel.addEventListener('keydown',e=>{
 
 function dailyReceive(type,data){
  if(type==='noteResult'){receiveNote(data);return}
+ if(type==='memoDrop'){dropClip(data.text);return}
+ if(type==='memoHover'){memoHover(data.on);return}
  if(type==='warpHover'){nodeFor('warp')?.classList.toggle('drop-ready',data.on);return}
  if(type==='warp'){
   const prev=daily.warp;
@@ -364,4 +366,50 @@ function dailyDemoData(reset){
  daily.due=demoDue();
  daily.warp={installed:true,position:{id:'demo-place',name:'Dockit',available:true}};
  if(!state.running.includes('warp'))state.running.push('warp')
+}
+
+// Keep a drop editable. It must never open a site, write a note or launch an
+// application on its own. Native drags come from ShelfWebView after mouse-up.
+function dropClip(clip){
+ memoHover(false);
+ if(typeof clip!=='string'||!clip.trim()||state.review||state.fly)return;
+ const m=daily.memo;
+ const next=m.text+(m.text&&!m.text.endsWith('\n')?'\n':'')+clip;
+ if(next.length>4096){toast('速记空间不足，已保留原稿。');return}
+ Object.assign(m,{text:next,undo:'',message:'已放入草稿，请核对内容后再分享。'});
+ if(state.open!=='memo')show('memo');
+ syncMemo({focus:true,written:true})
+}
+function memoHover(on){
+ nodeFor('memo')?.classList.toggle('drop-ready',on);
+ $('#memo-text')?.classList.toggle('drop-ready',on)
+}
+if(!native){
+ const overMemo=e=>e.target.closest('#dock .id-memo,#memo-text');
+ document.addEventListener('dragover',e=>{
+  if(!overMemo(e))return;
+  e.preventDefault();
+  const types=Array.from(e.dataTransfer.types);
+  const ok=!types.includes('Files')&&types.some(t=>['text/plain','text/uri-list'].includes(t));
+  e.dataTransfer.dropEffect=ok?'copy':'none';
+  memoHover(ok)
+ });
+ document.addEventListener('dragleave',e=>{
+  if(overMemo(e)&&!e.relatedTarget?.closest?.('#dock .id-memo,#memo-text'))memoHover(false)
+ });
+ document.addEventListener('drop',e=>{
+  if(!overMemo(e))return;
+  e.preventDefault();memoHover(false);
+  const data=e.dataTransfer;
+  if(data.files.length)return;
+  const links=data.getData('text/uri-list').split(/\r?\n/).filter(s=>s&&!s.startsWith('#'));
+  const text=links.length?links[0]:data.getData('text/plain').replace(/\r\n?/g,'\n');
+  if(links.length){
+    try{
+      const u=new URL(text);
+      if(links.length!==1||!['http:','https:'].includes(u.protocol)||u.username||u.password||/\s/.test(text))throw Error();
+    }catch{toast('请拖入一个 HTTP 网页链接。');return}
+  }
+  dropClip(text)
+ })
 }

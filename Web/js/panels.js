@@ -191,6 +191,7 @@ function show(name,anchor=plugins.has(name)?name:''){
 }
 function closeFly(){fly.hidden=true;state.fly='';$$('#bar .active').forEach(el=>el.classList.remove('active'));syncPeek();reportRects()}
 function closePanel(){
+ if(['memo','due'].includes(state.open))panel.replaceChildren();
  if(state.open==='threads'){desk.threads={items:[],error:'',loading:false};panel.replaceChildren()}
  if(state.open==='dials')stopDials();state.files=null;cancelSwitch();panel.hidden=true;state.open='';state.anchor='';closeFly();scheduleSlot()}
 let toastTimeout;

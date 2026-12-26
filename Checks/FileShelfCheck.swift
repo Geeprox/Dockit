@@ -48,6 +48,8 @@ struct FileShelfCheck {
 
         let bounds = CGRect(x: 5, y: 8, width: 800, height: 640)
         let tile = [400.0, 500, 95, 90]
+        precondition(ShelfRegion.editor.frame([10, 200, 300, 96], in: bounds, flipped: true) == CGRect(x: 15, y: 208, width: 300, height: 96))
+        precondition(ShelfRegion.editor.frame([0, 0, 430, 640], in: bounds, flipped: true) == nil)
         let topDown = ShelfRegion.tile.frame(tile, in: bounds, flipped: true)
         let bottomUp = ShelfRegion.tile.frame(tile, in: bounds, flipped: false)
         precondition(topDown == CGRect(x: 405, y: 508, width: 95, height: 90))

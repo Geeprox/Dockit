@@ -1,0 +1,238 @@
+"""Ordinary work on a seven-app setup. No real notes, account or TCC prompts."""
+import base64
+import json
+import shutil
+import time
+from playwright.sync_api import sync_playwright, expect
+from browser import serve, errors, new_page
+
+PRIVATE = '草稿 <img src=untrusted> 😸 & "\n\tstack > log'
+TITLE = '内部页面 <script>1</script> & 链接'
+LINK = 'https://example.org/fix?id=1#results'
+PLACE = '私密项目 <img src=untrusted>'
+BUNDLES = ['com.apple.Notes', 'com.apple.reminders', 'dev.warp.Warp-Stable']
+RUN = ['run.' + base64.b64encode(b.encode()).decode().replace('/', '_') for b in BUNDLES]
+FULL = ['finder', 'chrome', 'idea', 'codex', *RUN]
+NAMES = ['Finder', 'Chrome', 'IntelliJ IDEA', 'Codex', '备忘录', '提醒事项', 'Warp']
+
+
+class Dock:
+    def __init__(self, page):
+        self.page = page
+        self.find = page.locator
+
+    def until(self, expression):
+        # CSP disables unsafe-eval. Poll as isolated test driver evaluations.
+        for _ in range(75):
+            if self.page.evaluate(expression):
+                return
+            self.page.wait_for_timeout(30)
+        raise AssertionError(expression)
+
+    def send(self, kind, **data):
+        self.page.evaluate('([k,v])=>dockitReceive(k,v)', [kind, data])
+
+    def action(self, name, where='#panel'):
+        return self.find(f'{where} [data-action="{name}"]')
+
+    def last(self, name):
+        return self.page.evaluate("name=>outputs.filter(m=>m.action===name).at(-1)??null", name)
+
+    def close(self):
+        self.page.mouse.move(2, 2)
+        self.send('close')
+        self.until("!state.open")
+
+    def show(self, name):
+        self.send('show', name=name)
+
+    def fit(self):
+        self.page.set_viewport_size(dict(width=1650, height=640))
+        self.send('ready', prefs=dict(motion=False, layouts={'all': {'visibility': {'chrome': False, 'weather': False}}}), hasKey=False)
+        self.send('apps', installed=FULL, running=['idea', 'chrome', *RUN], art={},
+                  apps=[dict(id=key, name=label, pinned=True) for key, label in zip(RUN, NAMES[4:])])
+        self.show('matches')
+        self.send('localTools', apps=[dict(id=k, name=n, category='应用', running=True, pinned=False)
+                                      for k, n in zip(FULL, NAMES)], art={})
+        expect(self.find('.day-strip .db-icon')).to_have_count(7)
+        self.action('dailyFit').click()
+        assert self.page.evaluate("""() => ['finder','chrome','idea','codex','memo','due','warp'].every(id=>nodeFor(id))&&
+            !nodeFor('weather')&&!prefs.codex&&!prefs.ai&&
+            ['memo','due','warp'].every(id=>!nodeFor(dailyKey(id))&&!!nodeFor(id).querySelector('.running'))""")
+        self.action('dailyUndo').click()
+        assert self.page.evaluate("""() => !nodeFor('chrome')&&!nodeFor('memo')&&!nodeFor('due')&&!nodeFor('warp')&&
+           ['memo','due','warp'].every(id=>nodeFor(dailyKey(id)))&&
+           !Object.hasOwn(arrangement().visibility, 'due')""")
+        self.action('dailyFit').click()
+        self.close()
+        assert self.page.evaluate("""!outputs.some(m=>['reminderConnect','connect','noteSave','warpChoose',
+            'noteCopy','warpOpen','analyze','pairing','pinTools'].includes(m.action))""")
+        print('PASS one deliberate preset, icon replacement, undo and no implicit access')
+
+    def notes(self):
+        p = self.page
+        field = self.find('#memo-text')
+        self.send('connections', tabs=[dict(id=41, title=TITLE, active=True)], connection='initial')
+        self.find('.id-memo .config').click()
+        expect(field).to_be_focused()
+        self.until("outputs.filter(m=>m.action==='rects').at(-1)?.typing")
+        field.fill(PRIVATE)
+        self.action('noteTab').click()
+        expect(field).to_have_value(PRIVATE+'\n'+TITLE)
+        self.send('connections', tabs=[dict(id=41, title='Changed', active=True)], connection='new')
+        expect(self.action('noteTab')).to_be_disabled()
+        expect(field).to_have_value(PRIVATE+'\n'+TITLE)
+        assert self.find('img[src=untrusted]').count()==0
+        self.close()
+        expect(field).to_have_count(0)
+        self.until("outputs.filter(m=>m.action==='rects').at(-1)?.typing===false")
+        self.send('memoDrop', text=LINK)
+        result=PRIVATE+'\n'+TITLE+'\n'+LINK
+        expect(field).to_have_value(result)
+        self.send('memoDrop', text='x'*4095)
+        expect(field).to_have_value(result)
+        self.action('noteClear').click()
+        expect(field).to_have_value('')
+        self.action('noteUndo').click()
+        expect(field).to_have_value(result)
+        field.press('Meta+Enter')
+        save = self.last('noteSave')
+        assert save['text']==result and len(save['rect'])==4
+        expect(self.action('noteSave')).to_be_disabled()
+        self.send('noteResult', action='noteSave', nonce='obsolete', status='shared', message='late')
+        expect(field).to_have_value(result)
+        self.send('noteResult', action='noteSave', nonce=save['nonce'], status='cancelled', message='取消')
+        expect(field).to_have_value(result)
+        for status in ('unavailable', 'unknown', 'failed'):
+            self.action('noteSave').click()
+            self.send('noteResult', action='noteSave', nonce=self.last('noteSave')['nonce'],status=status,message=status)
+            expect(field).to_have_value(result)
+        self.action('noteCopy').click()
+        assert self.last('noteCopy')['text']==result
+        self.send('noteResult', action='noteCopy', nonce=self.last('noteCopy')['nonce'], status='copied', message='已复制')
+        self.action('noteSave').click()
+        save = self.last('noteSave')
+        field.fill('new')
+        self.send('noteResult', action='noteSave', nonce=save['nonce'],status='shared',message='ok')
+        expect(field).to_have_value('new')
+        self.action('noteSave').click()
+        self.send('noteResult', action='noteSave', nonce=self.last('noteSave')['nonce'],status='shared',message='ok')
+        expect(field).to_have_value('')
+        assert not self.last('noteOpen')
+        self.action('noteOpen').click()
+        assert sorted(self.last('noteOpen'))==['action','nonce']
+        self.close()
+        print('PASS notes, explicit source, draft preservation, share receipts, drop, clear/undo and copy')
+
+    def reminders(self):
+        self.find('.id-due .config').click()
+        assert self.last('reminderConnect') is None
+        self.action('reminderConnect').click()
+        assert self.last('reminderConnect')=={'action':'reminderConnect'}
+        for state in ('requesting','denied','restricted','error','loading'):
+            self.send('reminders', state=state, enabled=False, items=[], total=0, overdue=0, today=0)
+            expect(self.find('.day-time')).not_to_contain_text('0')
+            expect(self.find('#panel')).not_to_contain_text('暂无')
+            if state=='denied':
+                expect(self.action('reminderSettings')).to_be_enabled()
+                expect(self.action('reminderConnect')).to_be_enabled()
+        upcoming = dict(title=TITLE, time=int(time.time()+86400), today=False, allDay=False, overdue=False)
+        old = dict(title=PRIVATE, time=int(time.time()-86400), today=False, allDay=False, overdue=True)
+        self.send('reminders', state='ready',enabled=True,overdue=1,today=0,total=2,items=[old,upcoming])
+        expect(self.find('.day-time b')).to_have_text('明天')
+        expect(self.find('.day-time .late')).to_contain_text('1')
+        expect(self.find('.day-row').first).to_contain_text(TITLE)
+        expect(self.find('.day-row')).to_have_count(2)
+        assert not self.find('img[src=untrusted]').count()
+        assert '内部页面' not in self.find('#dock').inner_html()
+        self.close()
+        assert '内部页面' not in self.find('#panel').inner_html()
+        self.send('reminders', state='ready',enabled=True,overdue=0,today=1,total=1,items=[dict(upcoming,allDay=True,today=True)])
+        expect(self.find('.day-time')).to_contain_text('全天')
+        self.show('due')
+        self.action('reminderDisconnect').click()
+        assert self.last('reminderDisconnect')=={'action':'reminderDisconnect'}
+        self.send('reminders',state='off',enabled=False,items=[])
+        expect(self.find('.day-row')).to_have_count(0)
+        self.close()
+        print('PASS explicit reminders, denial/revocation, no stale titles, date-only and overdue states')
+
+    def warp(self):
+        p=self.page
+        self.send('warp',installed=True,position=dict(id='where',name=PLACE,available=True))
+        self.until("outputs.filter(m=>m.action==='rects').at(-1)?.warpRect?.length===4")
+        self.send('warpHover',on=True)
+        assert self.find('.id-warp.drop-ready').count()==1
+        self.send('warpHover',on=False)
+        self.find('.id-warp .day-app').click()
+        assert self.last('launch')['id']==RUN[2]
+        self.find('.id-warp .day-tab').click()
+        assert self.last('warpOpen')==dict(action='warpOpen',id='where')
+        for action in ('warpWindow','warpFinder','warpForget'):
+            self.find('.id-warp .day-menu').click()
+            self.action(action).click()
+            assert self.last(action)==dict(action=action,id='where')
+        self.send('warp',installed=True,position=None)
+        self.action('warpChoose').click()
+        assert self.last('warpChoose')==dict(action='warpChoose')
+        self.send('repositories',items=[dict(id='project-id',name=PLACE,branch='main',state='ready',
+                     changed=1,untracked=0,conflicts=0,staged=2)],editors=[])
+        self.show('repos')
+        self.action('repoWarp').click()
+        assert self.last('repoWarp')==dict(action='repoWarp',id='project-id')
+        self.send('shelf',items=[dict(id='file-id',name=PRIVATE,available=True)])
+        self.show('shelf')
+        self.action('shelfWarp').click()
+        assert self.last('shelfWarp')==dict(action='shelfWarp',id='file-id')
+        self.send('warp',installed=False,position=None)
+        self.until("outputs.filter(m=>m.action==='rects').at(-1)?.warpRect===null")
+        self.show('repos')
+        expect(self.action('repoWarp')).to_have_count(0)
+        self.close()
+        assert not self.find('img[src=untrusted]').count()
+        print('PASS app/position/menu targets, Finder, Warp, repository and shelf use opaque IDs only')
+
+
+def standalone(page,url):
+    page.goto(url+'#daily')
+    expect(page.locator('.id-due .day-time b')).to_have_count(1)
+    def drop(kind,text):
+        page.locator('.id-memo').evaluate("""(el,[k,v])=>{
+          const dataTransfer=new DataTransfer();dataTransfer.setData(k,v);
+          for(const type of ['dragover','drop'])el.dispatchEvent(new DragEvent(type,{dataTransfer,bubbles:true,cancelable:true}))
+        }""", [kind,text])
+    drop('text/uri-list','file:///tmp/prohibited')
+    drop('text/uri-list','javascript:alert(1)')
+    assert not page.evaluate('state.open')
+    drop('text/uri-list',LINK)
+    drop('text/plain',PRIVATE)
+    expect(page.locator('#memo-text')).to_have_value(LINK+'\n'+PRIVATE)
+    page.locator('[data-action=noteSave]').click()
+    expect(page.locator('#memo-text')).to_have_value(LINK+'\n'+PRIVATE)
+    page.keyboard.press('Escape')
+    page.locator('.id-memo .config').click()
+    expect(page.locator('#memo-text')).to_have_value(LINK+'\n'+PRIVATE)
+    assert page.evaluate('!localStorage.length||!JSON.stringify(localStorage).includes("example.org")')
+    page.reload()
+    assert page.evaluate("daily.memo.text===''")
+    print('PASS local preview drops only text / HTTP links and never persists or sends a draft')
+
+
+if __name__=='__main__':
+    with serve() as url, sync_playwright() as pw:
+        browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+        try:
+            dock=Dock(new_page(browser,url,True))
+            dock.fit()
+            dock.notes()
+            dock.reminders()
+            dock.warp()
+            saved=dock.page.evaluate("outputs.filter(m=>m.action==='prefs'||m.action==='analyze')")
+            assert all(text not in json.dumps(saved,ensure_ascii=False) for text in [TITLE, LINK, PLACE, '草稿'])
+            standalone(new_page(browser,url),url)
+        finally:
+            browser.close()
+            if errors:
+                print(errors)
+        assert not errors
+        print('PASS no JavaScript errors, private data in settings or unexpected network calls')

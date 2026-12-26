@@ -6,6 +6,21 @@ public struct NoteDraft: Equatable, Sendable {
     public static let limit = 4096
     public let text: String
 
+    /// Only text from an explicit drop. URL-shaped objects are data, never
+    /// navigation. A query can be significant, so show it for review as-is.
+    public init?(dropped text: String, link: Bool) {
+        guard text.utf16.prefix(Self.limit + 1).count <= Self.limit else { return nil }
+        let normalized = text.replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        if link {
+            guard !normalized.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) }),
+                  let url = URLComponents(string: normalized),
+                  let scheme = url.scheme?.lowercased(), ["http", "https"].contains(scheme),
+                  let host = url.host, !host.isEmpty, url.user == nil, url.password == nil else { return nil }
+        }
+        self.init(normalized)
+    }
+
     public init?(_ text: String) {
         guard text.utf16.count <= Self.limit else { return nil }
         var hasContent = false

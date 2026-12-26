@@ -1,5 +1,6 @@
 import AppKit
 import WebKit
+import DockitCore
 
 final class DockPanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -34,6 +35,14 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.shelfHover = { [weak self] on in self?.send("shelfHover", ["on": on]) }
         web.warpHover = { [weak self] on in self?.send("warpHover", ["on": on]) }
         web.warpDrop = { [weak self] url in self?.openDroppedDirectory?(url) }
+        web.noteHover = { [weak self] on in self?.send("memoHover", ["on": on]) }
+        web.noteDrop = { [weak self] text, link in
+            guard let clip = NoteDraft(dropped: text, link: link) else {
+                self?.send("toast", ["text": "请拖入不超过 4096 字符的纯文本或 HTTP 网页链接。"])
+                return
+            }
+            self?.send("memoDrop", ["text": clip.text])
+        }
         web.navigationDelegate = self
         web.setValue(false,forKey:"drawsBackground")
         panel.isOpaque = false
@@ -196,6 +205,8 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 guard rect.count == 4 else { return nil }
                 return NSRect(x:rect[0],y:panel.frame.height-rect[1]-rect[3],width:rect[2],height:rect[3])
             }
+            web.noteTileRect = obj["memoRect"] as? [Double]
+            web.noteTextRect = needsKeys ? obj["memoTextRect"] as? [Double] : nil
             web.warpTileRect = obj["warpRect"] as? [Double]
             web.shelfTileRect = obj["shelfTileRect"] as? [Double]
             shelf.place(in: panel.contentView, rect: expanded ? obj["shelfRect"] as? [Double] : nil)

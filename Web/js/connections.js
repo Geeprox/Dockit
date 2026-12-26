@@ -33,6 +33,7 @@ function connectionsCard(){
    note('在 Mission Control 建好相邻桌面，启用 ⌃ ← 和 ⌃ → 快捷键。在程序坞分隔线上滚动一次，或点开滚轮再切换。')+
    (state.access?act('open','试切桌面','spaces','btn full'):connect('access','打开辅助功能设置'))
  }</div>`:'')+
+ go('open','提醒事项','clock','due')+go('open','匹配本机应用','widgets','matches')+
  go('open','Qoder 与 Claude Code 许可提示','bell','pings')+note('连接均可独立使用。按需在「OpenAI 智能」中配置标签分析。')
 }
 function connectionsChanged(data){

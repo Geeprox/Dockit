@@ -73,7 +73,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         status.button?.image = NSImage(systemSymbolName:"water.waves", accessibilityDescription:"Dockit")
         status.button?.toolTip = "Dockit"
         let menu = NSMenu()
-        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("应用连接…","connections"),("卡片库…","library"),("排列与显示…","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
+        for (label,id) in [("需要接手","inbox"),("工作模式","mode"),("切换桌面","spaces"),("应用连接…","connections"),("卡片库…","library"),("匹配本机应用…","matches"),("排列与显示…","plugins"),("OpenAI 智能","ai"),("Dockit 设置…","settings")] {
             let item = menu.addItem(withTitle:label,action:#selector(reveal(_:)),keyEquivalent:id == "settings" ? "," : "")
             item.representedObject = id; item.target = self
         }

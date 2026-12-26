@@ -3,6 +3,22 @@ import XCTest
 @testable import DockitCore
 
 final class NoteDraftTests: XCTestCase {
+    func testDroppedLinkIsOnlyWebTextAndPreservesQueryForReview() {
+        let link = "https://example.org/路径?q=代码%20段&f=x#build"
+        XCTAssertEqual(NoteDraft(dropped: link, link: true)?.text, link)
+        for value in ["file:///tmp/example", "warp://action/new_tab", "mailto:name@example.org",
+                      "javascript:alert(1)", "http:///safe", "https://user:secret@example.org",
+                      "https://example.org/\nhttps://example.com", "not a link"] {
+            XCTAssertNil(NoteDraft(dropped: value, link: true), value)
+        }
+    }
+
+    func testDropIsPlainTextAndNormalizesEditorLineBreaks() {
+        XCTAssertEqual(NoteDraft(dropped: "Error\r\n\tat <main>\rTail", link: false)?.text, "Error\n\tat <main>\nTail")
+        XCTAssertNil(NoteDraft(dropped: " \r\n", link: false))
+        XCTAssertNil(NoteDraft(dropped: String(repeating: "🌁", count: 2049), link: false))
+    }
+
     func testPreservesPlainTextAndNeverReinterpretsMarkupOrScripts() {
         let text = "  项目进展 👩🏽‍💻\r\n\t<em>待核对</em> & \"引号\"\n"
             + "tell application \"Notes\" to quit\nfile:///tmp/example\n  "
