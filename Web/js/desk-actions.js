@@ -54,7 +54,7 @@ function deskReceive(type,data){
    if(removed.length){for(const id of removed)delete prefs.repoSetup[id];save()}
   }
   refreshDesk('repos',!!b&&b.state==='ready'&&JSON.stringify(a)!==JSON.stringify(b));
-  updateDeskPanel('repos');ticketCheck();break
+  updateDeskPanel('repos');updatePanel('warp');ticketCheck();break
  }
  case 'shelf':{
   const n=desk.files.length;
@@ -233,14 +233,14 @@ function deskAction(action,arg,node){
   break;
  case 'repoQuick':{
   const r=desk.repos.items.find(v=>v.id===arg);
-  if(r?.state!=='ready'||repoEditor(r).missing){show('repos');break}
+  if(!repoOpenable(r)||repoEditor(r).missing){show('repos');break}
   if(native){post('repoOpen',{id:arg,editor:repoEditor(r).id});closePanel()}
   else demoTool('',repoEditor(r).name+' · '+repoTitle(r));
   break
  }
  case 'pinRepo':{
   const r=desk.repos.items.find(v=>v.id===arg);
-  if(r?.state==='ready'&&!repoEditor(r).missing)setTicket({kind:'repo',ref:r.id,name:repoTitle(r),app:repoEditor(r).id,editor:repoEditor(r).id});
+  if(repoOpenable(r)&&!repoEditor(r).missing)setTicket({kind:'repo',ref:r.id,name:repoTitle(r),app:repoEditor(r).id,editor:repoEditor(r).id});
   break
  }
  case 'shelfClear':case 'shelfRemove':case 'shelfAdd':case 'shelfReveal':

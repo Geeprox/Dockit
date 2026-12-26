@@ -15,7 +15,7 @@ function libraryCard(){
    <p>${meta.copy}</p></section>`
  }).join('');
  return head('卡片库',`<span class="db-mode">${modes[prefs.mode][0]}模式</span>`+act('open',icon('widgets',14)+(native?'匹配本机应用':'应用搭配'),'matches','db-match-link'))+
- `<div class="db-grid">${entries}</div><div class="db-footer">${act('open','排列与显示'+icon('right',13),'plugins','db-text')}${native?act('open','应用连接'+icon('right',13),'connections','db-text'):act('workDemo','恢复演示','','db-text')}</div>`
+ `<div class="db-grid">${entries}</div><div class="db-footer">${act('open','排列与显示'+icon('right',13),'plugins','db-text')}${native?act('open','应用连接'+icon('right',13),'connections','db-text'):act(prefs.workshop==='daily'?'dailyDemo':'workDemo','恢复演示','','db-text')}</div>`
 }
 // Deliberate capability lookup. Installation enables a recipe. Only an
 // actual, opt-in transition count may be presented as a usage preference.
@@ -124,7 +124,7 @@ function repoPanel(){
  const entry=item=>`<div class="db-row">
   ${act('selectRepo',icon(item===r?'check':'branch',17)+`<span title="${esc(item.name)}"><strong dir="auto">${esc(repoTitle(item))}</strong><small dir="auto">${esc(item.state==='ready'?item.branch:repoMeaning(item))}</small></span>`,item.id,'db-row-main'+(item===r?' active':''))}
   ${item.state==='ready'?repoBadge(item):''}
-  ${item.state==='ready'?deskIcon('pinRepo','marker','留一张回程签',item.id,repoEditor(item).missing):''}${deskIcon('repoRemove','minus','从列表移除',item.id)}
+  ${repoOpenable(item)?deskIcon('pinRepo','marker','留一张回程签',item.id,repoEditor(item).missing):''}${deskIcon('repoRemove','minus','从列表移除',item.id)}
  </div>`;
  let details='';
  if(r?.state==='ready'){
@@ -136,7 +136,7 @@ function repoPanel(){
  const editorList=[finderEditor,...editors,...(active.missing?[active]:[])];
  return deskHeader('repos',deskIcon('repoRefresh','refresh','刷新'))+
   (r?items.map(entry).join('')+details+
-  `<div class="db-opener">${deskIcon('repoLabel','changed','设置 Dock 中的项目简称',r.id)}<select id="repo-editor" data-project="${esc(r.id)}" aria-label="打开项目的应用">${editorList.map(e=>`<option value="${esc(e.id)}" ${active.id===e.id?'selected':''} ${e.missing?'disabled':''}>${esc(e.name)}</option>`).join('')}</select>${daily.warp.installed?deskIcon('repoWarp','terminal','在 Warp 中打开项目目录',r.id,r.state!=='ready'):''}${act('repoQuick','打开项目',r.id,'btn primary',r.state!=='ready'||active.missing)}</div>`:
+  `<div class="db-opener">${deskIcon('repoLabel','changed','设置 Dock 中的项目简称',r.id)}<select id="repo-editor" data-project="${esc(r.id)}" aria-label="打开项目的应用">${editorList.map(e=>`<option value="${esc(e.id)}" ${active.id===e.id?'selected':''} ${e.missing?'disabled':''}>${esc(e.name)}</option>`).join('')}</select>${daily.warp.installed?deskIcon('repoWarp','terminal','在 Warp 中打开项目目录',r.id,!repoOpenable(r)):''}${act('repoQuick','打开项目',r.id,'btn primary',!repoOpenable(r)||active.missing)}</div>`:
   note('选择有 .git 目录的本地仓库。点分支图案直接用指定的编辑器打开，点右侧查看和切换项目。'))+
   (items.length<4?act('repoAdd',icon('plus',16)+' 添加本机仓库','',r?'btn full':'btn primary full'):'')+
   note('最多四个仓库。只在本机读取，每 30 秒更新，不执行 fetch。未跟踪目录合并计数。')

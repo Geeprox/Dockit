@@ -64,6 +64,7 @@ struct RepositoryMacCheck {
         guard rows.count == 1, let row = rows.first, row["state"] as? String == "ready" else {
             fatalError("Native Git scan failed with state \(rows.first?["state"] ?? "missing")")
         }
+        precondition(row["canOpen"] as? Bool == true)
         precondition(row["name"] as? String == directory.lastPathComponent && row["branch"] as? String == "main")
         precondition(row["changed"] as? Int == 1 && row["staged"] as? Int == 1 && row["untracked"] as? Int == 1)
         precondition(row["ahead"] as? Int == 0 && row["behind"] as? Int == 0)
@@ -85,6 +86,37 @@ struct RepositoryMacCheck {
         pending.remove(id: root.id.uuidString)
         try await Task.sleep(nanoseconds: 200_000_000)
         precondition(rows.isEmpty && defaults.data(forKey: key) == nil)
-        print("Native repository scan, local tracking, filter isolation and removal passed.")
+        // Validated local grants remain useful if Git cannot report a status.
+        try git("config", "core.sparsecheckout", "true")
+        defaults.set(try JSONEncoder().encode([root]), forKey: key)
+        let sparse = RepositoryMonitor(defaults: defaults)
+        defer { sparse.stop() }
+        sparse.publish = { event in rows = event["items"] as! [[String: Any]] }
+        sparse.refresh(manual: true)
+        let deadline = ProcessInfo.processInfo.systemUptime + 8
+        while rows.first?["state"] as? String == "loading", ProcessInfo.processInfo.systemUptime < deadline {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        precondition(rows.first?["state"] as? String == "unsupported" && rows.first?["canOpen"] as? Bool == true)
+        var received: URL?
+        sparse.withDirectory(id: root.id.uuidString) { received = $0 }
+        let openDeadline = ProcessInfo.processInfo.systemUptime + 5
+        while received == nil, ProcessInfo.processInfo.systemUptime < openDeadline {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        let expected = try root.validatedDirectory()
+        precondition(received == expected, "A verified grant should outlive a failed Git scan")
+        try files.moveItem(at: directory, to: base.appendingPathComponent("Moved"))
+        try files.createDirectory(at: directory, withIntermediateDirectories: false)
+        let denied = RepositoryMonitor(defaults: defaults)
+        defer { denied.stop() }
+        denied.publish = { event in rows = event["items"] as! [[String: Any]] }
+        denied.refresh(manual: true)
+        let invalidDeadline = ProcessInfo.processInfo.systemUptime + 5
+        while rows.first?["state"] as? String == "loading", ProcessInfo.processInfo.systemUptime < invalidDeadline {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        precondition(rows.first?["state"] as? String == "unavailable" && rows.first?["canOpen"] as? Bool == false)
+        print("Native repository scan, filter isolation, removal and independent directory checks passed.")
     }
 }

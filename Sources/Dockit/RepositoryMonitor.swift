@@ -27,6 +27,7 @@ final class RepositoryMonitor {
     private let defaults: UserDefaults
     private var roots: [RepositoryRoot] = []
     private var results: [UUID: Result<RepositoryStatus, RepositoryIssue>] = [:]
+    private var available: [UUID: Bool] = [:]
     private var editors: [[String: String]] = []
     private var worker: Task<Void, Never>?
     private var generation = UUID()
@@ -77,7 +78,9 @@ final class RepositoryMonitor {
 
     func remove(id: String) {
         guard let index = roots.firstIndex(where: { $0.id.uuidString == id }) else { return }
-        results.removeValue(forKey: roots.remove(at: index).id)
+        let key = roots.remove(at: index).id
+        results.removeValue(forKey: key)
+        available.removeValue(forKey: key)
         save()
     }
 
@@ -114,19 +117,30 @@ final class RepositoryMonitor {
             for root in roots {
                 guard !Task.isCancelled else { return }
                 let result: Result<RepositoryStatus, RepositoryIssue>
-                do { result = .success(try root.read()) }
-                catch { result = .failure(error as? RepositoryIssue ?? .unavailable) }
+                let canOpen: Bool
+                do {
+                    result = .success(try root.read())
+                    canOpen = true
+                } catch {
+                    result = .failure(error as? RepositoryIssue ?? .unavailable)
+                    guard !Task.isCancelled else { return }
+                    // A Git timeout, an unsupported index or missing command
+                    // line tools need not make an authorized folder unusable.
+                    canOpen = (try? root.validatedDirectory()) != nil
+                }
                 guard !Task.isCancelled else { return }
-                await self?.receive(result, for: root, token: token)
+                await self?.receive(result, canOpen: canOpen, for: root, token: token)
             }
             await self?.finished(token)
         }
     }
 
-    private func receive(_ result: Result<RepositoryStatus, RepositoryIssue>, for root: RepositoryRoot, token: UUID) {
+    private func receive(_ result: Result<RepositoryStatus, RepositoryIssue>, canOpen: Bool,
+                         for root: RepositoryRoot, token: UUID) {
         guard token == generation, roots.contains(root) else { return }
-        if results[root.id] != result {
+        if results[root.id] != result || available[root.id] != canOpen {
             results[root.id] = result
+            available[root.id] = canOpen
             send()
         }
     }
@@ -137,7 +151,8 @@ final class RepositoryMonitor {
 
     private func send() {
         let items = roots.map { root -> [String: Any] in
-            var item: [String: Any] = ["id": root.id.uuidString, "name": root.name]
+            var item: [String: Any] = ["id": root.id.uuidString, "name": root.name,
+                                       "canOpen": available[root.id] ?? false]
             switch results[root.id] {
             case .success(let sample):
                 item["state"] = "ready"
@@ -152,6 +167,12 @@ final class RepositoryMonitor {
 
     private func application(for id: String) -> URL? {
         guard let app = Self.editors.first(where: { $0.id == id }) else { return nil }
+        if app.bundles.count > 1 {
+            let active = NSWorkspace.shared.runningApplications.filter {
+                app.bundles.contains($0.bundleIdentifier ?? "") && $0.activationPolicy == .regular
+            }
+            if let chosen = (active.first(where: { $0.isActive }) ?? active.first)?.bundleURL { return chosen }
+        }
         for bundle in app.bundles {
             if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) { return url }
         }

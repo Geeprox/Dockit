@@ -71,7 +71,14 @@ const deskCount=n=>n>99?'99+':String(n);
 const repoFigures=[
  ['conflicts','warning','冲突'],['changed','changed','未暂存'],['staged','staged','已暂存'],['untracked','file','未跟踪']
 ];
-const repoMeaning=r=>!r?'添加本地 Git 仓库':r.state!=='ready'?repoStates[r.state]||'无法读取':
+const repoOpenable=r=>!!r&&(r.canOpen??(r.state==='ready'));
+function repoStatusText(r){
+ if(r.state==='loading')return repoStates.loading;
+ if(r.canOpen===false)return '项目目录不可用，请重新选择';
+ if(r.canOpen)return (r.state==='timeout'?'Git 读取超时':'Git 状态不可用')+' · 仍可打开';
+ return repoStates[r.state]||'无法读取'
+}
+const repoMeaning=r=>!r?'添加本地 Git 仓库':r.state!=='ready'?repoStatusText(r):
  repoFigures.filter(([k])=>r[k]).map(([k,g,label])=>label+' '+r[k]).join(' · ')||'工作区干净';
 function repoFace(r){
  const ready=r?.state==='ready',visible=ready?repoFigures.filter(([k])=>r[k]):[],conflict=ready&&!!r.conflicts;
@@ -182,7 +189,7 @@ function deskControls(id){
   if(t?.expired)return open;
   return hit(t?'resumeTicket':'rememberFront',t?'回到 '+t.name:'记录当前前台应用',t?.id||'','wide')+open
  }
- if(id==='repos'&&repoItem()?.state==='ready'&&!repoEditor().missing){
+ if(id==='repos'&&repoOpenable(repoItem())&&!repoEditor().missing){
   const r=repoItem();
   return hit('repoQuick','用'+repoEditor().name+'打开 '+repoTitle(r),r.id,'graph')+open
  }
@@ -200,7 +207,7 @@ function refreshDesk(id,animate=false){
  if(area.innerHTML!==test.innerHTML){
   if(receivingLive&&(interacting(el)||state.drag)){
    held.faces.add(id);
-   if(id==='repos'&&(repoItem()?.state!=='ready'||repoEditor().missing))area.querySelector('.graph')?.setAttribute('disabled','');
+   if(id==='repos'&&(!repoOpenable(repoItem())||repoEditor().missing))area.querySelector('.graph')?.setAttribute('disabled','');
    if(id==='ticket'&&desk.ticket?.expired)area.querySelector('.wide')?.setAttribute('disabled','');
    return
   }

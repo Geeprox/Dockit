@@ -66,6 +66,7 @@ final class Workbench {
 
     func cancelOpening() {
         repos.cancelOpening()
+        surface.shelf.cancelOpening()
         warp.cancelOpening()
     }
 
@@ -112,7 +113,7 @@ final class Workbench {
         case "repoWarp":
             repos.withDirectory(id: id) { [weak self] url in self?.warp.open(url) }
         case "shelfWarp":
-            if let directory = surface.shelf.parentDirectory(id: id) { warp.open(directory) }
+            surface.shelf.withParentDirectory(id: id) { [weak self] url in self?.warp.open(url) }
         case "catalog":
             guard !listing else { return }
             listing = true

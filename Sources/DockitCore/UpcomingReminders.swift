@@ -80,7 +80,12 @@ public struct UpcomingReminders: Sendable, Equatable {
     /// Bound temporary storage independently of the size of the reminder store.
     private static func keep(_ value: Candidate, in rows: inout [Candidate]) {
         let insertion = rows.firstIndex {
-            value.overdue ? value.due.deadline > $0.due.deadline : value.due.deadline < $0.due.deadline
+            // Today (all day) ends at the same instant as tomorrow at 00:00.
+            // Prefer the earlier civil date among upcoming tasks regardless of EventKit order.
+            if value.due.deadline == $0.due.deadline {
+                return value.overdue ? value.due.date > $0.due.date : value.due.date < $0.due.date
+            }
+            return value.overdue ? value.due.deadline > $0.due.deadline : value.due.deadline < $0.due.deadline
         } ?? rows.count
         guard insertion < limit else { return }
         rows.insert(value, at: insertion)

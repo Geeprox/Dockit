@@ -30,6 +30,17 @@ final class UpcomingRemindersTests: XCTestCase {
                                  completed: { $0.done }, due: { $0.due }, title: { $0.title })
     }
 
+    func testTodayAlwaysPrecedesTomorrowAtMidnightEvenWhenTheListIsFull() {
+        let allDay = Record("Today", due(3))
+        let midnight = Array(repeating: Record("Tomorrow", due(4, 0, 0)), count: 12)
+        for records in [[allDay] + midnight, midnight + [allDay]] {
+            let result = select(records)
+            XCTAssertEqual(result.today, 1)
+            XCTAssertEqual(result.items.first?.title, "Today")
+            XCTAssertEqual(result.items.count, 8)
+        }
+    }
+
     func testOnlyPendingDatedRowsCanSupplyTitles() {
         let records = [Record("Done", due(), done: true), Record("No date", nil),
                        Record("Bad date", due(31)), Record("Visible", due(4, 8))]

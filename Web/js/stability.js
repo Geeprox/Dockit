@@ -35,7 +35,7 @@ function lockPanel(name){
      (['openAgent','agentDismiss'].includes(action)&&!desk.events.items.some(t=>t.id===arg))||
      (['repoRemove','selectRepo','pinRepo'].includes(action)&&!desk.repos.items.some(r=>r.id===arg))||
      (action==='warpOpen'&&(!daily.warp.installed||daily.warp.position?.id!==arg||!daily.warp.position?.available))||
-     (['repoQuick','repoWarp'].includes(action)&&!desk.repos.items.some(r=>r.id===arg&&r.state==='ready')))b.disabled=true
+     (['repoQuick','repoWarp'].includes(action)&&!desk.repos.items.some(r=>r.id===arg&&repoOpenable(r))))b.disabled=true
  }
  for(const b of panel.querySelectorAll('[data-action=agentDismiss]:disabled,[data-action=repoRemove]:disabled')){
   const row=b.closest('.db-row');

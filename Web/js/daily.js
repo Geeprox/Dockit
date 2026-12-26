@@ -98,6 +98,29 @@ function dailyPanel(id){
  if(id==='memo')return memoPanel();
  return warpPanel()
 }
+function dueContents(d){
+  const row=t=>`<div class="day-row${t.overdue?' past':''}"><i></i><span dir="auto">${esc(t.title||'未命名提醒')}</span><time>${dueWhen(t)}</time></div>`;
+  const past=d.items.filter(t=>t.overdue),next=d.items.filter(t=>!t.overdue);
+  const section=(label,items)=>items.length?sub(label)+items.map(row).join(''):'';
+  return `<div class="day-totals"><span><strong>${d.today}</strong>今天待办</span><span><strong>${d.overdue}</strong>已逾期</span></div>`+
+    '<div class="day-scroll">'+section('接下来',next)+section('最近逾期',past)+
+    (!d.total?note('暂无已设日期的未完成提醒。'):d.total>d.items.length?note('共 '+d.total+' 项，显示最近的 '+d.items.length+' 项。'):'')+'</div>'
+}
+function refreshDuePanel(){
+ const feed=panel.querySelector('.day-feed');
+ if(state.open!=='due'||daily.due.state!=='ready'||!feed)return false;
+ // Always remove completed or deleted titles immediately. Keep the footer,
+ // where Open and Disconnect live, fixed under the cursor until it leaves.
+ const rows=feed.querySelector('.day-scroll');
+ const top=rows.scrollTop,height=rows.getBoundingClientRect().height;
+ feed.innerHTML=dueContents(daily.due);
+ const next=feed.querySelector('.day-scroll');
+ if(interacting(panel)){
+  next.style.height=height+'px';held.panel='due'
+ }
+ next.scrollTop=top;
+ positionPanel();return true
+}
 function duePanel(){
  const d=daily.due,ready=d.state==='ready';
  const busy=d.state==='requesting'||d.state==='loading';
@@ -105,12 +128,7 @@ function duePanel(){
  const open=act('reminderOpen','打开提醒事项'+icon('open',13),'','db-text');
  let body='';
  if(ready){
-  const row=t=>`<div class="day-row${t.overdue?' past':''}"><i></i><span dir="auto">${esc(t.title||'未命名提醒')}</span><time>${dueWhen(t)}</time></div>`;
-  const past=d.items.filter(t=>t.overdue),next=d.items.filter(t=>!t.overdue);
-  const section=(label,items)=>items.length?sub(label)+items.map(row).join(''):'';
-  body=`<div class="day-totals"><span><strong>${d.today}</strong>今天待办</span><span><strong>${d.overdue}</strong>已逾期</span></div>`+
-    section('接下来',next)+section('最近逾期',past)+
-    (!d.total?note('暂无已设日期的未完成提醒。'):d.total>d.items.length?note('共 '+d.total+' 项，显示最近的 '+d.items.length+' 项。'):'')
+  body='<div class="day-feed">'+dueContents(d)+'</div>'
  }else{
   const hints={off:'在 Dock 看下一项到期时间。点开这张卡片才会显示标题。',denied:'没有提醒事项访问权限。可以在系统设置中重新允许 Dockit。',restricted:'这台 Mac 限制了提醒事项访问。',requesting:'请在系统弹窗中确认授权。',loading:'正在读取有到期日的提醒…',error:'暂时无法读取提醒事项。请稍后重试。'};
   body=note(hints[d.state]);
@@ -131,7 +149,7 @@ function warpPanel(){
  const one=(action,title,glyph)=>act(action,icon(glyph,16)+title,p.id,'btn');
  const folder=p?`<div class="day-where">${ok?one('warpFinder','访达','foldermini'):''}${active?one('warpWindow','新窗口','screens')+act('warpOpen',icon('newtab',16)+'新标签',p.id,'btn primary'):''}</div>`:'';
  const repo=repoItem();
- const hint=installed&&repo?.state==='ready'?act('repoWarp',icon('branch',16)+`<span dir="auto">${esc(repoTitle(repo))}</span>`+icon('terminal',17),repo.id,'day-repo'):'';
+ const hint=installed&&repoOpenable(repo)?act('repoWarp',icon('branch',16)+`<span dir="auto">${esc(repoTitle(repo))}</span>`+icon('terminal',17),repo.id,'day-repo'):'';
  return deskHeader('warp',installed?deskIcon('warpApp','open','打开 Warp'):'')+
   `<div class="day-place">${badge}<div><strong dir="auto">${title}</strong><small>${detail}</small></div></div>`+folder+
   (!p?act('warpChoose',icon('foldermini',17)+'选择文件夹','','btn primary full'):
@@ -167,7 +185,8 @@ function memoPanel(){
  memoButtons()+
  `<div class="memo-actions">${act('noteCopy',icon('copy',15)+'复制','','btn',empty||!!m.pending)}
   ${act('noteSave',icon('write',16)+'交给备忘录<kbd>⌘↵</kbd>','','btn primary',empty||!!m.pending)}</div>
-  <p class="note memo-message" role="status">${esc(m.message||memoHint())}</p>`
+  <p class="note memo-message" role="status">${esc(m.message||memoHint())}</p>
+  <button class="db-text memo-fallback" data-action="noteCopyOpen" ${m.fallback?'':'hidden'} ${empty||m.pending?'disabled':''}>复制并打开备忘录 ${icon('open',13)}</button>`
 }
 function memoHint(){
  return native?'仅在本次运行中保留草稿。请在系统分享窗口确认保存。':'演示草稿只在本页保留。Mac 版可交给备忘录确认保存。'
@@ -178,9 +197,10 @@ function syncMemo({focus=false,written=false}={}){
   if(field.value!==m.text)field.value=m.text;
   $('.memo-count').textContent=m.text.length+' / 4096';
   $('.memo-message').textContent=m.message||memoHint();
+  $('.memo-fallback').hidden=!m.fallback;
   for(const button of panel.querySelectorAll('[data-action^=note]')){
    const action=button.dataset.action;
-   if(!['noteSave','noteCopy','noteClear','noteUndo','noteOpen'].includes(action))continue;
+   if(!['noteSave','noteCopy','noteCopyOpen','noteClear','noteUndo','noteOpen'].includes(action))continue;
    const valid=action==='noteOpen'||(action==='noteUndo'?m.undo:action==='noteClear'?m.text:m.text.trim());
    button.disabled=!!m.pending||!valid
   }
@@ -204,7 +224,7 @@ function insertMemo(action,id,node){
  Object.assign(m,{text:next,undo:'',message:''});
  syncMemo({focus:true,written:true})
 }
-function sendMemo(action,node){
+function sendMemo(action,node,copyAndOpen=false){
  const m=daily.memo;
  if(m.pending||(action!=='noteOpen'&&(!m.text.trim()||m.text.length>4096)))return;
  if(!native){
@@ -213,7 +233,7 @@ function sendMemo(action,node){
   syncMemo({written:true});return
  }
  const nonce=crypto.randomUUID(),body={nonce};
- m.pending={nonce,action,text:m.text};
+ m.pending={nonce,action,text:m.text,copyAndOpen,panel:state.open};
  m.message='';syncMemo();
  if(action!=='noteOpen')body.text=m.text;
  if(action==='noteSave'){
@@ -228,13 +248,35 @@ function receiveNote(data){
  m.message=data.message;
  if(data.status!=='pending')m.pending=null;
  const shared=p.action==='noteSave'&&data.status==='shared';
+ if(p.action==='noteSave'&&data.status==='unavailable')m.fallback=true;
+ if(p.action==='noteCopy'&&p.copyAndOpen&&data.status==='copied'&&state.open==='memo'&&m.text===p.text){
+  // This step is available only through the explicitly labelled fallback.
+  sendMemo('noteOpen',null,true);return
+ }
+ if(p.action==='noteOpen'&&data.status==='opened'&&state.open===p.panel&&m.text===p.text){
+  m.message='';closePanel();
+  if(p.copyAndOpen)toast('已复制，在备忘录中按 ⌘V 粘贴。');
+  return
+ }
  if(shared){
+  m.fallback=false;
   if(m.text===p.text){m.text='';m.undo=''}
   else m.message='已分享原稿，新修改仍在这里。'
  }
  syncMemo({written:shared});
+ if(state.open==='memo')positionPanel();
  if(state.open!=='memo'&&data.status!=='pending'&&data.status!=='opened')toast(m.message)
 }
+panel.addEventListener('paste',e=>{
+ const field=e.target;
+ if(field.id!=='memo-text'||!e.clipboardData)return;
+ const incoming=e.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n');
+ const size=field.value.length-(field.selectionEnd-field.selectionStart)+incoming.length;
+ if(size<=field.maxLength)return;
+ // WebKit would otherwise silently replace the selection with a truncated paste.
+ e.preventDefault();
+ daily.memo.message='超出 '+(size-field.maxLength)+' 个字符，未粘贴。原稿已保留。';syncMemo()
+});
 panel.addEventListener('input',e=>{
  if(e.target.id!=='memo-text')return;
  const m=daily.memo;
@@ -263,7 +305,8 @@ function dailyReceive(type,data){
  }
  if(type==='reminders'){
   daily.due=data.state==='ready'?data:{state:data.state,enabled:data.enabled,items:[]};
-  daily.lastDue=dueDial();refreshDesk('due');updateDeskPanel('due')
+  daily.lastDue=dueDial();refreshDesk('due');
+  if(!refreshDuePanel())updateDeskPanel('due')
  }
 }
 function dailyAction(action,arg,node){
@@ -273,6 +316,9 @@ function dailyAction(action,arg,node){
  case 'dailyUndo':undoDaily();break;
  case 'notePoint':case 'noteRepo':case 'noteFile':case 'noteTab':insertMemo(action,arg,node);break;
  case 'noteOpen':case 'noteCopy':case 'noteSave':sendMemo(action,node);break;
+ case 'noteCopyOpen':
+  if(state.open==='memo'&&m.fallback)sendMemo('noteCopy',node,true);
+  break;
  case 'noteClear':case 'noteUndo':
   if(m.pending)return;
   if(action==='noteClear'){m.undo=m.text;m.text=''}
@@ -306,7 +352,7 @@ function dailyAction(action,arg,node){
   break;
  case 'repoWarp':case 'shelfWarp':{
   const repo=action==='repoWarp';
-  const source=repo?desk.repos.items.find(r=>r.id===arg&&r.state==='ready'):desk.files.find(f=>f.id===arg&&f.available);
+  const source=repo?desk.repos.items.find(r=>r.id===arg&&repoOpenable(r)):desk.files.find(f=>f.id===arg&&f.available);
   if(!w.installed||!source){toast('此目录已不可用。');break}
   if(native){post(action,{id:arg});closePanel()}
   else demoTool('warp','Warp · '+(repo?repoTitle(source):source.name+' 所在目录'));

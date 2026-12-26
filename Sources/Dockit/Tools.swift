@@ -105,7 +105,9 @@ final class Applications {
         for app in workspace.runningApplications.filter({ $0.activationPolicy == .regular && $0.processIdentifier != getpid() }) {
             guard let bundle = app.bundleIdentifier, let url = app.bundleURL, let name = app.localizedName else { continue }
             let key = id(bundle)
-            urls[key] = url; names[key] = name; live[key] = app
+            if live[key] == nil || app.isActive {
+                urls[key] = url; names[key] = name; live[key] = app
+            }
             apps[Int(app.processIdentifier)] = (key, name)
         }
         var newIcons = [String:String]()

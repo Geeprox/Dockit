@@ -77,6 +77,13 @@ class Dock:
         expect(field).to_be_focused()
         self.until("outputs.filter(m=>m.action==='rects').at(-1)?.typing")
         field.fill(PRIVATE)
+        field.evaluate("f=>f.setSelectionRange(1,5)")
+        paste = """(f,text)=>{const data=new DataTransfer();data.setData('text/plain',text);
+          return f.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData:data}))}"""
+        assert field.evaluate(paste,'short')
+        assert not field.evaluate(paste,'😀'*2048)
+        expect(field).to_have_value(PRIVATE)
+        assert field.evaluate("f=>[f.selectionStart,f.selectionEnd]")==[1,5]
         self.action('noteTab').click()
         expect(field).to_have_value(PRIVATE+'\n'+TITLE)
         self.send('connections', tabs=[dict(id=41, title='Changed', active=True)], connection='new')
@@ -107,6 +114,16 @@ class Dock:
             self.action('noteSave').click()
             self.send('noteResult', action='noteSave', nonce=self.last('noteSave')['nonce'],status=status,message=status)
             expect(field).to_have_value(result)
+        assert self.last('noteCopy') is None and self.last('noteOpen') is None
+        self.action('noteCopyOpen').click()
+        assert self.last('noteOpen') is None
+        self.send('noteResult', action='noteCopy',nonce=self.last('noteCopy')['nonce'],status='copied',message='已复制')
+        opened=self.last('noteOpen')
+        assert sorted(opened)==['action','nonce']
+        self.send('noteResult',action='noteOpen',nonce=opened['nonce'],status='opened',message='已打开')
+        assert not p.evaluate('state.open')
+        self.show('memo')
+        expect(field).to_have_value(result)
         self.action('noteCopy').click()
         assert self.last('noteCopy')['text']==result
         self.send('noteResult', action='noteCopy', nonce=self.last('noteCopy')['nonce'], status='copied', message='已复制')
@@ -118,9 +135,10 @@ class Dock:
         self.action('noteSave').click()
         self.send('noteResult', action='noteSave', nonce=self.last('noteSave')['nonce'],status='shared',message='ok')
         expect(field).to_have_value('')
-        assert not self.last('noteOpen')
+        assert self.last('noteOpen')==opened
         self.action('noteOpen').click()
-        assert sorted(self.last('noteOpen'))==['action','nonce']
+        assert self.last('noteOpen')!=opened and sorted(self.last('noteOpen'))==['action','nonce']
+        self.send('noteResult',action='noteOpen',nonce=self.last('noteOpen')['nonce'],status='opened',message='已打开')
         self.close()
         print('PASS notes, explicit source, draft preservation, share receipts, drop, clear/undo and copy')
 
@@ -150,6 +168,11 @@ class Dock:
         self.send('reminders', state='ready',enabled=True,overdue=0,today=1,total=1,items=[dict(upcoming,allDay=True,today=True)])
         expect(self.find('.day-time')).to_contain_text('全天')
         self.show('due')
+        self.action('reminderRefresh').click()
+        button=self.action('reminderRefresh').bounding_box()
+        self.send('reminders',state='ready',enabled=True,overdue=0,today=0,total=0,items=[])
+        expect(self.find('.day-row')).to_have_count(0)
+        assert button==self.action('reminderRefresh').bounding_box()
         self.action('reminderDisconnect').click()
         assert self.last('reminderDisconnect')=={'action':'reminderDisconnect'}
         self.send('reminders',state='off',enabled=False,items=[])
@@ -180,6 +203,20 @@ class Dock:
         self.show('repos')
         self.action('repoWarp').click()
         assert self.last('repoWarp')==dict(action='repoWarp',id='project-id')
+        for state in ('timeout','unsupported','unavailable'):
+            row=dict(id='project-id',name=PLACE,state=state,canOpen=True)
+            self.send('repositories',items=[row],editors=[])
+            self.show('repos')
+            expect(self.action('repoQuick')).to_be_enabled()
+            expect(self.action('repoWarp')).to_be_enabled()
+            self.show('warp')
+            expect(self.action('repoWarp')).to_be_enabled()
+            self.close()
+            self.send('repositories',items=[dict(row,canOpen=False)],editors=[])
+            self.show('repos')
+            expect(self.action('repoQuick')).to_be_disabled()
+            expect(self.action('repoWarp')).to_be_disabled()
+            self.close()
         self.send('shelf',items=[dict(id='file-id',name=PRIVATE,available=True)])
         self.show('shelf')
         self.action('shelfWarp').click()
@@ -191,6 +228,62 @@ class Dock:
         self.close()
         assert not self.find('img[src=untrusted]').count()
         print('PASS app/position/menu targets, Finder, Warp, repository and shelf use opaque IDs only')
+
+
+    def changing_targets(self):
+        p=self.page
+
+        def press(selector):
+            box=self.find(selector).bounding_box()
+            assert box,selector
+            x,y=box['x']+box['width']*.44,box['y']+box['height']*.5
+            p.mouse.move(x,y)
+            assert p.evaluate('([x,y,s])=>!!document.elementFromPoint(x,y)?.closest(s)', [x,y,selector])
+            p.mouse.down()
+
+        def release(expected):
+            p.mouse.up()
+            sent=p.evaluate('''outputs.filter(m=>['warpOpen','warpWindow','warpFinder','warpForget','warpChoose',
+                'reminderOpen','reminderConnect','reminderDisconnect','noteSave','noteOpen'].includes(m.action))
+                .map(m=>[m.action,m.id||''])''')
+            assert sent==expected,(sent,expected)
+            p.mouse.move(3,3)
+            p.evaluate('closePanel();document.activeElement?.blur();flushHeld();outputs.length=0')
+
+        from time import time
+        p.evaluate('outputs.length=0')
+        for i in range(12):
+            if i%3==0:
+                p.set_viewport_size(dict(width=[1440,1120,1620,1280][i//3],height=730))
+                p.evaluate('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))')
+            good=i%3==0
+            position=dict(id=f'folder{i}',name=PLACE,available=True)
+            self.send('warp',installed=True,position=position)
+            press('.id-warp .day-tab')
+            current=position if good else dict(position,available=False) if i%3==1 else dict(position,id='different')
+            self.send('warp',installed=True,position=current)
+            release([['warpOpen',position['id']]] if good else [])
+            self.show('memo')
+            p.evaluate("daily.memo.text='';syncMemo()")
+            self.send('connections',tabs=[dict(id=i,title='known',active=True)],connection='known')
+            self.show('memo')
+            press('[data-action=noteTab]')
+            self.send('connections',tabs=[dict(id=i,title='known' if i%3!=1 else 'replaced',active=True)],
+                      connection='known' if i%3!=2 else 'other')
+            release([])
+            assert p.evaluate('daily.memo.text')==('known' if good else '')
+            entry=dict(title=PRIVATE, time=int(time()+60),today=True,allDay=False,overdue=False)
+            self.send('reminders',state='ready',enabled=True,items=[entry],today=1,overdue=0,total=1)
+            self.show('due')
+            press('#panel [data-action=reminderOpen]')
+            if good:
+                self.send('reminders',state='ready',enabled=True,items=[entry]*7,today=7,overdue=0,total=7)
+                expect(self.find('.day-row')).to_have_count(7)
+            else:
+                self.send('reminders',state='denied',enabled=False,items=[])
+                assert '草稿' not in self.find('#panel').inner_text()
+            release([['reminderOpen','']] if good else [])
+        print('PASS 36 input changes while pressing a target, including revocation, replacement and reconnect')
 
 
 def standalone(page,url):
@@ -227,6 +320,7 @@ if __name__=='__main__':
             dock.notes()
             dock.reminders()
             dock.warp()
+            dock.changing_targets()
             saved=dock.page.evaluate("outputs.filter(m=>m.action==='prefs'||m.action==='analyze')")
             assert all(text not in json.dumps(saved,ensure_ascii=False) for text in [TITLE, LINK, PLACE, '草稿'])
             standalone(new_page(browser,url),url)

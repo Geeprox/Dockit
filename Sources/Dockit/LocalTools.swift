@@ -144,7 +144,10 @@ final class LocalTools {
         for (index, bundle) in candidates.sorted().enumerated() {
             if index % 6 == 0 { await Task.yield() }
             guard let url = installed(bundle) else { continue }
-            found[Applications.key(for: bundle)] = (bundle, url)
+            let id = Applications.key(for: bundle)
+            // Some editions share a card. Match Applications.collect() before
+            // user-pinned and running copies take precedence.
+            if found[id] == nil { found[id] = (bundle, url) }
         }
         var pinned = Set<String>()
         for path in dockPins {
