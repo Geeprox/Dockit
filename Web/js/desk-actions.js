@@ -342,6 +342,7 @@ function sampleRepos(){
 function workPreview(reset=false,day=false){
  if(native)return;
  if(reset)closePanel();
+ state.automatic=true;
  state.tabs=[{id:5,title:'Dockit · Pull requests',active:false},{id:8,title:'AppKit · Apple Developer',active:true}];
  state.connection='preview';
  state.codex.tasks.forEach((t,i)=>{t.id='demo-'+i});

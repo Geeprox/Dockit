@@ -50,6 +50,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     }
     private var gate = DecisionGate()
     private var board = DecisionBoard()
+    private var lastLimitedCount: Int?
     private var visits = BrowserVisits()
     private var beat: Timer?
     private var asleep = false, inactive = false
@@ -551,6 +552,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         latest.removeAll()
         gate.discard()
         board = DecisionBoard()
+        lastLimitedCount = nil
         surface.send("cleared")
     }
     private func context() -> Context {
@@ -570,7 +572,11 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                                       title ?? app, target:pair.key, deadlineUnix:widget["deadlineUnix"] as? Int))
             }
         }
-        let policy = SourcePolicy(titles:prefs["aiTabs"] as? Bool, apps:prefs["aiApps"] as? Bool == true, codex:flags.codex)
+        // Preserve the narrow grant on upgrades. A brand-new setup with
+        // only application analysis enabled must not send manual titles.
+        let legacy = flags.ai && prefs["aiApps"] == nil && prefs["aiTabs"] == nil
+        let policy = SourcePolicy(titles:legacy ? nil : prefs["aiTabs"] as? Bool == true,
+            apps:prefs["aiApps"] as? Bool == true, codex:flags.codex)
         return policy.context(front:front.name, frontID:front.id, mode:prefs["mode"] as? String ?? "all",
             browser:Snapshot.read(), tasks:lastActivity.tasks, build:currentBuild(), widgets:list, seen:visits.seen)
     }
@@ -583,9 +589,12 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         guard manual || (rhythm != .away && rhythm != .switching) else { return }
         guard let input = board.batch(live, manual:manual, allowEmpty:prefs["auto"] as? Bool == true) else { return }
         if !manual && gate.limited() {
-            surface.send("limit",["pending":board.countPending(live)])
+            let pending = board.countPending(live)
+            if lastLimitedCount != pending { surface.send("limit",["pending":pending]) }
+            lastLimitedCount = pending
             return
         }
+        lastLimitedCount = nil
         if inFlight != nil {
             if !manual { return }
             revision += 1

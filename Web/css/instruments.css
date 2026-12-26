@@ -75,3 +75,25 @@
 #tip .tab-summary{font-size:12px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .weather-add{display:grid;place-items:center;border-radius:50%;width:28px;height:28px;border:1px solid #ffffff95;color:white;background:#fff2}
 #dock .code-meter .brief-go:before{background:radial-gradient(ellipse at var(--glint,50%) 0%,#fffbef,#ffe2ad)}
+
+/* The small amber lens always stays inside the application's 72 pt slot. */
+#dock .flagged .source-icon{display:block;position:relative;width:100%;height:100%;border-radius:24%}
+#dock .flagged .brief-go{
+ position:absolute;isolation:isolate;top:-2px;right:-2px;z-index:3;
+ display:grid;place-items:center;min-width:31px;height:31px;padding:0 5px;color:#935114;border-radius:16px
+}
+#dock .flagged .brief-go::before{
+ content:"";position:absolute;inset:3px;z-index:-1;border-radius:14px;
+ background:radial-gradient(105% 95% at 52% 3%,#fffdf5 0%,#ffefce 54%,#ffd994);
+ box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #db83324d,0 1px 1px #401d0629,0 2px 6px #30261f42
+}
+#dock .flagged .brief-go svg{width:14px;height:14px;color:#b76512;stroke-width:1.45;fill:currentColor}
+#dock .flagged .brief-go strong{font:650 13px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.4px;font-variant-numeric:tabular-nums;padding:0 4px}
+#dock .flagged .brief-go small{font-size:10px}
+#dock .flagged .brief-go:enabled:hover::before{filter:brightness(1.06)}
+#dock .flagged .brief-go:active::before{filter:brightness(.96)}
+#dock .flagged .brief-go:disabled{filter:grayscale(1);opacity:.4;cursor:default}
+@keyframes smallChime{0%,100%{rotate:0deg}28%{rotate:13deg}54%{rotate:-8deg}77%{rotate:4deg}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm) #dock .hosting.new-cue .brief-go svg{transform-origin:50% 16%;animation:smallChime .54s .1s ease-in-out 1}
+}

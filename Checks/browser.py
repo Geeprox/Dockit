@@ -102,7 +102,7 @@ def demo(page, url):
         if source:
             expect(find('.hosting')).to_have_attribute('data-id', source)
         if scene == 'rush':
-            expect(find('.brief-copy')).to_contain_text('4m')
+            expect(find('.flagged .brief-go')).to_contain_text('4m')
             find('.brief-go').click()
             press('Escape')
             page.mouse.move(10, 70)
@@ -199,7 +199,9 @@ def simulated(page):
     analyze(dict(chrome, actionable=False))
     expect(go).to_have_count(0)
     analyze(chrome)
-    find('.brief-copy').click()
+    expect(find('.flagged .brief-go')).to_be_visible()
+    find('.id-chrome').click(button='right')
+    find('#fly [data-arg=inbox]').click()
     find('#review [data-action=snooze]').click()
     analyze(chrome)
     expect(find('#review .deferred-row')).to_have_count(1)

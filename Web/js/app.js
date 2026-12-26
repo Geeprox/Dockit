@@ -2,7 +2,7 @@
 function menubar(){
  if(native)return;
  $('#bar').innerHTML=`<button data-action="menu" data-arg="dockit" aria-label="Dockit 菜单"><svg width="16" height="19" viewBox="0 0 24 26" fill="currentColor"><path d="M17.7 0c0 3.7-2.8 6.2-5.7 6.1C11.9 3.6 14.2.4 17.7 0ZM21 8.5c-4.1 2.3-3.4 8 1 9.5-1 3.1-3.5 7.1-5.7 7.1-1.5 0-2.4-.9-4.1-.9-1.6 0-3 .9-4.2.9C5.1 25.1 1 18.5 1 13.6 1 8.8 4 6 7.6 6c1.8 0 3.2 1.1 4.5 1.1C13.4 7.1 15 6 17 6c1.6 0 3 .8 4 2.5Z"/></svg></button>`+
- act('open','Dockit','settings','brand')+act('menu','工作模式','mode','')+act('open','接手','inbox','')+act('open','桌面','spaces','wide')+act('open','卡片库','library','')+act('open','演示','demo','')+
+ act('open','Dockit','settings','brand')+act('menu','工作模式','mode','')+act('open','待处理','inbox','')+act('attentionDemo','体验自动接手','','wide')+act('open','桌面','spaces','wide')+act('open','卡片库','library','')+act('open','演示','demo','')+
  '<span class="spacer"></span>'+act('open',icon(modes[prefs.mode][1],15)+modes[prefs.mode][0],'mode','wide')+
  `<span class="status wide"><svg viewBox="0 0 28 14" width="26" height="14" fill="currentColor"><rect x="1" y="1" width="23" height="12" rx="3" stroke="currentColor" fill="none"/><rect x="3" y="3" width="17" height="8" rx="1.4"/><path d="M26 5q3 2 0 4"/></svg></span>
  <span class="status wide"><svg width="17" height="15" viewBox="0 0 20 16" stroke="currentColor" stroke-width="2.6" fill="none"><path d="M.9 5Q10-2 19.1 5M4 8.5Q10 4 16 8.5M7 12Q10 9.7 13 12M9.4 14.1h1.2"/></svg></span>
@@ -33,6 +33,7 @@ function changeMode(v,automatic=false){
  if(!modes[v])return;
  state.afterFocus='';
  dismissModeNotice();closePanel();
+ state.deferredMode=null;
  const from=prefs.mode;
  prefs.mode=v;apply(true);
  if(!automatic){toast('已切换到'+modes[v][0]+'模式');return}
@@ -44,6 +45,9 @@ function changeMode(v,automatic=false){
 function suggestMode(mode){
  state.suggestion=mode;
  if(!prefs.auto||mode===prefs.mode||prefs.mode==='focus'||state.focusUntil||Date.now()<autoAfter)return;
+ if(['engaged','switching','away'].includes(rhythm.phase)){
+  state.deferredMode={mode,epoch:rhythm.epoch};return
+ }
  if(!horizon.hidden||!night.hidden||!canReflow())return;
  changeMode(mode,true)
 }
@@ -92,7 +96,15 @@ function revealForDemo(id){
 }
 function onAction(action,arg,node){
  if(action!=='menu')closeFly();
+ if(rehearsal&&!['scene','playStory'].includes(action)){
+  stopStory();
+  if(['replay','dailyDemo','workDemo','previewTabs','mode','demoReset','attentionDemo'].includes(action))closeStory()
+ }
  switch(action){
+ case 'attentionDemo':startStory();break;
+ case 'scene':showScene(arg);break;
+ case 'closeStory':closeStory();break;
+ case 'playStory':playStory();break;
  case 'menu':menu(arg,node);break;
  case 'open':show(arg);break;
  case 'service':
@@ -165,8 +177,19 @@ function onAction(action,arg,node){
  case 'reviewSources':foldReview(true);show('connections');break;
  case 'reviewSettings':foldReview(true);show('ai','inbox');break;
  case 'key':case 'forget':case 'directory':case 'addApp':post(action);break;
+ case 'smartStart':
+   if(native&&state.hasKey&&prefs.aiTabs==null&&prefs.aiApps==null){
+    Object.assign(prefs,{aiTabs:true,aiApps:true,ai:true});apply()
+   }
+   break;
  case 'toggle':
    prefs[arg]=!prefs[arg];
+   if(arg==='aiApps')prefs.aiTabs??=false;
+   if(arg==='aiTabs')prefs.aiApps??=false;
+   if(arg==='ai'){
+    prefs.aiTabs??=false;prefs.aiApps??=false;
+    if(!prefs.ai)state.deferredMode=null
+   }
    if(native&&arg==='codex'&&!prefs.codex){prefs.threadNames=false;forgetThreadNames();state.codex={tasks:[]};ticketCheck();syncLocalNotices()}
    apply(arg==='segmented');
    if(native&&arg==='auto'&&prefs.auto&&!prefs.ai)toast('开启自动分析或手动分析后生效');
@@ -300,7 +323,7 @@ setInterval(()=>{
  const now=Date.now();
  passiveUpdate(ticketCheck);dailyCheck();
  if(state.snooze.length)wakeReminders(now);
- if(routeNotices(now))refreshInbox();
+ if(routeNotices(now))passiveUpdate(()=>refreshInbox());
  for(const t of rowsFor('now')){
      if(!updateDeadline(t,now))continue;
      if(state.review&&state.lane==='now')passiveUpdate(drawInbox);
@@ -329,6 +352,8 @@ if(native)post('ready');else{
  syncPeek(true);
  const previewRoute=()=>{
   const route=location.hash.slice(1);
+  if(route==='attention'){startStory();return}
+  closeStory(false);
   if(!route||route==='daily'||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview(false,!route||route==='daily'||!!dailyBundles[route]);if(dailyBundles[route]){arrangement().visibility[route]=true;renderDock()}if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
   else if(route==='tabs')previewWatched();
   else if(route==='codex'){workPreview(false,true);show('codex')}

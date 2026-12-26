@@ -78,7 +78,7 @@ function weatherCard(){
  `<label class="line">城市<select id="city" aria-label="城市">${Object.keys(cities).map(c=>'<option '+(prefs.city===c?'selected':'')+'>'+c+'</option>').join('')}</select></label>`+note(state.weatherStatus||(w?.sample?'示例天气 · 点击刷新或选择城市获取实况。':w?'Open-Meteo · 当地时间 '+w.time:'点击刷新以使用 Open-Meteo 获取所选城市的天气。'));
 }
 const settingsCard=()=>head('Dockit 设置','',brandIcon('dockit'))+
- (native?go('open','应用连接','widgets','connections'):'')+go('open','工作模式','moon','mode')+go('open','系统负载','pulse','system')+go('open','卡片库','widgets','library')+go('open','排列与显示','widgets','plugins')+go('open','OpenAI 智能','spark','ai')+
+ (native?go('open','应用连接','widgets','connections'):'')+go('open','工作模式','moon','mode')+go('open','系统负载','pulse','system')+go('open','卡片库','widgets','library')+go('open','排列与显示','widgets','plugins')+go('open','智能接手','spark','ai')+
  sub('外观')+`<div class="finishes">${['ocean','graphite','peach'].map((f,i)=>act('finish','<i></i>'+['冰川','石墨','晚霞'][i],f,'finish '+f+(prefs.finish===f?' chosen':''))).join('')}</div>
  <label class="line">大小<input type="range" min=".78" max="1.18" step=".02" value="${prefs.size}" aria-label="大小" id="size"></label>`+
  toggle('toggle','分组玻璃底座',prefs.segmented,'segmented')+toggle('toggle','过渡与状态动效',prefs.motion,'motion')+toggle('toggle','在图标旁显示优先事项',prefs.peek,'peek')+toggle('toggle','高负载动效',prefs.showHeat,'showHeat')+
@@ -116,21 +116,46 @@ function pluginsCard(){
  act('restoreMode','恢复该模式的默认布局','','btn full')+
  (native?act('directory','打开插件目录','','btn full'):'')
 }
+const workCaption=()=>({engaged:'操作中，稍后提示',working:'正在工作',pause:'已停下输入',transition:'切换间隙',switching:'切换中',away:'已离开'})[rhythm.phase];
 function aiCard(){
- const keys=native?(act('key',icon('lock')+(state.hasKey?'更换 API 密钥':'设置 API 密钥'),'','btn full')+(state.hasKey?act('forget','移除密钥','','btn full'):''))
- :note('浏览器演示使用样例，不接收密钥。在 Mac 版中可将 OpenAI API 密钥存入系统钥匙串。');
- return head('OpenAI 智能','',icon('spark',21))+keys+
- row('OpenAI Decisions',state.model)+row('Chrome 扩展',native?(state.chromeConnected?'已连接':'未连接'):'演示数据')+
- note('发送本地时间、工作模式、前台应用名和已授权的 Chrome 标签标题及活动状态。不会额外读取网址、正文或截图。按 API 用量计费。')+
- (native?toggle('toggle','允许发送插件的三种任务状态',prefs.signals,'signals'):'')+
- (native&&prefs.signals?note('发送来源应用名和等待确认、失败或完成标记。'):'')+
- (native?toggle('toggle','允许发送插件提供的通知标题',prefs.notifications,'notifications'):'')+
- note(native?'只接收你安装的插件提供的通知，不读取系统通知中心。':'只会回放模拟分类，不调用 API。')+
- (native?toggle('toggle','工作状态变化时自动分析',prefs.ai,'ai',!state.hasKey):'')+toggle('toggle','跟随建议切换模式',prefs.auto,'auto')+
- act('analyze',state.analyzing?'分析中…':native?'分析一次':'演示一次分析','','btn primary full',!!state.analyzing||(native&&!state.hasKey))+
- (state.aiStatus?note(state.aiStatus):'')+
- (native&&state.suggestion&&state.suggestion!==prefs.mode?act('accept','切换到'+modes[state.suggestion][0]+'模式',state.suggestion,'btn full'):'');
+ const heading=head('智能接手','',icon('spark',21));
+ if(!native)return heading+note('在示例里切换工作状态，看同一批事件何时亮起。这里不接收密钥，也不会发起分析请求。')+
+  act('attentionDemo','体验自动接手','','btn primary full')+note('Mac 版使用 OpenAI Decisions。可选要分析的来源，密钥保存在系统钥匙串。');
+ const tabs=prefs.aiTabs===true, apps=prefs.aiApps===true;
+ const legacy=prefs.ai&&prefs.aiTabs==null&&prefs.aiApps==null&&!state.automatic&&state.tabs?.length;
+ const enabled=tabs||apps||prefs.signals||prefs.notifications||legacy||prefs.auto;
+ const first=prefs.aiTabs==null&&prefs.aiApps==null&&!prefs.ai&&!prefs.signals&&!prefs.notifications;
+ const status=state.automatic?(state.tabTotal>state.tabs.length?'自动发现 · '+state.tabs.length+'/'+state.tabTotal:'自动发现 · '+state.tabs.length+' 页'):
+   state.chromeConnected?'手选模式':'未连接';
+ const current=state.aiOffline?'等待重试':prefs.ai&&state.hasKey?(enabled?'自动判断中':'未选择来源'):'自动判断已关';
+ const detail=esc(state.aiStatus||'OpenAI Decisions · '+state.model);
+ const options=(id,title,description,on,artwork)=>`<button class="judge-opt" data-action="toggle" data-arg="${id}" role="switch" aria-checked="${on}">
+    <i class="judge-art">${artwork}</i><span>${title}<small>${esc(description)}</small></span><i class="switch ${on?'on':''}"></i></button>`;
+ const key=state.hasKey?act('key','更换密钥','','db-text')+act('forget','移除','','db-text'):'';
+ const primary=!state.hasKey?act('key',icon('lock',15)+'设置 OpenAI API 密钥','','btn primary full'):first?
+  act('smartStart','启用两项来源并自动判断','','btn primary full'):toggle('toggle','自动判断何时提醒',prefs.ai,'ai',!enabled&&!prefs.ai);
+ return heading+
+  `<section class="judge-overview"><div><strong>${current}</strong><span>${workCaption()}</span></div><p role="status">${detail}</p></section>`+
+  `<section class="judge-choices">${options('aiTabs','Chrome 标签标题',status+(legacy?' · 仅旧版手选可分析':''),tabs,brandIcon('chrome'))}
+    ${options('aiApps','Codex 与 IntelliJ','任务数、等待输入、构建状态',apps,brandIcon('codex')+brandIcon('idea'))}</section>`+
+  (state.automatic?'':act('tabSettings','在 Chrome 开启自动发现'+icon('right',13),'','db-text judge-link'))+
+  (legacy?note('旧版手选标题仍可参与判断。自动发现的标题需单独开启。'):'')+
+  note('按用量计费。发送所选来源、前台应用名、工作模式、当地时间和操作阶段。标题可能含隐私。不会读取网页正文、按键内容或截图。')+
+  primary+
+  `<details class="judge-extra" ${state.advancedAI?'open':''}><summary>更多设置</summary>`+
+  toggle('toggle','插件提供的任务状态',prefs.signals,'signals')+
+  toggle('toggle','插件提供的通知标题',prefs.notifications,'notifications')+
+  toggle('toggle','跟随建议切换模式',prefs.auto,'auto')+
+  note('仅接收已连接应用与插件的事件，不读取系统通知中心。自动判断最多每 10 分钟 24 次。手动分析每次最多判断 96 项。')+
+  act('analyze',state.analyzing?'分析中…':'分析一次','','btn full',!!state.analyzing||!state.hasKey||!enabled)+
+  `</details><div class="db-footer"><span>${state.hasKey?'已存入系统钥匙串':'密钥仅存入系统钥匙串'}</span>${key}</div>`+
+  (state.suggestion&&state.suggestion!==prefs.mode?act('accept','切换到'+modes[state.suggestion][0]+'模式',state.suggestion,'btn full'):'')
 }
+panel.addEventListener('toggle',e=>{
+ if(e.target.isConnected&&e.target.matches('.judge-extra')){
+   state.advancedAI=e.target.open;positionPanel()
+ }
+},true);
 function cardHTML(name){
  if(desks[name]||name==='library'||name==='pickTool')return workbenchCard(name);
  switch(name){
@@ -158,7 +183,7 @@ function cardHTML(name){
     const t=state.thread?state.codex.tasks.find(t=>t.id===state.thread):state.codex.tasks[state.task];
     return head('任务详情',round('open','left','返回','codex'))+note(t?.title||'任务已结束')+(t?row('进度',t.waiting?'待确认':t.progress==null?'运行中':percent(t.progress)) :'')+(t?.id?act('openThread','回到这条会话　↗',t.id,'btn primary full')+act('pinThread','留一张回程签',t.id,'btn full'):act('launchApp','打开 Codex　↗','codex','btn primary full'))
   }
-  case 'demo':return head('演示场景','',icon('play'))+go('dailyDemo','精简布局','widgets')+go('previewTabs','筛选已关注的标签页','search')+go('open','Codex 额度和任务','pulse','codex')+go('workDemo','项目与暂存夹','widgets')+go('replay','只看应用与进度','widgets','quiet')+go('replay','Codex 等待确认','code','test')+go('replay','同时有审核即将到期','bell','rush')+go('replay','专注时暂缓打断','moon','focus')+go('build',state.overlays[0]?.progress===100?'重新构建':'完成 IntelliJ 构建','check')+go('welcome','重播启动动效','spark')+go('open','预览圆形组件','clock','dials')+go('moonPreview','预览月升专注','moon')+go('skyPreview','预览天光变化','sun')+go('demoScene','切换表盘材质','clock','clock')+go('quotaDemo','切换 Codex 额度','pulse')+go('demoScene','最近下载','open','folder')+go('demoScene','设计调色板','design','palette')+go('inbox','展开接手提醒','spark')+go('demoFocus','专注时切换工作','moon')+go('heat',state.simHot?'负载恢复正常':'Chrome 持续高负载','pulse')+go('complete','Codex 完成一个任务','check')+go('context','切换到设计工作','design')+note('浏览器使用示例应用和任务，实况天气可手动更新。');
+  case 'demo':return head('演示场景','',icon('play'))+go('attentionDemo','体验自动接手','spark')+go('dailyDemo','精简布局','widgets')+go('previewTabs','筛选已关注的标签页','search')+go('open','Codex 额度和任务','pulse','codex')+go('workDemo','项目与暂存夹','widgets')+go('replay','只看应用与进度','widgets','quiet')+go('replay','Codex 等待确认','code','test')+go('replay','同时有审核即将到期','bell','rush')+go('replay','专注时暂缓打断','moon','focus')+go('build',state.overlays[0]?.progress===100?'重新构建':'完成 IntelliJ 构建','check')+go('welcome','重播启动动效','spark')+go('open','预览圆形组件','clock','dials')+go('moonPreview','预览月升专注','moon')+go('skyPreview','预览天光变化','sun')+go('demoScene','切换表盘材质','clock','clock')+go('quotaDemo','切换 Codex 额度','pulse')+go('demoScene','最近下载','open','folder')+go('demoScene','设计调色板','design','palette')+go('inbox','展开接手提醒','spark')+go('demoFocus','专注时切换工作','moon')+go('heat',state.simHot?'负载恢复正常':'Chrome 持续高负载','pulse')+go('complete','Codex 完成一个任务','check')+go('context','切换到设计工作','design')+note('浏览器使用示例应用和任务，实况天气可手动更新。');
   case 'context':return head('切换到设计模式？','',brandIcon('figma'))+note('你正在 Figma 中处理界面。切换后会使用你保存的设计布局。')+`<div class="suggested-dock">${modePreview('design')}</div>`+foot('close','暂不切换','accept','切换模式','design');
   case 'app':{
     const id=state.anchor;
@@ -251,11 +276,11 @@ function menu(name,node,x,y){
  if(state.fly===name){closeFly();return}
  closeFly();hideTip();state.fly=name;syncPeek();
  const menus={
-  dockit:go('open','卡片库','widgets','library')+go('open','Dockit 设置','gear','settings')+go('open','OpenAI 智能','spark','ai')+go('open','接手提醒','bell','inbox')+go('open','使用指南','info','help'),
+  dockit:go('open','卡片库','widgets','library')+go('open','Dockit 设置','gear','settings')+go('open','智能接手','spark','ai')+go('open','接手提醒','bell','inbox')+go('open','使用指南','info','help'),
   mode:Object.entries(modes).map(([id,[label,g]])=>act('mode',icon(g)+label+(prefs.mode===id?icon('check'):''),id)).join('')+go('open','模式设置','gear','mode')
  };
  const p=plugins.get(name);
- fly.innerHTML=menus[name]||((native?go('open','应用连接','widgets','connections'):'')+(name==='codex'?go('open','额度和任务','code','codex'):'')+go('open','接手提醒','bell','inbox')+(p?act('item',esc(p.name)+icon('open'),name):'')+(canFold(name)?act('compact',folded(name)?'展开为小组件':circularIds.includes(name)?'收为圆形组件':'收为图标',name):'')+(p&&!fixed(p.id)&&name!=='more'?act('plugin','从'+modes[prefs.mode][0]+'模式隐藏',name):'')+go('open','切换桌面','widgets','spaces')+go('open','工作模式','moon','mode')+go('open','卡片库','widgets','library')+go('open','Dockit 设置','gear','settings'));
+ fly.innerHTML=menus[name]||((native?go('open','应用连接','widgets','connections'):'')+(name==='chrome'&&state.tabs?.length?go('tabs','浏览标签页','search'):'')+(name==='codex'?go('open','额度和任务','code','codex'):'')+go('open','接手提醒','bell','inbox')+(p?act('item',esc(p.name)+icon('open'),name):'')+(canFold(name)?act('compact',folded(name)?'展开为小组件':circularIds.includes(name)?'收为圆形组件':'收为图标',name):'')+(p&&!fixed(p.id)&&name!=='more'?act('plugin','从'+modes[prefs.mode][0]+'模式隐藏',name):'')+go('open','切换桌面','widgets','spaces')+go('open','工作模式','moon','mode')+go('open','卡片库','widgets','library')+go('open','Dockit 设置','gear','settings'));
  fly.hidden=false;node?.classList.add('active');
  fly.style.left=clamped(x??node.getBoundingClientRect().left,7,innerWidth-fly.offsetWidth-7)+'px';
  fly.style.top=clamped(y??35,7,innerHeight-fly.offsetHeight-9)+'px';

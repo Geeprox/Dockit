@@ -1,0 +1,47 @@
+/* An isolated control for the four example moments in the local HTML. */
+#story {
+ position:fixed;top:clamp(55px,calc(46vh - 138px),42vh);left:50%;translate:-50% 0;
+ width:min(412px,calc(100% - 28px));padding:14px 16px 16px;isolation:isolate;
+ color:#182f4e;background:linear-gradient(125deg,#ffffffc9,#edf4ffba 72%,#eff3fad4);
+ backdrop-filter:blur(42px) saturate(1.6);-webkit-backdrop-filter:blur(42px) saturate(1.6);
+ box-shadow:inset 0 1px 1.5px white,inset 0 0 0 .65px #fffd,0 17px 50px -12px #15224752,0 4px 11px #182e5b0f;
+ border-radius:27px
+}
+#story header,#story nav,#story .story-copy{display:flex;align-items:center}
+#story header{margin:0 0 15px 5px;gap:6px;color:#4a6280}
+#story header span{font-size:12px;font-weight:530}
+#story header div{flex:1}
+#story header button{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#4765a211}
+#story header button:hover{background:#fff9}
+#story .story-copy{gap:13px;margin:0 4px 20px}
+#story .story-icon{flex:0 0 44px;height:44px;display:grid;place-items:center;filter:drop-shadow(0 2px 3px #344d740f)}
+#story .story-icon>svg:not(.art){width:44px;height:44px;padding:10px;border-radius:50%;background:linear-gradient(155deg,#726ffa,#4d51b6);color:#fff}
+#story .story-icon .art{height:44px;width:44px}
+#story strong{display:block;letter-spacing:-.45px;font-size:18px;font-weight:620}
+#story p{font-size:13px;line-height:1.48;color:#405977;margin:3px 0 0}
+#story nav{position:relative;isolation:isolate;background:#38507b14;border-radius:24px;padding:3px;box-shadow:inset 0 1px 3px #44597412}
+#story nav button{flex:1 0 0;min-height:33px;font-size:13px;font-weight:510;color:#405373;border-radius:22px}
+#story nav i{
+ position:absolute;z-index:-1;left:3px;top:3px;bottom:3px;width:calc((100% - 6px)/4);
+ translate:calc(100% * var(--scene,0)) 0;background:linear-gradient(#fff,#f9fbff);border-radius:22px;
+ box-shadow:0 2px 4px #2032541f,0 0 1px #1a3b6a26,inset 0 1px 1px #fff
+}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm) #story nav i{transition:translate .38s cubic-bezier(.2,.87,.28,1.03)}
+}
+#story nav button[aria-pressed=true]{color:#1566cd;font-weight:610}
+#story nav button:hover{color:#0364d4}
+body.reviewing #story,body:has(#panel:not([hidden])) #story{visibility:hidden;pointer-events:none}
+@media(max-width:440px){
+ #story{padding:12px}
+ #story .story-copy{gap:10px;min-height:68px;margin-bottom:12px}
+ #story strong{font-size:16px}
+ #story .story-icon{flex-basis:36px}
+ #story p{font-size:12px}
+}
+@media(max-height:410px){
+ #story{top:40px;padding:7px 12px;display:grid;grid-template-columns:1fr 62px;align-items:center}
+ #story header{grid-column:2;margin:0}
+ #story header span,#story .story-copy{display:none}
+ #story nav{grid-area:1 / 1}
+}

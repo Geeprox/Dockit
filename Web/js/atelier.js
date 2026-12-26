@@ -107,6 +107,8 @@ function startGlance(id,tip,el){
  }else if(progressFor(id)){
   const w=progressFor(id);
   tip.textContent=names(id)+' · '+(w.progress===100?'构建成功':w.value+' '+percent(w.progress))
+ }else if(id==='chrome'&&state.automatic){
+  tip.className='';tip.textContent='Google Chrome · 右键查看标签页'
  }else if(id==='chrome'&&state.tabs?.length){
   tip.innerHTML=`<div class="glance-title">Chrome<small>关注 ${state.tabs.length}</small></div>`+
      state.tabs.slice(0,3).map(t=>`<div class="tab-summary">${esc(t.title)}</div>`).join('')

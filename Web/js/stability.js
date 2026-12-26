@@ -73,6 +73,20 @@ function lockPanel(name){
    }
   }
  }
+ if(name==='memo'||name==='ticket'){
+  for(const b of panel.querySelectorAll('button[data-action=pinTab]:disabled,button[data-action=noteTab]:disabled')){
+   b.removeAttribute('title');
+   for(const key of ['title','text','token'])delete b.dataset[key];
+   const label=b.querySelector('span[dir=auto]');
+   if(label)label.textContent='标签已变化'
+  }
+  if(name==='ticket'&&desk.ticket?.kind==='tab'&&desk.ticket.expired){
+   const label=panel.querySelector('.db-now strong');
+   if(label)label.textContent='原标签页';
+   const jump=panel.querySelector('[data-action=resumeTicket]');
+   if(jump)jump.disabled=true
+  }
+ }
  if(name==='tabs'||name==='connections'){
   for(const row of panel.querySelectorAll('.db-tab')){
    const button=row.querySelector('.tab-row');
@@ -110,7 +124,13 @@ function preserveReview(){
  for(const row of review.querySelectorAll('article[data-identity]')){
   const valid=live.has(row.dataset.identity);
   row.classList.toggle('unavailable',!valid);
-  for(const b of row.querySelectorAll('button'))b.disabled=!valid
+  for(const b of row.querySelectorAll('button'))b.disabled=!valid;
+  if(!valid){
+   // Strip a revoked title even while preserving the row's geometry.
+   row.style.height=row.getBoundingClientRect().height+'px';delete row.dataset.identity;
+   for(const e of row.querySelectorAll('.origin span:not(.small-icon),.why span,p,small'))e.textContent='';
+   const heading=row.querySelector('h3');if(heading)heading.textContent='来源已变化'
+  }
  }
  return true
 }

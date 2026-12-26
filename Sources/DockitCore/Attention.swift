@@ -111,7 +111,7 @@ public struct SourcePolicy {
                 items.append(Candidate("local.codex." + id, "app.needsInput", "Codex", target: "codex"))
             }
         }
-        let activity = WorkSignals(page: active, building: apps ? build?.phase == .running : nil,
+        let activity = WorkSignals(page: active, building: apps ? build.map { $0.phase == .running } : nil,
             running: apps && codex ? tasks.filter { $0["waiting"] as? Bool != true }.count : nil)
         return Context(front: front, mode: mode, candidates: items, work: activity)
     }

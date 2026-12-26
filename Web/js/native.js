@@ -45,14 +45,16 @@ function refreshAdvice(){
 }
 function analyzeResult(data){
  state.analyzing=false;
+ state.aiOffline=false;
  state.modelEvents=data.queue;
+ state.analysisPending=data.pending||0;
  mergeNotices();
  routeNotices();suggestMode(data.mode);
- state.aiStatus='建议使用'+modes[data.mode][0]+'模式，'+rowsFor('now').length+' 项需要现在处理。'+(Number.isFinite(data.requestMs)?'最近一次 API 请求耗时 '+data.requestMs+' 毫秒。':'');
+ state.aiStatus='已判断 '+state.modelEvents.length+' 项'+(state.analysisPending?' · '+state.analysisPending+' 项待分析':'')+(Number.isFinite(data.requestMs)?' · '+data.requestMs+' ms':'');
  refreshInbox();
  refreshAdvice()
 }
-const liveMessages=new Set(['reminders','warp','apps','sample','connections','invalidate','analysis','cleared','agentEvents','repositories','pairs','bookmarkExpired','threadExpired']);
+const liveMessages=new Set(['rhythm','limit','deferred','aiError','reminders','warp','apps','sample','connections','invalidate','analysis','cleared','agentEvents','repositories','pairs','bookmarkExpired','threadExpired']);
 window.dockitReceive=(type,data)=>{
  const response=type==='reminders'&&data.state!==daily.due.state||
   type==='warp'&&daily.warp.position?.id!==data.position?.id||
@@ -68,14 +70,18 @@ function receiveNative(type,data){
  case 'leave':mouseOutside=true;releaseHover();inspectResources(false);break;
  case 'option':inspectResources(!!data.down);break;
  case 'connections':connectionsChanged(data);break;
+ case 'rhythm':observeMoment(data);break;
+ case 'deferred':state.analyzing=false;state.aiStatus='回来后继续判断。';refreshAdvice();break;
+ case 'limit':
+  state.aiOffline=true;state.aiStatus='已到自动分析频率上限，稍后继续。'+(data.pending?'还有 '+data.pending+' 项。':'');
+  mergeNotices();refreshInbox();refreshAdvice();break;
  case 'spaceResult':workSpaceResult(data);spaceResult(data);break;
  case 'takeResult':endTake(data);break;
  case 'returnApp':if(data.name)offerReturn(data.name,data.token);else clearReturn();break;
  case 'invalidate':{
    const ids=new Set(data.ids);
    state.modelEvents=(state.modelEvents||[]).filter(t=>!ids.has(t.id));
-   state.queue=state.queue.filter(t=>!ids.has(t.id));
-   state.snooze=state.snooze.filter(s=>!ids.has(s.t.id));refreshInbox();break
+   mergeNotices();refreshInbox();break
  }
  case 'ready':
    prefs=restoreSettings(data.prefs);state.hasKey=data.hasKey;state.model=data.model;
@@ -123,9 +129,9 @@ function receiveNative(type,data){
  case 'key':
    state.hasKey=data.hasKey;if(!data.hasKey){state.suggestion=null;state.aiStatus='';prefs.ai=false;state.analyzing=false;state.modelEvents=[];mergeNotices();refreshInbox()}
    refreshAdvice();break;
- case 'cleared':state.modelEvents=[];mergeNotices();state.analyzing=false;state.suggestion=null;state.aiStatus='';refreshInbox();refreshAdvice();break;
+ case 'cleared':state.aiOffline=false;state.deferredMode=null;state.modelEvents=[];mergeNotices();state.analyzing=false;state.suggestion=null;state.aiStatus='';refreshInbox();refreshAdvice();break;
  case 'analysis':analyzeResult(data);break;
- case 'aiError':state.suggestion=null;state.aiStatus=data.text;state.analyzing=false;refreshAdvice();if(data.manual!==false&&state.open!=='ai')toast(data.text);break
+ case 'aiError':state.aiOffline=true;state.deferredMode=null;mergeNotices();refreshInbox();state.suggestion=null;state.aiStatus=data.text;state.analyzing=false;refreshAdvice();if(data.manual!==false&&state.open!=='ai')toast(data.text);break
  default:deskReceive(type,data)
  }
 };

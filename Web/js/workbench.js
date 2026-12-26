@@ -168,7 +168,8 @@ function sourcesCard(){
   threadLink()+
   ((tabs.length||tasks.length)?sub('或选择已连接的目标')+
    '<div class="db-sources">'+tasks.map(task=>source('pinThread',task.id,'codex',task.title)).join('')+
-   tabs.map(tab=>source('pinTab',tab.id,'chrome',tab.title)).join('')+'</div>':
+   tabs.slice(0,6).map(tab=>source('pinTab',tab.id,'chrome',tab.title)).join('')+'</div>'+
+   (tabs.length>6?go('tabs','从所有标签页选取','search'):''):
    (native&&!prefs.codex&&!state.tabs?.length?go('open','连接 Chrome 或 Codex','widgets','connections'):''))+
   (native?toggle('toggle','接手成功时自动留位',!!prefs.keepReturn,'keepReturn'):'')+
   note('左边返回，右边改签。计时到点只改变卡面，退出后清除。'+(native?'自动留位只用空签，保留原应用，不指定窗口。':''))

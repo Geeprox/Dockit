@@ -154,7 +154,32 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             }
             const probe = document.createElement('div')
             probe.innerHTML = libraryCard()
-            return probe.querySelectorAll('.db-demo').length === ids.length
+            if (probe.querySelectorAll('.db-demo').length !== ids.length ||
+                probe.querySelectorAll('.db-extra:not([open]) .db-demo').length !== 3) return false
+            // Verify the live routing in packaged WKWebView. No real site,
+            // authorization, API key or process activation is involved.
+            const savedQueue = state.queue, moment = {...rhythm}
+            const chrome = plugins.get('chrome'), modes = chrome.modes
+            try {
+              chrome.modes = ['all']; arrangement().visibility.chrome = true
+              Object.assign(rhythm,{front:'idea',epoch:5,phase:'engaged'})
+              state.queue = [{id:'fixture',label:'Chrome',title:'Review',kind:'tab',app:'chrome',
+                              lane:'now',timing:'pause',actionable:true,priority:2.4}]
+              renderDock()
+              const chromeBox = () => nodeFor('chrome').getBoundingClientRect()
+              const before = chromeBox()
+              if (firstNow() || nodeFor('chrome').querySelector('.brief-go')) return false
+              rhythm.phase = 'pause'; renderDock()
+              const after = chromeBox()
+              if (!nodeFor('chrome').querySelector('.brief-go') ||
+                  Math.abs(before.left-after.left) > 0.5 || Math.abs(before.width-after.width) > 0.5) return false
+              prefs.mode = 'focus'; routeNotices()
+              if (firstNow()) return false
+              return cardHTML('ai').includes('aiTabs') && cardHTML('ai').includes('aiApps')
+            } finally {
+              chrome.modes = modes; state.queue = savedQueue
+              Object.assign(rhythm,moment); retireArrivals(new Set(state.queue.map(keyOf)))
+            }
           } finally { prefs = saved; renderDock() }
         })()
         """
@@ -163,7 +188,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 NSLog("Dockit failed to mount its toolbar. %@", String(describing:error))
                 exit(1)
             }
-            NSLog("Dockit WebKit bridge, aligned toolbar and nine optional cards verified")
+            NSLog("Dockit WebKit bridge, aligned toolbar and nine optional cards verified, including quiet input, pause and fixed-width handoff")
             NSApp.terminate(nil)
         }
     }

@@ -42,6 +42,7 @@ function enabled(p,mode=prefs.mode){
   return arrangement(mode).visibility[p.id]??(!hidden&&p.modes.includes(mode))
 }
 function save(){
+  if(!native&&rehearsal)return;
   if(native) post('prefs',{prefs});
   else try{localStorage.setItem('dockitPrefs',JSON.stringify(prefs))}catch{}
 }
@@ -67,7 +68,7 @@ const state={
   model:'gpt-6-luna',hasKey:false,aiStatus:'',suggestion:null,front:'',permissions:false,
   open:'',anchor:'',fly:'',task:null,menu:'',drag:null,simHot:false,focusUntil:0,chromeConnected:false
 };
-const appNames={connections:'应用连接',spaces:'切换桌面',idea:'IntelliJ IDEA',finder:'访达',safari:'Safari',messages:'信息',chrome:'Google Chrome',figma:'Figma',codex:'Codex',weather:'天气',clock:'时钟',system:'系统负载',folder:'下载',trash:'废纸篓',inbox:'接手提醒',settings:'Dockit 设置',mode:'工作模式',plugins:'小组件',help:'使用指南',demo:'演示场景',dials:'圆形组件',launch:'打开应用',ai:'OpenAI 智能',more:'更多应用'};
+const appNames={connections:'应用连接',spaces:'切换桌面',idea:'IntelliJ IDEA',finder:'访达',safari:'Safari',messages:'信息',chrome:'Google Chrome',figma:'Figma',codex:'Codex',weather:'天气',clock:'时钟',system:'系统负载',folder:'下载',trash:'废纸篓',inbox:'接手提醒',settings:'Dockit 设置',mode:'工作模式',plugins:'小组件',help:'使用指南',demo:'演示场景',dials:'圆形组件',launch:'打开应用',ai:'智能接手',more:'更多应用'};
 const tileSize=72;
 const plugins=new Map();
 function register(id,name,group,width,draw,action=id,modes=['all','dev','design','focus']){

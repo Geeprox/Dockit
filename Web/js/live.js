@@ -20,10 +20,9 @@ function travelTiles(before){
   const a=before.get(t.id),b=after.get(t.id);if(!b)continue;
   const dx=a?(a.left-b.left+(a.width-b.width)/2)/zoom:0;
   const start=a?{translate:dx+'px 0',opacity:1}:{translate:'0 0',opacity:0};
-  if(t.el.classList.contains('hosting')&&!t.el.classList.contains('code-meter')&&before.host!==after.host){
+  if(t.el.classList.contains('flagged')&&before.host!==after.host){
    const ease='cubic-bezier(.19,.83,.27,1)';
-   t.el.animate([{clipPath:'inset(-10px 73% -10px -10px round 30px)'},{clipPath:'inset(-18px -18px -18px -18px round 30px)'}],{duration:405,easing:ease});
-   t.el.querySelector('.brief').animate([{opacity:0,translate:'-14px 0'},{opacity:1,translate:'0 0'}],{duration:264,delay:90,fill:'backwards',easing:ease});
+   t.el.querySelector('.brief-go').animate([{opacity:0,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:285,fill:'backwards',easing:ease});
   }
   t.el.animate([start,{opacity:1}],{duration:a?430:360,delay:a?0:64,fill:'backwards',easing:'cubic-bezier(.22,.84,.22,1.06)'})
  }
@@ -40,7 +39,7 @@ function describeTile(el,id){
  const d=state.codex,w=state.weather;
  const build=progressFor(id);if(build)text+='，'+build.value+' '+percent(build.progress);
  if(id==='codex')text+='，'+(d.remaining==null?'暂无额度数据':'剩余 '+percent(d.remaining))+'，'+taskCount(d)+' 项运行中';
- if(id==='chrome'&&state.tabs?.length)text+='，已关注 '+state.tabs.length+' 个标签页';
+ if(id==='chrome'&&state.tabs?.length)text+=(state.automatic?'，自动发现 ':'，已关注 ')+state.tabs.length+' 个标签页';
  if(id==='idea'&&state.idea)text+='，'+ideStatus();
  if(id==='system')text+='，CPU '+percent(state.cpu);
  if(id==='weather'&&w){
@@ -83,7 +82,9 @@ function quotaGlance(d){
  const left=d.remaining==null?'Codex':'剩余 '+percent(d.remaining);
  const reset=d.remaining==null?'暂无额度数据':d.reset?remainingTime(d.reset):'暂无重置时间';
  const t=inlineItem?.app==='codex'?inlineItem:null;
- return (t?`<div class="pending-caption">${icon('bell',14)}${esc(t.title)}</div>`:'')+`<div class="glance-title">${left}<small>${esc(reset)}</small></div>${d.tasks.slice(0,3).map(t=>`<div class="mini-task">${taskSymbol(t)}<span>${esc(t.title)}</span><small>${t.waiting?'等你确认':t.progress==null?'运行中':percent(t.progress)}</small></div>`).join('')}`
+ const tasks=t?d.tasks.filter(job=>(!t.taskID||job.id!==t.taskID)&&t.id!=='local.codex.'+job.id):d.tasks;
+ const caption=t?.id.startsWith('local.codex.')?t.label.replace(/^Codex · /,''):t?.title;
+ return (t?`<div class="pending-caption">${icon('bell',14)}${esc(caption)}</div>`:'')+`<div class="glance-title">${left}<small>${esc(reset)}</small></div>${tasks.slice(0,3).map(t=>`<div class="mini-task">${taskSymbol(t)}<span>${esc(t.title)}</span><small>${t.waiting?'等你确认':t.progress==null?'运行中':percent(t.progress)}</small></div>`).join('')}`
 }
 function spark(series,animated=false,capacity=40){
  const n=series.length;

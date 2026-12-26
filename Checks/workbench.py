@@ -61,6 +61,8 @@ def exercise(page):
     assert find('.db-item').count()==0
     show('library')
     expect(find('.db-entry')).to_have_count(len(IDS))
+    expect(find('.db-extra .db-entry:visible')).to_have_count(0)
+    find('.db-extra summary').click()
     assert last('catalog') is None
     for id_ in IDS:
         if id_ == 'duo':

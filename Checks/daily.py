@@ -53,11 +53,12 @@ class Dock:
         self.show('matches')
         self.send('localTools', apps=[dict(id=k, name=n, category='应用', running=True, pinned=False)
                                       for k, n in zip(FULL, NAMES)], art={})
-        expect(self.find('.day-strip .db-icon')).to_have_count(7)
+        expect(self.find('.day-strip .db-icon')).to_have_count(4)
+        expect(self.find('.db-match:is([data-arg=memo],[data-arg=due],[data-arg=warp])')).to_have_count(0)
         self.action('dailyFit').click()
-        assert self.page.evaluate("""() => ['finder','chrome','idea','codex','memo','due','warp'].every(id=>nodeFor(id))&&
+        assert self.page.evaluate("""() => ['finder','chrome','idea','codex'].every(id=>nodeFor(id))&&
             !nodeFor('weather')&&!prefs.codex&&!prefs.ai&&
-            ['memo','due','warp'].every(id=>!nodeFor(dailyKey(id))&&!!nodeFor(id).querySelector('.running'))""")
+            ['memo','due','warp'].every(id=>nodeFor(dailyKey(id))&&!nodeFor(id))""")
         self.action('dailyUndo').click()
         assert self.page.evaluate("""() => !nodeFor('chrome')&&!nodeFor('memo')&&!nodeFor('due')&&!nodeFor('warp')&&
            ['memo','due','warp'].every(id=>nodeFor(dailyKey(id)))&&
@@ -66,7 +67,14 @@ class Dock:
         self.close()
         assert self.page.evaluate("""!outputs.some(m=>['reminderConnect','connect','noteSave','warpChoose',
             'noteCopy','warpOpen','analyze','pairing','pinTools'].includes(m.action))""")
-        print('PASS one deliberate preset, icon replacement, undo and no implicit access')
+        self.show('library')
+        expect(self.find('.db-extra .db-entry:visible')).to_have_count(0)
+        self.find('.db-extra summary').click()
+        for key in ('memo','due','warp'):
+            self.find('#panel [data-action=libraryToggle][data-arg='+key+']').click()
+        self.close()
+        assert self.page.evaluate("['memo','due','warp'].every(id=>!nodeFor(dailyKey(id))&&!!nodeFor(id).querySelector('.running'))")
+        print('PASS four core apps, ordinary icons, undo, optional cards behind disclosure and no implicit access')
 
     def notes(self):
         p = self.page
@@ -411,6 +419,9 @@ class Dock:
 
 def standalone(page,url):
     page.goto(url+'#daily')
+    expect(page.locator('#dock :is(.id-memo,.id-due,.id-warp,.id-ticket,.id-repos,.id-shelf)')).to_have_count(0)
+    assert page.evaluate("['finder','chrome','idea','codex','clock'].every(id=>nodeFor(id))")
+    page.evaluate("Object.assign(arrangement().visibility,{memo:true,due:true,warp:true});renderDock()")
     expect(page.locator('.id-due .day-time b')).to_have_count(1)
     def drop(kind,text):
         page.locator('.id-memo').evaluate("""(el,[k,v])=>{

@@ -120,7 +120,12 @@ function syncPeek(force=false){
  if(!force&&!state.review&&!state.open&&!state.fly&&interacting(peek)){
   held.peek=true;
   const valid=state.queue.some(t=>t.lane==='now'&&keyOf(t)===displayed);
-  for(const b of peek.querySelectorAll('.peek-options button'))b.disabled=!valid;
+  for(const b of peek.querySelectorAll('button'))b.disabled=!valid;
+  if(!valid){
+   const label=peek.querySelector('.summary');
+   if(label){label.style.width=label.offsetWidth+'px';label.textContent='来源已变化'}
+   displayed=''
+  }
   return
  }
  for(const b of peek.querySelectorAll('.peek-options button'))b.disabled=false;
@@ -131,6 +136,7 @@ function syncPeek(force=false){
  if(!state.snooze.some(s=>recall.querySelector('button')?.dataset.arg===s.t.id)||item||state.open||state.review||state.fly||!horizon.hidden||!night.hidden||!state.snooze.length)hideRecall();
  document.body.classList.toggle('has-peek',!blocked);
  if(blocked){placeReturn();placeModeNotice();reportRects();return}
+ acknowledgeCue(item);
  if(displayed===key&&!force)updatePeek(item);
  if(displayed!==key||force){
    displayed=key;
@@ -216,7 +222,7 @@ function drawInbox(){
  const cards=notices.map(t=>`<article data-identity="${esc(keyOf(t))}">
   <div class="origin">${brandIcon(t.app)}<div><span>${esc(t.label)}</span><h3>${esc(t.title)}</h3></div>${t.short?`<small>${icon('clock',13)}${esc(t.short)}</small>`:''}</div>
   ${t.body?`<p class="message">${esc(t.body)}</p>`:''}
-  ${t.body?`<details class="reason"><summary>${icon('spark',14)} 为什么提醒我</summary><p>${esc(t.reason)}</p></details>`:`<p class="why">${icon('spark',15)}<span>${esc(t.reason)}</span></p>`}
+  ${t.body?`<details class="reason"><summary>${icon('spark',14)} 为什么提醒我</summary><p>${esc(t.hold||t.reason)}</p></details>`:`<p class="why">${icon('spark',15)}<span>${esc(t.hold||t.reason)}</span></p>`}
   <div class="actions">${lane==='now'?deferButton(t):act('dismiss','忽略',t.id,'btn')}${act('take',esc(t.cta||'前往处理')+icon('open',14),t.id,'btn primary')}</div>
  </article>`).join('');
  const paused=lane==='now'?deferredRows():'';

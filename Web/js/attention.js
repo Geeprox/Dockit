@@ -1,18 +1,66 @@
 'use strict';
-// Evidence is classified once. The local clock and focus control visibility between requests.
+// A decision has two clocks. The API chooses the kind of interruption, then
+// the Mac decides when that moment has arrived. No input event goes online.
+const rhythm={phase:'working',front:'',epoch:0};
+const arrivals=new Map();
+function observeMoment(data){
+ Object.assign(rhythm,data);
+ if(routeNotices())refreshInbox();
+ if(state.deferredMode){
+  const m=state.deferredMode;
+  if(m.epoch!==rhythm.epoch)state.deferredMode=null;
+  else if(['pause','transition'].includes(rhythm.phase)){
+    state.deferredMode=null;suggestMode(m.mode)
+  }
+ }
+ if(state.open==='ai')updatePanel('ai')
+}
+function retireArrivals(live){
+ for(const k of arrivals.keys())if(!live.has(k))arrivals.delete(k)
+}
 function routeNotices(now=Date.now(),queue=state.queue){
  let changed=false;
+ const phase=rhythm.phase;
  for(const t of queue){
    t.baseLane??=t.lane;
-   const remaining=Number.isFinite(t.deadline)?t.deadline-now:Infinity;
-   let lane=t.baseLane;
+   const key=keyOf(t),remaining=Number.isFinite(t.deadline)?t.deadline-now:Infinity;
+   let lane=t.baseLane,hold='';
+   if(!arrivals.has(key))arrivals.set(key,{at:now,epoch:rhythm.epoch,mode:prefs.mode,presented:false});
+   const entry=arrivals.get(key);
+   if(phase==='away'||phase==='switching'||prefs.mode==='focus'||entry.shownAt!==rhythm.epoch)entry.presented=false;
+   const deadline=t.actionable&&remaining>0&&remaining<=900000;
+   const imminent=deadline&&remaining<=120000;
+   const local=t.id.startsWith('local.');
+   const awaiting=local&&!t.scored&&prefs.ai&&prefs.aiApps&&state.hasKey&&!state.aiOffline&&now-entry.at<12000;
+   const sameTask=t.app===rhythm.front&&t.kind!=='tab'&&['app.failed','app.needsInput'].includes(t.kind);
+   const defer=why=>{lane='later';hold=why};
    if(t.kind==='tab.active'||t.kind==='app.completed')lane='quiet';
-   else if(remaining<=0&&lane==='now')lane='later';
-   else if(remaining>0&&remaining<=900000&&t.actionable&&t.baseLane!=='quiet')lane='now';
-   if(lane==='now'&&prefs.mode==='focus'&&remaining>120000)lane='later';
-   if(t.lane!==lane){t.lane=lane;changed=true}
+   else if(remaining<=0){
+    if(lane==='now')defer('已到截止时间，请先核实最新状态。')
+   }else if(lane!=='quiet'){
+    if(deadline&&t.timing!=='inbox')lane='now';
+    if(lane==='now'){
+     if(sameTask)defer('已在这个应用里，暂不重复提醒。');
+     else if(phase==='away')defer('回到电脑后再提醒。');
+     else if(phase==='switching')defer('正在切换窗口，稍后再提醒。');
+     else if(!imminent&&prefs.mode==='focus')defer('专注结束后再提醒。');
+     else if(!imminent&&awaiting)defer('正在结合当前工作判断优先级。');
+     else if(!imminent&&!entry.presented){
+      if(t.timing==='change'&&entry.epoch===rhythm.epoch&&entry.mode===prefs.mode)defer('等切换应用或工作模式时再提醒。');
+      else if(phase==='engaged')defer('等输入或滚动停下来再提醒。');
+      else if(t.timing==='pause'&&!['transition','pause'].includes(phase))defer('等这段操作告一段落再提醒。')
+     }
+    }
+   }
+   if(t.lane!==lane||(t.hold||'')!==hold){t.lane=lane;t.hold=hold;changed=true}
  }
  return changed
+}
+// A visible cue stays in place when typing resumes. A new arrival, even
+// another one from the same app, must wait for its own delivery window.
+function acknowledgeCue(t){
+ const entry=t&&arrivals.get(keyOf(t));
+ if(entry){entry.presented=true;entry.shownAt=rhythm.epoch}
 }
 function compareNotices(a,b,now){
  const due=t=>Number.isFinite(t.deadline)&&t.deadline>now&&t.deadline-now<=900000?t.deadline:Infinity;
@@ -27,8 +75,6 @@ function inlineSource(active){
  if(!t||narrow())return null;
  const p=active.find(p=>p.id===t.app);
  if(!p||!(p.action==='app'||p.id==='codex')||usesDial(p.id))return null;
- const extra=(p.id==='codex'?0:75)+(active.some(q=>q.id==='codex')&&sideMeter()?79:0);
- if(active.reduce((n,p)=>n+p.width+13,46)+extra>innerWidth/.76)return null;
  return t
 }
 function sourceLabel(t){return t.app==='chrome'?'Chrome':names(t.app)}
@@ -52,13 +98,22 @@ function briefContent(t,meter){
 }
 function dockButton(p){
  const open=inlineItem?.app===p.id;
- const meter=p.id==='codex'&&(sideMeter()||open);
- const cls='item id-'+p.id.split('.')[0]+(folded(p.id)?' compact':'');
- const props=`data-id="${esc(p.id)}" style="width:${p.width+(meter?79:open?75:0)}px"`;
+ const meter=p.id==='codex'&&sideMeter();
+ const first=open&&!arrivals.get(keyOf(inlineItem))?.presented;
+ const cls='item id-'+p.id.split('.')[0]+(folded(p.id)?' compact':'')+(first?' new-cue':'');
+ const props=`data-id="${esc(p.id)}" style="width:${p.width+(meter?79:0)}px"`;
  const name=`aria-label="${esc(p.name)}" aria-haspopup="dialog"`;
  if(p.optional)return deskButton(p,cls,props);
+ if(open)acknowledgeCue(inlineItem);
+ if(open&&!meter){
+   const t=inlineItem, label=esc((t.cta||'前往处理')+'，'+t.title);
+   return `<div role="group" class="${cls} hosting flagged" ${name} ${props}>
+    <button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}">${innerTile(p)}</button>
+    <button class="brief-go" data-action="take" data-arg="${esc(t.id)}" aria-label="${label}">${briefMetric(t)}</button></div>`
+ }
  if(p.id==='chrome'&&!open&&(native||state.tabs?.length)){
-   return `<div role="group" class="${cls} watched" ${name} ${props}><button class="source-icon" data-action="item" data-arg="chrome" aria-label="Chrome">${innerTile(p)}</button><button class="tab-count" data-action="tabs" aria-label="查看已关注的标签页" ${state.tabs?.length?'':'hidden'}>${state.tabs?.length||''}</button></div>`
+   const visible=!state.automatic&&!!state.tabs?.length;
+   return `<div role="group" class="${cls} watched" ${name} ${props}><button class="source-icon" data-action="item" data-arg="chrome" aria-label="Chrome">${innerTile(p)}</button><button class="tab-count" data-action="tabs" aria-label="查看已关注的标签页" ${visible?'':'hidden'}>${visible?state.tabs.length:''}</button></div>`
  }
  if(!open&&!meter)return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`;
  return `<div role="group" class="${cls} readout-card${meter?' code-meter':''}${open?' hosting':''}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(open?inlineItem:null,meter)}</div></div>`
@@ -73,9 +128,9 @@ function updateSlot(force=false){
    if(target){
      const go=dock.querySelector('.brief-go');
      if(go)go.disabled=false;
-     inlineItem=target;
-     const tag=dock.querySelector('.hosting:not(.code-meter) .brief-copy');
-     if(tag&&target.deadline)tag.innerHTML=briefMetric(target)
+     inlineItem=target;acknowledgeCue(target);
+     const tag=dock.querySelector('.hosting.flagged .brief-go');
+     if(tag&&target.deadline&&tag.innerHTML!==briefMetric(target))tag.innerHTML=briefMetric(target)
    }
    return
  }
@@ -83,7 +138,10 @@ function updateSlot(force=false){
  if(!force&&!canReflow()){
    if(inlineItem&&!state.queue.some(t=>t.lane==='now'&&keyOf(t)===keyOf(inlineItem))){
      const btn=dock.querySelector('.brief-go');
-     if(btn)btn.disabled=true
+     if(btn){
+      btn.disabled=true;btn.setAttribute('aria-label','状态已更新');
+      if(glance===inlineItem.app)hideTip()
+     }
    }
    return
  }
