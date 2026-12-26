@@ -101,6 +101,8 @@ function startGlance(id,tip,el){
   tip.innerHTML=hourlyGlance(w);
   inspectHour(0);
   readWeatherAt(positionX)
+ }else if(inlineItem?.app===id&&id!=='codex'){
+  tip.className='';tip.textContent=inlineItem.title+(inlineItem.short?' · '+inlineItem.short:'')
  }else if(progressFor(id)){
   const w=progressFor(id);
   tip.textContent=names(id)+' · '+(w.progress===100?'构建成功':w.value+' '+percent(w.progress))

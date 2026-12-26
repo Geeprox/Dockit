@@ -74,7 +74,7 @@ if [[ "$STAGE" == "$PWD"/dist/.build.* ]]; then /bin/rm -rf "$STAGE"; fi
 case "$MODE" in
   --package)
     for tool in "$APP/Contents/MacOS/Dockit" "$APP/Contents/Helpers/DockitTabs"; do
-      lipo -verify_arch arm64 x86_64 "$tool"
+      lipo "$tool" -verify_arch arm64 x86_64
       lipo -info "$tool"
       codesign -dvv "$tool"
     done

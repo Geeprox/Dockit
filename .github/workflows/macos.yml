@@ -27,6 +27,12 @@ jobs:
           python3 Checks/native_bridge.py
       - name: Package both architectures and verify signatures
         run: ./script/build_and_run.sh --package
+      - name: Launch the signed app and check the native WebKit toolbar
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          subprocess.run(["dist/Dockit.app/Contents/MacOS/Dockit", "--verify-layout"], check=True, timeout=40)
+          PY
       - name: Save the preview
         uses: actions/upload-artifact@v4
         with:

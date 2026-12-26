@@ -20,7 +20,7 @@ function travelTiles(before){
   const a=before.get(t.id),b=after.get(t.id);if(!b)continue;
   const dx=a?(a.left-b.left+(a.width-b.width)/2)/zoom:0;
   const start=a?{translate:dx+'px 0',opacity:1}:{translate:'0 0',opacity:0};
-  if(t.el.classList.contains('hosting')&&before.host!==after.host){
+  if(t.el.classList.contains('hosting')&&!t.el.classList.contains('code-meter')&&before.host!==after.host){
    const ease='cubic-bezier(.19,.83,.27,1)';
    t.el.animate([{clipPath:'inset(-10px 73% -10px -10px round 30px)'},{clipPath:'inset(-18px -18px -18px -18px round 30px)'}],{duration:405,easing:ease});
    t.el.querySelector('.brief').animate([{opacity:0,translate:'-14px 0'},{opacity:1,translate:'0 0'}],{duration:264,delay:90,fill:'backwards',easing:ease});
@@ -31,14 +31,14 @@ function travelTiles(before){
 }
 function waves(){
  // A full wavelength is 80 units. Ripples never change the measured fill height.
- return [0,1].map(i=>`<svg class="meniscus" viewBox="0 0 160 16" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" stroke="${i?'#e1f6ff':'#afcfdd'}" stroke-width="1.1" d="M0 8q20 ${i?-7:7} 40 0t40 0t40 0t40 0V20H0Z"/></svg>`).join('')
+ return [0,1].map(i=>`<svg class="meniscus" viewBox="0 0 160 96" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" stroke="${i?'#e1f6ff':'#afcfdd'}" stroke-width="1.1" d="M0 8q20 ${i?-7:7} 40 0t40 0t40 0t40 0V100H0Z"/></svg>`).join('')
 }
 const resetAt=d=>d.reset?new Date(d.reset*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
 function describeTile(el,id){
  let text=names(id);
  const d=state.codex,w=state.weather;
  const build=progressFor(id);if(build)text+='，'+build.value+' '+percent(build.progress);
- if(id==='codex')text+='，'+(d.remaining==null?'暂无额度数据':'剩余 '+percent(d.remaining))+'，'+d.tasks.length+' 项运行中';
+ if(id==='codex')text+='，'+(d.remaining==null?'暂无额度数据':'剩余 '+percent(d.remaining))+'，'+taskCount(d)+' 项运行中';
  if(id==='system')text+='，CPU '+percent(state.cpu);
  if(id==='weather'&&w){
    text+='，'+w.city+' '+temp(w.temp)+'°，'+weatherCue(w)+'。按上方向键查看逐小时预报';
@@ -52,7 +52,7 @@ function codexTile(){
  const d=state.codex,level=clamped(d.remaining??0,0,100);
  return `<span class="widget reservoir"><span class="water-icon" data-low="${level<27}" style="--level:${level}%">
  ${art('codex')}<span class="water" ${level?'':'hidden'}>${waves()}</span>
- <b class="reading">${d.remaining==null?'':percent(level)}</b></span></span>`
+</span></span>`
 }
 function updateQuota(el){
  const d=state.codex,glass=el.querySelector('.water-icon');if(!glass)return false;
@@ -66,11 +66,12 @@ function updateQuota(el){
    glass.style.setProperty('--level',level+'%');
    if(!reduce())settleWater(glass,current,level);else liquid.hidden=!level
  }
- const label=glass.querySelector('.reading');
- const value=d.remaining==null?'':percent(d.remaining);
- if(label.textContent!==value){
-    label.textContent=value;
-    if(!reduce())label.animate([{opacity:.4,translate:'0 3px'},{opacity:1,translate:'0'}],{duration:250,easing:'ease-out'})
+ const label=el.closest('.item').querySelector('.reading');
+ const value=percent(d.remaining),count=taskCount(d);
+ if(label&&(label.textContent!==value||Number(label.nextElementSibling.textContent)!==count)){
+    label.parentElement.innerHTML=meterMarkup(d);
+    const next=el.closest('.item').querySelector('.reading');
+    if(!reduce())next.animate([{opacity:.4,translate:'0 3px'},{opacity:1,translate:'0'}],{duration:250,easing:'ease-out'})
  }
  if(glance==='codex')$('#tip').innerHTML=quotaGlance(d);
  return true
@@ -78,7 +79,8 @@ function updateQuota(el){
 function quotaGlance(d){
  const left=d.remaining==null?'Codex':'剩余 '+percent(d.remaining);
  const reset=d.remaining==null?'暂无额度数据':d.reset?remainingTime(d.reset):'暂无重置时间';
- return `<div class="glance-title">${left}<small>${esc(reset)}</small></div>${d.tasks.slice(0,3).map(t=>`<div class="mini-task">${ring(t.progress)}<span>${esc(t.title)}</span><small>${t.progress==null?'运行中':percent(t.progress)}</small></div>`).join('')}`
+ const t=inlineItem?.app==='codex'?inlineItem:null;
+ return (t?`<div class="pending-caption">${icon('bell',14)}${esc(t.title)}</div>`:'')+`<div class="glance-title">${left}<small>${esc(reset)}</small></div>${d.tasks.slice(0,3).map(t=>`<div class="mini-task">${ring(t.progress)}<span>${esc(t.title)}</span><small>${t.waiting?'等你确认':t.progress==null?'运行中':percent(t.progress)}</small></div>`).join('')}`
 }
 function spark(series,animated=false,capacity=40){
  const n=series.length;

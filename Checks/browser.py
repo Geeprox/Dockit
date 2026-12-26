@@ -54,7 +54,8 @@ def demo(page, url):
     find = page.locator
     press = page.keyboard.press
     expect(find('.id-codex .reading')).to_have_text('37%')
-    expect(find('.hosting .brief-copy strong')).to_have_text('测试等你确认')
+    expect(find('.hosting .jobs')).to_have_text('2')
+    expect(find('.hosting')).not_to_contain_text('测试')
     find('.brief-copy').click()
     expect(find('#review')).to_be_visible()
     expect(find('#swell canvas')).to_be_hidden()
@@ -76,7 +77,7 @@ def demo(page, url):
         if source:
             expect(find('.hosting')).to_have_attribute('data-id', source)
         if scene == 'rush':
-            expect(find('.brief-copy')).to_contain_text('4 分钟')
+            expect(find('.brief-copy')).to_contain_text('4m')
             find('.brief-go').click()
             press('Escape')
             page.mouse.move(10, 70)

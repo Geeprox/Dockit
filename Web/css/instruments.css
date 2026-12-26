@@ -1,0 +1,46 @@
+/* The outside box never changes when an alert arrives or clears. */
+#dock .readout-card{display:flex;align-items:center;padding:0;isolation:isolate;text-align:left;border-radius:18px;color:#203564;
+ background:linear-gradient(122deg,#fff 23%,#f7fafffc 55%,#e5eaffed);
+ box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #fff9,inset -1px 0 1.5px #fffc,0 4px 6px #192e5f26,0 1px 1px #24355d1c}
+#dock .readout-card .source-icon{position:relative;flex:none;height:var(--cell);border-radius:24%}
+#dock .readout-card .tile{filter:none}
+#dock .readout-card .tile .reservoir,#dock .code-meter .water-icon{box-shadow:none}
+#dock .code-meter .water-icon:after{box-shadow:inset 0 1px 1px #fff,inset 0 -1px 1px #edf3ffb0}
+#dock .water-icon img.art{translate:0;transform:none}
+#dock .water-icon .water{
+ background:linear-gradient(to bottom,transparent 5px,#4295ff52 70%,#3a68ffad);
+ box-shadow:inset 0 -3px 4px #4564ff47,inset 0 -1px 1px #d8eaff;
+ -webkit-backdrop-filter:none;backdrop-filter:none}
+#dock .water-icon .water .meniscus{height:86px!important;top:-7px!important;color:#478efc4c;animation-duration:6.8s}
+#dock .water-icon .water .meniscus+.meniscus{color:#71adff46;animation-duration:9.4s}
+#dock .water-icon .water path{stroke:#fff;stroke-width:1.15;stroke-opacity:.72}
+#dock .readout-card .brief{position:relative;flex:1;height:100%;display:flex;justify-content:center;align-items:center;gap:5px;padding-right:10px;font-variant-numeric:tabular-nums}
+.readout-card .brief-copy,.readout-card .quota-copy{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;flex:1;gap:4px;color:#253865}
+.readout-card .brief strong{font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;font-size:18px;letter-spacing:-.7px;font-weight:600;line-height:1}
+.readout-card .brief small{font-size:.65em;letter-spacing:-.5px;margin-left:1px;font-weight:550}
+#dock .code-meter .reading{font-size:26px;line-height:28px;font-weight:590;letter-spacing:-1px}
+#dock .code-meter .reading small{font-size:17px;color:#596b9e}
+.readout-card .jobs{display:flex;align-items:center;justify-content:center;gap:5px;height:18px;font-size:15px;font-weight:590;color:#4c62cf;letter-spacing:-.3px}
+#dock .code-meter.hosting .jobs{padding-right:28px}
+.jobs[data-empty=true]{color:#7886a7}
+.activity{height:14px;display:flex;gap:1.8px;align-items:center}
+.activity i{display:block;width:2.5px;border-radius:3px;background:currentColor;height:6px}
+.activity i:nth-child(2){height:13px;animation-delay:-.8s!important}
+.activity i:nth-child(3){height:9px;animation-delay:-.4s!important}
+.activity i:nth-child(4){height:5px;animation-delay:-1.2s!important}
+@keyframes monitor-task{0%,100%{height:5px}32%{height:13px}70%{height:7px}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm) .jobs[data-empty=false] i i{animation:monitor-task 2.1s ease-in-out infinite}
+}
+.readout-card .brief-go{width:28px;height:29px;border-radius:50%;position:relative;display:grid;place-items:center;flex:none;color:#405be4;isolation:isolate}
+.readout-card .brief-go:before{content:"";position:absolute;inset:1px;z-index:-1;border-radius:50%;background:radial-gradient(ellipse at var(--glint,50%) 0%,#fff,#e5ebff);box-shadow:0 1px 2px #283d8c30,inset 0 1px 1px #fff}
+.code-meter .brief-go{position:absolute;right:10px;bottom:6px;width:30px;height:30px;color:#c57000}
+.code-meter .brief-go:before{inset:4px;background:linear-gradient(#fff7dd,#ffdeb0);box-shadow:0 .5px 1px #9d580d30,inset 0 1px 1px white}
+.code-meter .brief-go svg{width:14px;fill:currentColor;stroke-width:1.35}
+.readout-card .brief-go:hover:before{filter:brightness(1.06)}
+.readout-card .brief button:hover strong{color:#3b53ea}
+.readout-card .brief button:active,.readout-card .source-icon:active{filter:brightness(.94)}
+.pending-caption{display:flex;align-items:center;gap:6px;font-weight:600;margin-bottom:6px;overflow-wrap:anywhere}
+.pending-caption svg{color:#c57000;flex:none}
+#dock .readout-card .running{display:block}
+

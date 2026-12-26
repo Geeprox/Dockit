@@ -7,7 +7,7 @@ function refreshInventory(){
  if(['mode','plugins','more'].includes(state.open))updatePanel(state.open)
 }
 function refreshApps(data){
- const available=new Set(data.installed);
+ const available=state.installed=new Set(data.installed);
  Object.assign(state.art,data.art);
  state.running=data.running;
  const hash=JSON.stringify([data.apps,data.installed,data.running]);

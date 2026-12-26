@@ -27,30 +27,36 @@ function inlineSource(active){
  if(!t||narrow())return null;
  const p=active.find(p=>p.id===t.app);
  if(!p||!(p.action==='app'||p.id==='codex')||usesDial(p.id))return null;
- if(active.reduce((n,p)=>n+p.width+13,46)+224>innerWidth/.76)return null;
+ if(active.reduce((n,p)=>n+p.width+13,46)+82>innerWidth/.76)return null;
  return t
 }
 function sourceLabel(t){return t.app==='chrome'?'Chrome':names(t.app)}
-function inlineLabel(t){
- if(t.short)return t.short.replace(' 分钟后截止',' 分钟截止');
- if(t.app==='codex'){
-   const n=state.codex.tasks.length;
-   return n?n+' 项运行中':'等待操作'
- }
- return t.kind==='app.failed'?'执行失败':'需要接手'
+function taskCount(d){return d.tasks.filter(t=>!t.waiting).length}
+function sideMeter(){return !narrow()&&!folded('codex')&&(!native||prefs.codex||state.codex.remaining!=null||state.codex.tasks.length)}
+function meterMarkup(d){
+ const tasks=taskCount(d);
+ const level=d.remaining==null?'–':Math.round(d.remaining);
+ return `<strong class="reading">${level}${d.remaining==null?'':'<small>%</small>'}</strong>
+ <span class="jobs" data-empty="${tasks===0}"><i class="activity" aria-hidden="true"><i></i><i></i><i></i><i></i></i>${tasks}</span>`
 }
-function briefContent(t){
- const line=esc(sourceLabel(t)+' · '+inlineLabel(t));
- return `<button class="brief-copy" data-action="inbox" aria-label="查看接手提醒，${esc(t.title)}"><span>${line}</span><strong>${esc(t.title)}</strong></button>
-   <button class="brief-go" data-action="take" data-arg="${esc(t.id)}" aria-label="${esc(t.cta||'前往处理')}">${icon('right',23)}</button>`
+function briefMetric(t){
+ const m=t.deadline?Math.ceil((t.deadline-Date.now())/60000):0;
+ return m>0&&m<60?`<strong>${m}<small>m</small></strong>`:icon('bell',21)
+}
+function briefContent(t,meter){
+ const title=t?esc(sourceLabel(t)+' · '+t.title):'Codex 额度和任务';
+ const action=t?'data-action="inbox"':'data-action="open" data-arg="codex"';
+ return `<button class="${t?'brief-copy':'quota-copy'}" ${action} aria-label="${title}">${meter?meterMarkup(state.codex):briefMetric(t)}</button>`+
+   (t?`<button class="brief-go" data-action="take" data-arg="${esc(t.id)}" aria-label="${esc(t.cta||'前往处理')}，${title}">${icon(meter?'bell':'open',17)}</button>`:'')
 }
 function dockButton(p){
  const open=inlineItem?.app===p.id;
+ const meter=p.id==='codex'&&(sideMeter()||open);
  const cls='item id-'+p.id.split('.')[0]+(folded(p.id)?' compact':'');
- const props=`data-id="${esc(p.id)}" style="width:${open?p.width+224:p.width}px"`;
+ const props=`data-id="${esc(p.id)}" style="width:${p.width+(meter?79:open?75:0)}px"`;
  const name=`aria-label="${esc(p.name)}" aria-haspopup="dialog"`;
- if(!open)return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`;
- return `<div role="group" class="${cls} hosting" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(inlineItem)}</div></div>`
+ if(!open&&!meter)return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`;
+ return `<div role="group" class="${cls} readout-card${meter?' code-meter':''}${open?' hosting':''}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(open?inlineItem:null,meter)}</div></div>`
 }
 function canReflow(){
  return !(state.review||state.open||state.fly||state.drag||dock.matches(':hover')||dock.querySelector(':focus-visible'))
@@ -61,13 +67,10 @@ function updateSlot(force=false){
  if((target?keyOf(target):'')===(inlineItem?keyOf(inlineItem):'')){
    if(target){
      const go=dock.querySelector('.brief-go');
-     if(go?.disabled){
-       go.disabled=false;
-       dock.querySelector('.brief-copy strong').textContent=target.title
-     }
+     if(go)go.disabled=false;
      inlineItem=target;
-     const tag=dock.querySelector('.brief-copy span'),label=sourceLabel(target)+' · '+inlineLabel(target);
-     if(tag&&tag.textContent!==label)tag.textContent=label
+     const tag=dock.querySelector('.hosting:not(.code-meter) .brief-copy');
+     if(tag&&target.deadline)tag.innerHTML=briefMetric(target)
    }
    return
  }
@@ -75,7 +78,7 @@ function updateSlot(force=false){
  if(!force&&!canReflow()){
    if(inlineItem&&!state.queue.some(t=>t.lane==='now'&&keyOf(t)===keyOf(inlineItem))){
      const btn=dock.querySelector('.brief-go');
-     if(btn&&!btn.disabled){btn.disabled=true;dock.querySelector('.brief-copy strong').textContent='查看接手列表'}
+     if(btn)btn.disabled=true
    }
    return
  }

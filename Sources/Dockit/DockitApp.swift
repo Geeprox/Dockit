@@ -262,6 +262,9 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             } else if codex.snapshot?.stale == true { usage["error"] = "额度已过期，正在等待新数据。" }
             payload["codex"] = usage
             surface.send("sample",payload)
+            if ProcessInfo.processInfo.arguments.contains("--verify-layout") {
+                surface.verifyLayout()
+            }
             // Never leave stale links on screen after a source was closed or revoked.
             if !latest.isEmpty {
                 let live = context().candidates

@@ -47,7 +47,7 @@ function save(){
 }
 const demoQueue=()=>{
  return [
-  {id:'test',lane:'now',kind:'app.needsInput',priority:2.92,actionable:true,app:'codex',label:'Codex · 单元测试',title:'测试等你确认',body:'允许在本机运行这次测试吗？',reason:'构建已就绪，测试步骤需要你的授权。另两项任务仍在运行。',target:'Codex · 本机测试',cta:'回到 Codex'},
+  {id:'test',lane:'now',kind:'app.needsInput',priority:2.92,actionable:true,app:'codex',label:'Codex · 单元测试',title:'运行本机测试',body:'允许在本机运行这次测试吗？',reason:'构建已就绪，测试步骤需要你的授权。另两项任务仍在运行。',target:'Codex · 本机测试',cta:'回到 Codex'},
   {id:'msg-31',lane:'later',app:'messages',label:'信息 · 小林',title:'看看新版图标',reason:'小林发来了备选图标，没有截止时间。',target:'信息 · 发布组',cta:'查看消息'},
   {id:'tab-104',lane:'later',app:'chrome',label:'Chrome · GitHub',title:'Dock 动效优化等你审核',reason:'12 项检查已通过，合并前需要你的审核。没有明确截止时间。',target:'Chrome · 标签页 4',cta:'返回标签页'},
   {id:'figma-1',lane:'later',app:'figma',label:'Figma · 设计组',title:'选择小组件的深色版本',reason:'两套方案已就绪，可以等到下一次设计评审。',target:'Figma · 小组件',cta:'查看设计'},
@@ -124,13 +124,13 @@ function activePlugins(){
   const tray=visiblePlugins(prefs.mode);
   if(native){
     const capacity=Math.max(5,Math.floor((innerWidth/Math.min(prefs.size,.79)-110)/79));
-    const limited=tray.reduce((sum,p)=>sum+(p.width+13)/79,0)>capacity;
+    const limited=tray.reduce((sum,p)=>sum+(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79,0)>capacity;
     if(!limited){state.moreApps=[];return tray}
     let budget=capacity-1;
     const priority=p=>fixed(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
     const kept=new Set();
     for(const p of [...tray].sort((a,b)=>priority(a)-priority(b))){
-       const cost=(p.width+13)/79;
+       const cost=(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79;
        if(budget>=cost){kept.add(p.id);budget-=cost}
     }
     state.moreApps=tray.filter(p=>!kept.has(p.id));

@@ -102,11 +102,9 @@ dock.addEventListener('pointerover',e=>{
   const el=e.target.closest('[data-id]');
   if(!el||e.pointerType!=='mouse')return;
   if(el.contains(e.relatedTarget)){
-   if(!el.classList.contains('hosting'))return;
-   if(el.querySelector('.source-icon').contains(e.relatedTarget)===!!e.target.closest('.source-icon'))return;
+   return;
   }
   hideTip();
-  if(el.classList.contains('hosting')&&!e.target.closest('.source-icon'))return;
   tipDelay=setTimeout(()=>{
     if(!night.hidden||!horizon.hidden||!modeNotice.hidden||(el.dataset.id==='inbox'&&!peek.hidden)||state.drag||!el.isConnected||state.open||state.fly||state.review)return;
     presentGlance(el)
@@ -147,12 +145,12 @@ function reportRects(live=false){
    const rects=[...trays,...items.map(t=>t.el),panel,fly,peek,recall,modeNotice,returnPoint,...(state.review?[review]:[])].filter(n=>!n.hidden).map(n=>{
      const {x,y,width,height}=n.getBoundingClientRect();return [x,y,width,height];
    });
-   post('rects',{rects,trays:trays.length,expanded:!!(state.open||state.fly||state.review)});
+   post('rects',{rects,trays:trays.length,expanded:!!(state.open||state.fly||state.review),spaces:state.open==='spaces'});
  },live===true?32:16);
 }
 let lastDrag=0;
 dock.addEventListener('pointerdown',e=>{
- const el=e.target.closest('[data-id]');if(!el||el.dataset.id==='mode'||el.classList.contains('hosting')||e.button!==0)return;
+ const el=e.target.closest('[data-id]');if(!el||el.dataset.id==='mode'||el.classList.contains('readout-card')||e.button!==0)return;
  const id=el.dataset.id, start=e.clientX;
  function drag(ev){
    if(!state.drag&&Math.abs(start-ev.clientX)<9)return;

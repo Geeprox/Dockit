@@ -16,7 +16,6 @@ body.native #dock:not(.split),body.native .split .shell{background-color:var(--t
 #dock .item{flex:none;height:var(--cell)}
 #dock .app-icon{filter:none}
 #dock .running{width:5px;height:5px;bottom:-9px;background:white;box-shadow:0 1px 3px #00355e4a}
-#dock .hosting .running{display:none}
 #dock:not(.split) .divide{height:53px;margin:0 1px;border-color:#fff8;box-shadow:0 .5px .7px #394e801f}
 #dock .pod:has(+.divide):not(:has(.id-codex,.id-inbox,.id-palette,.id-ext))+.divide{display:none}
 #dock .item .tile{filter:drop-shadow(0 4px 4px #192e5f27) drop-shadow(0 1px .7px #24355d1c)}
@@ -43,20 +42,6 @@ body.native #dock .app-icon img{width:122%;height:122%;margin:-11%}
 #dock .water-icon .meniscus{color:#649bff89;top:-6px;height:12px;animation-duration:4.6s;animation-iteration-count:infinite}
 #dock .water-icon .meniscus+.meniscus{top:-4px;color:#70c4ff73;animation-duration:6.6s}
 #dock .water-icon .meniscus path{stroke:white;stroke-opacity:.92;stroke-width:1.1}
-#dock .water-icon .reading{position:absolute;bottom:7px;left:13%;z-index:2;color:white;line-height:1;font-size:17px;letter-spacing:-.55px;font-weight:690;text-shadow:0 1px 3px #143bc694,0 0 7px #2638cf78;font-variant-numeric:tabular-nums}
-#dock .id-codex:not(.hosting) .reading{font-size:16px}
-#dock .item.hosting{display:flex;align-items:center;text-align:left;padding:0;border-radius:18px;isolation:isolate;color:#162443}
-.hosting:before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:-1;background:#f6f8ffca;box-shadow:inset 0 1.2px 1px #fffe,inset 0 0 3px #fff,0 3px 10px #1f367a30}
-.hosting .source-icon{position:relative;height:100%;border-radius:23%}
-#dock .hosting .tile{filter:drop-shadow(1px 3px 4px #556db63b)}
-.brief{height:100%;display:flex;align-items:center;gap:8px;flex:1;min-width:0;padding:0 11px 0 13px}
-.brief-copy{display:grid;align-content:center;min-width:0;flex:1;height:100%;gap:4px;text-align:left;line-height:1.32}
-.brief-copy span,.brief-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.brief-copy span{font-size:14px;font-weight:560;letter-spacing:.05px;color:#2d5085}
-.brief-copy strong{font-weight:650;letter-spacing:-.3px;font-size:19.5px}
-.brief-go{display:grid;place-items:center;width:39px;height:39px;border-radius:50%;color:white;background:#087ff9;box-shadow:inset 0 1px 2px #adeaff75,inset 0 -6px 9px #0048ef44,0 3px 6px #0059cb39;transition:scale .19s}
-.brief-go svg{stroke-width:2.3}
-.brief-copy:hover strong{color:#0063c9}
 #dock .id-clock .instrument,.clock-large .instrument{border-radius:22%;box-shadow:inset 0 1px 1.3px #fffe,inset 0 -1px 1.4px #bbc1d546,0 .7px 2px #36446616}
 .instrument{--digits:var(--ink)}
 .instrument[data-enamel=pearl]{--ceramic:#eeeff5;--ink:#757982;--lume:#7ccf14;--trotter:#ff9600;--socket:#ffffffab;--digits:#132031}
@@ -97,7 +82,6 @@ body:not([data-finish=graphite]) .switch:not(.on){background:#a6b4c8}
  #stage #dock:not(.split){gap:10px;height:auto;max-height:none;flex-wrap:wrap;--cell:52px;gap:12px;padding:12px;width:min(362px,calc(100vw - 14px));border-radius:29px}
  #stage #dock .item{width:var(--cell)!important;height:var(--cell)!important}
  #stage #dock .id-weather:not(.compact){width:116px!important;height:var(--cell)!important}
- #stage #dock .id-codex .reading{font-size:14px}
  #stage #dock .id-palette:not(.compact){width:126px!important}
  #bar #time{margin-left:auto;white-space:nowrap}
 }
@@ -109,13 +93,8 @@ body.glancing #returnPoint{visibility:hidden}
 #swell.starting canvas{opacity:.56}
 #swell.starting .veil{display:none}
 body:not([data-finish=graphite]) #review article .message{background:none}
-#dock .hosting .brief-copy strong{font-size:19.5px}
-#dock .id-chrome .brief-copy span{font-size:12.5px}
-#dock .water-icon .reading:empty{display:none}
-#dock .water-icon[data-low=true] .reading{background:#0c3a938f;padding:1px 4px;border-radius:6px;left:7%}
 #dock .id-idea .build-progress{box-shadow:0 0 0 .6px #2341b523,0 0 3px #8f2949a6}
 #dock .id-codex .water-icon img{filter:none}
-#dock .hosting .water-icon .art{transform:translateY(-2%)}
 #dock .id-clock .instrument svg .digital{font-weight:610}
 #dock .id-clock.compact .instrument{border-radius:50%}
 body:not([data-finish=graphite]) #panel :is(select,input,.color-sample,#countdown,.focus-line small){color:#26405f}
@@ -124,7 +103,6 @@ body:not([data-finish=graphite]) #panel .btn.primary *{color:white}
 
 .cpu-readout{position:absolute;bottom:4px;left:50%;translate:-50% 0;font:650 13px/19px -apple-system,Arial,sans-serif;letter-spacing:-.15px;padding:0 6px;border-radius:9px;box-shadow:0 2px 4px #1d327d35;color:#172958;background:#f1f9ffed;pointer-events:none}
 .inspecting .tile:has(.cpu-readout) :is(.water,.reading,.build-progress,.load-strip){visibility:hidden}
-#dock .id-codex:not(.hosting) .tile .water-icon .art{transform:translateY(-2%)}
 #dock .id-idea .app-icon{background:transparent}
 #dock .id-idea .build-progress{bottom:9%;width:69%;left:14%}
 body:not([data-finish=graphite]) .dockit-mark{background:#eeeff5d6;color:#24559a;box-shadow:var(--inset)}
@@ -133,11 +111,8 @@ body:not([data-finish=graphite]) #dock .priority{background:#077af4;color:white;
 #dock .item:has(.cpu-readout) .app-icon{filter:saturate(.86)}
 
 #dock .id-trash .art{opacity:.92}
-#dock .hosting .brief-copy strong{line-height:1.36}
 #dock .id-clock .digital{font-size:9px}
 #dock .id-clock .hands circle:first-of-type{filter:drop-shadow(0 1px 2px #15203c3f)}
-#dock .hosting .brief-copy span{letter-spacing:-.2px}
-#dock .hosting .brief-copy{gap:5px}
 #dock .id-codex .water-icon .meniscus{height:14px;top:-7px}
 body:not(.native) #dock .id-codex .water-icon img{width:96%;height:96%;inset:2%;translate:0 -2%}
 #dock .id-idea .build-progress{height:4px}
@@ -157,12 +132,10 @@ body:not([data-finish=graphite]) #tip .metrics b{color:#142642}
 
 #stage #dock.split{padding:0;height:calc(var(--cell) + 2 * var(--gutter) + 2px)}
 #stage #dock.split .pod{height:100%;gap:var(--gutter);padding:calc(var(--gutter) + 1px)}
-#dock .item.hosting .source-icon{height:var(--cell)}
 #dock .item .tile{height:var(--cell);width:100%}
 #dock .item .tile>.mini-dial{height:100%;width:100%}
 #dock .item .tile>.app-icon{display:grid;place-items:center}
 body.native #dock .app-icon img{margin:0;position:absolute;inset:-11%}
-#dock .brief-go:active{filter:brightness(.89)}
 @media(max-width:719px){
  body:not(.native) #stage #dock:not(.split) .item{height:var(--cell)!important}
  body:not(.native) #stage #dock:not(.split) .item.compact{width:var(--cell)!important}

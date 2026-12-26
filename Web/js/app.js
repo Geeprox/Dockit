@@ -69,7 +69,7 @@ function itemAction(id){
  const p=plugins.get(id);
  if(!p)return;
  if(state.open&&state.anchor===id){closePanel();return}
- if(id==='codex'&&native&&prefs.codex){post('launch',{id});closePanel();return}
+ if(id==='codex'&&native&&state.installed?.has('codex')){post('launch',{id});closePanel();return}
  if(id==='folder'){showDownloads();return}
  if(id==='more'){show('more',id);return}
  if(p.action==='app'){

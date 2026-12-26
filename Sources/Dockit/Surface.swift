@@ -16,6 +16,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private var timer: Timer?
     private var outside: Any?
     private var expanded = false
+    private var spaceKeys = false
     private var immersive = false
     private var optionDown = false
     private var lastPointer = CGPoint.zero
@@ -76,7 +77,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             view.isHidden = i >= trays.count
             if !view.isHidden {
                 view.frame = trays[i]
-                view.layer?.cornerRadius = trays[i].height * 0.37
+                view.layer?.cornerRadius = trays[i].height * 30 / 98
             }
         }
     }
@@ -93,6 +94,26 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func send(_ type:String, _ payload:[String:Any] = [:]) {
         guard web != nil, JSONSerialization.isValidJSONObject(payload) else { return }
         web.callAsyncJavaScript("window.dockitReceive?.(type, payload)", arguments:["type":type,"payload":payload],in:nil,in:.page,completionHandler:nil)
+    }
+    /// Exercise the actual file URL, WebKit bridge and measured toolbar on the build Mac.
+    func verifyLayout() {
+        let check = """
+        (() => {
+          const items = [...document.querySelectorAll('#dock .item')].filter(el=>el.offsetWidth)
+          const boxes = items.map(el=>el.getBoundingClientRect())
+          return !!window.webkit.messageHandlers.dockit && document.body.classList.contains('native')
+            && boxes.length > 1 && boxes.every(b=>b.height>0 &&
+              Math.abs(b.top-boxes[0].top)<0.5 && Math.abs(b.height-boxes[0].height)<0.5)
+        })()
+        """
+        web.evaluateJavaScript(check) { result, error in
+            guard result as? Bool == true, error == nil else {
+                NSLog("Dockit failed to mount its toolbar. %@", String(describing:error))
+                exit(1)
+            }
+            NSLog("Dockit WebKit bridge and aligned toolbar verified")
+            NSApp.terminate(nil)
+        }
     }
     private func hitTest(force:Bool = false) {
         let cursor = NSEvent.mouseLocation
@@ -124,6 +145,12 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 panel.resignKey()
             }
         } else if action == "rects" {
+            let spaces = obj["spaces"] as? Bool == true
+            if spaces && !spaceKeys {
+                panel.makeKey()
+                panel.makeFirstResponder(web)
+            } else if !spaces && spaceKeys && !immersive { panel.resignKey() }
+            spaceKeys = spaces
             expanded = obj["expanded"] as? Bool ?? false
             regions = (obj["rects"] as? [[Double]] ?? []).compactMap { rect in
                 guard rect.count == 4 else { return nil }
