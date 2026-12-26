@@ -1,8 +1,7 @@
-"""Interactions and target stability in Chromium, with a simulated AppKit bridge."""
+"""Interactions and target stability in WebKit and Chromium, with a simulated AppKit bridge."""
 from pathlib import Path
-import shutil
 from playwright.sync_api import sync_playwright, expect
-from browser import serve, errors, new_page
+from browser import launch_browser, serve, errors, new_page
 
 IDS = ("memo", "due", "warp", "duo", "repos", "shelf", "ticket", "pings", "desktops")
 THREAD = "019aaef2-c9d4-7c08-9991-11b9f1cb1234"
@@ -324,7 +323,7 @@ def preview(page):
 
 if __name__ == '__main__':
     with serve() as url, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))
+        browser = launch_browser(playwright)
         try:
             preview(new_page(browser,url))
             page=new_page(browser,url,True)

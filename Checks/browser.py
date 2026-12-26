@@ -1,11 +1,13 @@
-"""Exercise the Web preview and simulated native messages using Playwright + Chromium.
+"""Exercise the Web preview and simulated native messages using Playwright.
 
 Pass a local URL to check a bundled HTML file served over the loopback interface.
 Without arguments this starts a temporary local server for Web/.
+Set DOCKIT_BROWSER=webkit to exercise WebKit instead of Chromium.
 """
 import contextlib
 import functools
 import http.server
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -36,9 +38,18 @@ def serve():
 errors = []
 
 
+def launch_browser(playwright):
+    engine = os.environ.get("DOCKIT_BROWSER", "chromium")
+    if engine == "webkit":
+        return playwright.webkit.launch()
+    if engine == "chromium":
+        return playwright.chromium.launch(executable_path=shutil.which('chromium'))
+    raise ValueError("Expected DOCKIT_BROWSER to be chromium or webkit")
+
+
 def new_page(browser, url, mock=False):
     page = browser.new_page(viewport={'width': 1440, 'height': 900}, reduced_motion='reduce')
-    page.set_default_timeout(3600)
+    page.set_default_timeout(6400 if browser.browser_type.name == 'webkit' else 3600)
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('console', lambda e: errors.append(e.text) if e.type == 'error' else None)
     page.on('request', lambda r: errors.append('unexpected request ' + r.url[:80])
@@ -131,7 +142,9 @@ def demo(page, url):
     press('Escape')
     for width in (320, 390, 719, 720, 860, 1024, 1098, 1440, 1920):
         page.set_viewport_size({'width': width, 'height': 810})
-        page.wait_for_timeout(90)
+        # Wait for the layout pass that consumes the resize event, including
+        # when WebKit coalesces multiple viewport changes on a slow display.
+        page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))")
         assert page.evaluate('''[dock, ...document.querySelectorAll('.item,#peek,#bar')].every(el=>{
           const b=el.getBoundingClientRect();return !b.width||(b.left>=-1&&b.right<=innerWidth+1&&b.bottom<=innerHeight+1)
         })'''), width
@@ -264,12 +277,46 @@ def simulated(page):
     print('PASS tab selection, IDE events, local Codex requests, independent AI opt-out, 4 modes and split trays')
 
 
+def display_change(page):
+    page.mouse.move(5, 5)
+    page.set_viewport_size(dict(width=1920, height=640))
+    page.evaluate("""()=>{
+      dockitReceive('ready',{prefs:{motion:false,codex:true,layouts:{all:{visibility:{memo:true,due:true,warp:true}}}}});
+      const ids=Array.from({length:13},(_,i)=>'run.fixture'+i);
+      dockitReceive('apps',{installed:['finder','chrome','idea','codex',...ids],running:ids,art:{},apps:ids.map(id=>({id,name:id,pinned:true}))})
+    }""")
+    for split in (False, True):
+        page.evaluate("split=>{prefs.segmented=split;renderDock()}", split)
+        counts = {}
+        for width in (1920,1200,1440,1920,1680,1280,2560):
+            page.set_viewport_size(dict(width=width, height=640))
+            page.evaluate("new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())))")
+            row = page.evaluate("""()=>{
+              const shown=items.map(t=>t.id).filter(k=>k!=='more');
+              const all=shown.concat(state.moreApps.map(p=>p.id));
+              const box=dock.getBoundingClientRect();
+              return {count:shown.length, more:state.moreApps.length, visible:shown,
+                complete:all.sort().join()===visiblePlugins('all').map(p=>p.id).sort().join(),
+                fits:box.left>=0&&box.right<=innerWidth&&items.every(t=>{
+                   const b=t.el.getBoundingClientRect();
+                   return b.height>=52&&Math.abs(b.height-zoom*72)<.15
+                })}
+            }""")
+            assert row['fits'] and row['complete'], (width, split, row)
+            assert {'finder','chrome','idea','codex','memo','due','warp'} <= set(row['visible'])
+            assert counts.setdefault(width,row['count']) == row['count'], row
+        assert counts[1200] < counts[1440] < counts[1920] < counts[2560]
+        assert row['more'] == 0
+    print('PASS 23 entries across simulated native display widths, with no lost or duplicate targets')
+
+
 if __name__ == '__main__':
     with serve() as url, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=shutil.which('chromium'))
+        browser = launch_browser(playwright)
         try:
             demo(new_page(browser, url), url)
             simulated(new_page(browser, url, True))
+            display_change(new_page(browser, url, True))
         finally:
             browser.close()
             if errors:

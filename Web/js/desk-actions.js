@@ -1,6 +1,12 @@
 'use strict';
 function deskRequest(name){
- if(name==='memo')requestAnimationFrame(()=>$('#memo-text')?.focus({preventScroll:true}));
+ if(name==='memo')requestAnimationFrame(()=>{
+  if(state.open!=='memo'||panel.contains(document.activeElement))return;
+  const field=$('#memo-text');
+  if(!field)return;
+  const top=field.scrollTop;
+  field.focus({preventScroll:true});field.scrollTop=top
+ });
  if(!native)return;
  if(name==='warp'||name==='repos'||name==='shelf')post('warpRefresh');
  if(name==='due'&&daily.due.enabled)post('reminderRefresh');

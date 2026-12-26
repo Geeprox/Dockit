@@ -125,10 +125,16 @@ function visiblePlugins(mode){
    .sort((a,b)=>a.group-b.group||rank(a)-rank(b))
    .map(p=>folded(p.id,mode)?{...p,width:tileSize}:p)
 }
+// A new screen can have a different usable width without crossing a style
+// breakpoint. Recompute overflow independently of the compact/wide layout.
+function trayCapacity(){
+  return native?Math.max(5,Math.floor((innerWidth/Math.min(prefs.size,.79)-110)/79)):0
+}
+let renderedCapacity=0;
 function activePlugins(){
   const tray=visiblePlugins(prefs.mode);
   if(native){
-    const capacity=Math.max(5,Math.floor((innerWidth/Math.min(prefs.size,.79)-110)/79));
+    const capacity=renderedCapacity=trayCapacity();
     const limited=tray.reduce((sum,p)=>sum+(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79,0)>capacity;
     if(!limited){state.moreApps=[];return tray}
     let budget=capacity-1;

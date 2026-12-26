@@ -2,18 +2,18 @@
 
 ## 已执行
 
-本轮使用 Linux、Swift 6.1.2、Chromium 和 GitHub Actions 托管的 Mac。下列测试相互独立。
+本轮使用 Linux、Swift 6.1.2、Chromium、Playwright WebKit 26.5 和 GitHub Actions 托管的 Mac。下列测试相互独立。
 
 | 检查 | 结果与限制 |
 | --- | --- |
 | `swift test -j 4` | Linux 上 91 项通过，含备忘录回执与拖入、提醒跨天与时区、Warp 目录、会话多批追加、半行、轮次切换、日志替换与过期，另测项目、许可、应用往返、模型请求和静默约束 |
-| macOS CI | [Intel 测试构建](https://github.com/Geeprox/Dockit/actions/runs/51945935450) 通过了 91 项 Swift 测试，包含 macOS 专项。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道。双架构合并、临时签名检查、DMG 校验及启动后九张卡片的高度测量。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
+| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51947690839) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51947695671) 测试构建分别通过了 92 项 Swift 测试，包含 macOS 专项。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后九张卡片的高度测量。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
 | `python3 Checks/native_bridge.py` | 隔离目录中的 DockitTabs 通过模拟 Chrome 消息、连接隔离、标题变更、一次性切换和回执检查 |
-| `python3 Checks/browser.py` | 源码网页通过接手、暂缓、唤回、返回、热度、天气、表盘、桌面和模拟原生消息检查 |
+| `python3 Checks/browser.py` | 源码网页通过接手、暂缓、唤回、返回、热度、天气、表盘、桌面和模拟原生消息检查。模拟 23 个入口在 1200 至 2560 点宽的显示区域间切换，检查主入口、溢出列表与卡片高度 |
 | `python3 Checks/workbench.py` | 九张卡片与八种视口、应用匹配与独立授权、项目简称与各自编辑器、文件操作、历史筛选、回程签时钟、失效和重连 |
-| `python3 Checks/daily.py` | 日常开发组合、撤销、速记来源与回执、粘贴容量、系统授权状态、目录 ID。4 种窗口宽度下共 36 次按下与抬起之间的目标变更 |
+| `python3 Checks/daily.py` | 日常开发组合、撤销、速记来源与回执、粘贴容量、首行空行、选区与滚动位置、系统授权状态、目录 ID。4 种窗口宽度下共 36 次按下与抬起之间的目标变更 |
 | `python3 Checks/targets.py` | 先把指针放在实际坐标，插入不同的应用、采样或回执后再按下或抬起。检查误点、焦点、拖动中退出、旧请求和失败重试 |
-| 独立 HTML | 在仅绑定回环地址的 HTTP 服务器上重跑同组检查。页面无脚本错误、控制台错误或意外网络请求。此项不覆盖 macOS 双击文件的系统行为 |
+| 独立 HTML | Chromium 在回环地址、WebKit 通过 `file://` 直接读取导出文件，分别运行同组检查。无脚本错误、控制台错误或意外网络请求。此项不覆盖 macOS 双击文件的系统行为 |
 | 视觉与动作 | 见[视觉验收](../design-qa.md)。常规动效截图与减少动态效果下的操作测试分别检查 |
 
 测试使用模拟数据，没有调用收费 API。托管 Mac 的启动测试不涵盖用户的真实账户、IDE、浏览器、辅助功能权限和多桌面配置。
@@ -40,6 +40,18 @@ python3 script/export_local.py "$preview/index.html"
 python3 -m http.server 8774 --bind 127.0.0.1 --directory "$preview"
 ```
 
+使用 WebKit 直接检查下载后可打开的单文件。以下命令不启动本地服务器。
+
+```sh
+python3 -m playwright install webkit
+preview="$(mktemp -d)"
+python3 script/export_local.py "$preview/index.html"
+url="$(python3 -c 'from pathlib import Path; import sys; print(Path(sys.argv[1]).resolve().as_uri())' "$preview/index.html")"
+for test in daily workbench targets browser; do
+  DOCKIT_BROWSER=webkit python3 "Checks/$test.py" "$url" || exit 1
+done
+```
+
 ## Mac 实机清单
 
 1. 在测试账户里记录当前「桌面与程序坞」配置。先保留系统 Dock，运行 `./script/build_and_run.sh --verify`。核对默认不改壁纸，不显示网页样例，菜单栏可打开设置，透明区域能操作底下的应用。
@@ -52,7 +64,7 @@ python3 -m http.server 8774 --bind 127.0.0.1 --directory "$preview"
 
 ### 新卡片场景
 
-- **备忘录**　分别拖一条网页链接和一段选中的报错到卡面和已展开的编辑框。用中文输入法，选中文字后粘贴超长内容并取消分享。确认旧稿完整、剪贴板不被主动改写。检查系统分享缺失时的复制并打开入口。
+- **备忘录**　分别拖一条网页链接和一段选中的报错到卡面和已展开的编辑框。用中文输入法，选中文字后粘贴超长内容并取消分享。确认旧稿完整、剪贴板不被主动改写。检查系统分享缺失时的复制并打开入口。带着草稿从菜单栏退出并选择「回到速记」，核对光标、选区和滚动位置。清空后再从菜单栏退出应直接关闭。
 - **提醒事项**　测试拒绝、重新授权、外部勾选、断开、跨天、唤醒和撤销权限。今天全天与明天零点的提醒同时到期时，先显示今天。检查标题只在展开时显示。
 - **Warp**　把大小调到 118%，拖一个名称含有空格和加号的文件夹。在新标签中手动核对当前目录。固定另一个目录，验证临时拖入和从暂存夹打开均不会覆盖固定项。
 

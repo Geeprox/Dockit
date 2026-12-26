@@ -23,6 +23,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private var status: NSStatusItem!
     private var timer: Timer?
     private var replaceItem: NSMenuItem!
+    private var hasMemoDraft = false
     private var collecting = false
     private var tabRequest: UUID?
     private var tabIntent: UUID?
@@ -80,7 +81,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         replaceItem = menu.addItem(withTitle:"替换系统程序坞",action:#selector(replaceDock),keyEquivalent:"")
         replaceItem.target = self
-        menu.addItem(withTitle:"退出 Dockit",action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q").target = NSApp
+        menu.addItem(withTitle:"退出 Dockit",action:#selector(quitFromMenu),keyEquivalent:"q").target = self
         status.menu = menu
         surface.receive = { [weak self] action,data in self?.handle(action,data) }
         surface.openDroppedDirectory = { [weak self] directory in
@@ -106,6 +107,26 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         guard let name = item.representedObject as? String else { return }
         surface.send("show",["name":name])
     }
+    // Protect a draft on an explicit menu quit. Never delay logout, a system
+    // shutdown or a failed WebKit process, and never persist the note to disk.
+    @objc private func quitFromMenu() {
+        if hasMemoDraft {
+            let alert = NSAlert()
+            alert.messageText = "退出会清空速记草稿"
+            alert.informativeText = "草稿只在本次运行中保留。你可以先回去分享或复制。"
+            alert.addButton(withTitle: "回到速记")
+            let discard = alert.addButton(withTitle: "放弃草稿并退出")
+            discard.hasDestructiveAction = true
+            discard.keyEquivalent = ""
+            NSApp.activate()
+            guard alert.runModal() == .alertSecondButtonReturn else {
+                surface.send("show", ["name": "memo"])
+                return
+            }
+        }
+        NSApp.terminate(nil)
+    }
+
     @objc private func replaceDock() {
         if !NativeDock.ownsReplacement {
             let alert = NSAlert()
@@ -164,6 +185,8 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             timer = Timer.scheduledTimer(withTimeInterval:4,repeats:true) { [weak self] _ in
                 Task { @MainActor in self?.tick() }
             }
+        case "memoPresence":
+            hasMemoDraft = obj["present"] as? Bool == true
         case "prefs":
             guard let next = obj["prefs"] as? [String:Any] else { return }
             let previous = flags

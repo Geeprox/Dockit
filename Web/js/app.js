@@ -276,17 +276,22 @@ panel.addEventListener('pointerdown',e=>{
 });
 document.addEventListener('input',e=>{
  if(e.target.id==='playhead'){stopDials();seekDials(+e.target.value);dialControl()}
- if(e.target.id==='size'){prefs.size=+e.target.value;layout();positionPanel();save()}
+ if(e.target.id==='size'){
+  prefs.size=+e.target.value;
+  if(native&&trayCapacity()!==renderedCapacity)refreshInventory();
+  layout();positionPanel();save()
+ }
  if(e.target.id==='search')$('#results').innerHTML=results(e.target.value)
 });
 document.addEventListener('change',e=>{if(e.target.id==='city')forecast(e.target.value)});
 let lastNarrow=narrow(),lastLayout=adaptiveWidth();
 window.addEventListener('resize',()=>{
- if(narrow()!==lastNarrow||lastLayout!==adaptiveWidth()){
+ if(narrow()!==lastNarrow||lastLayout!==adaptiveWidth()||trayCapacity()!==renderedCapacity){
    lastNarrow=narrow();lastLayout=adaptiveWidth();
-   renderDock()
+   // Hold a live pointer or open menu to its existing target until release.
+   if(native)refreshInventory();else renderDock()
  }
- stage.style.width='';hideTip();layout();updateSlot(true);positionPanel();closeFly()});
+ stage.style.width='';hideTip();layout();updateSlot(!native);positionPanel();closeFly()});
 setInterval(()=>{
  updateTime();
  const now=Date.now();

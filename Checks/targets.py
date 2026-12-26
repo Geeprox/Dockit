@@ -1,7 +1,6 @@
 """Click the original screen coordinates after injecting a conflicting native event."""
-import shutil
 from playwright.sync_api import expect, sync_playwright
-from browser import serve, new_page, errors
+from browser import launch_browser, serve, new_page, errors
 
 THREAD_ID='019ac127-16d3-7915-89cb-111111111111'
 
@@ -163,7 +162,7 @@ def run(page):
 
 if __name__=='__main__':
     with serve() as url,sync_playwright() as playwright:
-        browser=playwright.chromium.launch(executable_path=shutil.which('chromium'))
+        browser=launch_browser(playwright)
         try:
             page=new_page(browser,url,True)
             page.set_viewport_size(dict(width=1440,height=640))

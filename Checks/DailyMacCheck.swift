@@ -6,6 +6,14 @@ import DockitCore
 struct DailyMacCheck {
     @MainActor static func main() async throws {
         _ = NSApplication.shared
+        // Verify our built-in application identifiers using Launch Services.
+        // Report availability only, without launching an application or reading its data.
+        for id in ["com.apple.finder", "com.apple.Notes", "com.apple.reminders"] {
+            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)
+            let matches = url.flatMap { Bundle(url: $0)?.bundleIdentifier } == id
+            let available = matches && url?.resolvingSymlinksInPath().path.hasPrefix("/System/") == true
+            print("System app lookup", id, available)
+        }
         let notes = NotesBridge()
         var receipts = [[String: Any]]()
         notes.publish = { receipts.append($0) }

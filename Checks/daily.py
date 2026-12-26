@@ -1,10 +1,9 @@
 """Ordinary work on a seven-app setup. No real notes, account or TCC prompts."""
 import base64
 import json
-import shutil
 import time
 from playwright.sync_api import sync_playwright, expect
-from browser import serve, errors, new_page
+from browser import launch_browser, serve, errors, new_page
 
 PRIVATE = '草稿 <img src=untrusted> 😸 & "\n\tstack > log'
 TITLE = '内部页面 <script>1</script> & 链接'
@@ -76,6 +75,27 @@ class Dock:
         self.find('.id-memo .config').click()
         expect(field).to_be_focused()
         self.until("outputs.filter(m=>m.action==='rects').at(-1)?.typing")
+        draft = '\n\n' + (PRIVATE + '\n') * 22
+        field.fill(draft)
+        position = "f=>[f.selectionStart,f.selectionEnd,f.selectionDirection,f.scrollTop]"
+        field.evaluate("f=>{f.setSelectionRange(100,107,'backward');f.scrollTop=37}")
+        prior = field.evaluate(position)
+        assert prior[:2] == [100,107] and prior[3] == 37
+        for move in ('due', 'close'):
+            if move == 'due':
+                self.find('.id-due .config').click()
+            else:
+                self.close()
+            self.find('.id-memo .config').click()
+            expect(field).to_be_focused()
+            expect(field).to_have_value(draft)
+            assert field.evaluate(position) == prior
+        p.keyboard.insert_text('Δ')
+        expect(field).to_have_value(p.evaluate('s=>s.slice(0,100)+"Δ"+s.slice(107)', draft))
+        assert self.last('memoPresence') == {'action':'memoPresence','present':True}
+        assert self.last('noteSave') is None
+        assert p.evaluate("outputs.filter(m=>m.action==='memoPresence').length") == 1
+        print('PASS leading line breaks, selection, scroll and typing after switching cards or closing')
         field.fill(PRIVATE)
         field.evaluate("f=>f.setSelectionRange(1,5)")
         paste = """(f,text)=>{const data=new DataTransfer();data.setData('text/plain',text);
@@ -100,7 +120,9 @@ class Dock:
         expect(field).to_have_value(result)
         self.action('noteClear').click()
         expect(field).to_have_value('')
+        assert self.last('memoPresence') == {'action':'memoPresence','present':False}
         self.action('noteUndo').click()
+        assert self.last('memoPresence') == {'action':'memoPresence','present':True}
         expect(field).to_have_value(result)
         field.press('Meta+Enter')
         save = self.last('noteSave')
@@ -132,9 +154,11 @@ class Dock:
         field.fill('new')
         self.send('noteResult', action='noteSave', nonce=save['nonce'],status='shared',message='ok')
         expect(field).to_have_value('new')
+        assert self.last('memoPresence')['present']
         self.action('noteSave').click()
         self.send('noteResult', action='noteSave', nonce=self.last('noteSave')['nonce'],status='shared',message='ok')
         expect(field).to_have_value('')
+        assert not self.last('memoPresence')['present']
         assert self.last('noteOpen')==opened
         self.action('noteOpen').click()
         assert self.last('noteOpen')!=opened and sorted(self.last('noteOpen'))==['action','nonce']
@@ -313,7 +337,7 @@ def standalone(page,url):
 
 if __name__=='__main__':
     with serve() as url, sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=shutil.which('chromium'))
+        browser=launch_browser(pw)
         try:
             dock=Dock(new_page(browser,url,True))
             dock.fit()

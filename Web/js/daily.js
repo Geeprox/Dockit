@@ -4,7 +4,7 @@
 const dailyBundles={memo:'com.apple.Notes',due:'com.apple.reminders',warp:'dev.warp.Warp-Stable'};
 const dailyKey=id=>native?'run.'+btoa(dailyBundles[id]).replaceAll('/','_'):id;
 const daily={
- memo:{text:'',message:'',pending:null,undo:''},
+ memo:{text:'',message:'',pending:null,undo:'',cursor:null,present:false},
  due:{state:'off',enabled:false,items:[]},warp:{installed:false,position:null},
  lastDue:'',undo:null
 };
@@ -180,7 +180,7 @@ function memoPanel(){
  const m=daily.memo,start=m.text.length,empty=!m.text.trim();
  return deskHeader('memo',deskIcon('noteOpen','open','打开备忘录','',!!m.pending))+
  `<div class="memo-sheet">
-   <textarea id="memo-text" aria-label="速记内容" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="4096" placeholder="写一句，或拖入文字和网页链接…" rows="4">${esc(m.text)}</textarea>
+   <textarea id="memo-text" aria-label="速记内容" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="4096" placeholder="写一句，或拖入文字和网页链接…" rows="4"></textarea>
    <footer><span class="memo-count">${start} / 4096</span>${act('noteClear','清空','','db-text',!start||!!m.pending)}${act('noteUndo','撤销清空','','db-text',!m.undo||!!m.pending)}</footer></div>`+
  memoButtons()+
  `<div class="memo-actions">${act('noteCopy',icon('copy',15)+'复制','','btn',empty||!!m.pending)}
@@ -191,8 +191,31 @@ function memoPanel(){
 function memoHint(){
  return native?'仅在本次运行中保留草稿。请在系统分享窗口确认保存。':'演示草稿只在本页保留。Mac 版可交给备忘录确认保存。'
 }
+// The HTML parser removes one initial line feed in a textarea. Always set
+// its value as text, then return to the same line after switching cards.
+function rememberMemoPosition(){
+ const field=$('#memo-text'),m=daily.memo;
+ if(!field||field.value!==m.text)return false;
+ m.cursor={start:field.selectionStart,end:field.selectionEnd,direction:field.selectionDirection,top:field.scrollTop};
+ return field===document.activeElement
+}
+function mountMemo(focus){
+ const field=$('#memo-text'),m=daily.memo;
+ if(!field)return;
+ field.value=m.text;
+ if(focus)field.focus({preventScroll:true});
+ const c=m.cursor;
+ field.setSelectionRange(c?.start??m.text.length,c?.end??m.text.length,c?.direction||'none');
+ field.scrollTop=c?.top??field.scrollHeight
+}
 function syncMemo({focus=false,written=false}={}){
  const m=daily.memo,field=$('#memo-text');
+ const present=!!m.text.trim();
+ if(m.present!==present){
+  m.present=present;
+  if(native)post('memoPresence',{present})
+ }
+ if(!present||focus)m.cursor=null;
  if(field&&state.open==='memo'){
   if(field.value!==m.text)field.value=m.text;
   $('.memo-count').textContent=m.text.length+' / 4096';
@@ -260,7 +283,7 @@ function receiveNote(data){
  }
  if(shared){
   m.fallback=false;
-  if(m.text===p.text){m.text='';m.undo=''}
+  if(m.text===p.text){m.text='';m.undo='';m.cursor=null}
   else m.message='已分享原稿，新修改仍在这里。'
  }
  syncMemo({written:shared});

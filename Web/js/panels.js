@@ -158,7 +158,9 @@ function positionPanel(){
 function updatePanel(name){
  if(state.open!==name||!name||lockPanel(name))return;
  held.panel='';
+ const wasWriting=rememberMemoPosition();
  const y=panel.scrollTop;panel.innerHTML=cardHTML(name);panel.scrollTop=y;
+ if(name==='memo')mountMemo(wasWriting);
  if(name==='connections'||name==='ticket'||name==='memo')markTabButtons();
  if(name==='threads')updateThreadBadges();
  if(name==='spaces')paintSpace();
@@ -191,6 +193,7 @@ function show(name,anchor=plugins.has(name)?name:''){
 }
 function closeFly(){fly.hidden=true;state.fly='';$$('#bar .active').forEach(el=>el.classList.remove('active'));syncPeek();reportRects()}
 function closePanel(){
+ if(state.open==='memo')rememberMemoPosition();
  if(['memo','due'].includes(state.open))panel.replaceChildren();
  if(state.open==='threads'){desk.threads={items:[],error:'',loading:false};panel.replaceChildren()}
  if(state.open==='dials')stopDials();state.files=null;cancelSwitch();panel.hidden=true;state.open='';state.anchor='';closeFly();scheduleSlot()}
