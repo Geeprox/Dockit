@@ -11,9 +11,17 @@ root = Path(__file__).resolve().parents[1]
 base = root / 'Extensions/IntelliJ'
 release = '243.21565.193'
 pins = {
-    'lang': '11501152cde1331c551271bd421a399ce6a6261e92bba242f80c4f58408cac83',
-    'core': '45fb33a981d3238f69a533b1a8b2bf7b6f9f5dbd7d396f5d0c5b8d43b771882d',
-    'util': '560e8ae77ff91c076e81df0c91ee6cdcc9cac6f4335cfcba9733da662f8b8395',
+    "core-ui": "4f5d6c1e8d730125133955e67ca104b51ab2665f7df7d31caa4ec9a30375fa7c",
+    "core": "45fb33a981d3238f69a533b1a8b2bf7b6f9f5dbd7d396f5d0c5b8d43b771882d",
+    "editor": "3c4c0417a1af778d4d7c81d5a299563b73853e104025859631792a83e354d327",
+    "extensions": "524a332517825df17b84e199bb1d5837a2b06daa8ae9801fb69ca471e711db69",
+    "ide-core": "52bba23c59418ed8413d507a975a19c94ff9d729fb1d8c541eaf700ed116fbf0",
+    "ide-util-io": "7ed3387d51b7a45444da7cdeca41c5f20f4ea1eff04072754dd4d6f18d30b038",
+    "ide": "23b7c5a31dc52bb9ac95815b44233872a6ef39e3da938f11c872c3eea2cfc2b7",
+    "lang": "11501152cde1331c551271bd421a399ce6a6261e92bba242f80c4f58408cac83",
+    "project-model": "6a012e4ef03e1776358f41c75282ea989cb486e6671558dc97838395b4a056ac",
+    "util-base": "60450a50baec51a97aaef28ed6120bd0cca378b3cd099f4878bfc11ca610565e",
+    "util": "560e8ae77ff91c076e81df0c91ee6cdcc9cac6f4335cfcba9733da662f8b8395"
 }
 cache = root / '.build/idea-api' / release
 cache.mkdir(parents=True, exist_ok=True)

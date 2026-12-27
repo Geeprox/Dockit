@@ -3,20 +3,21 @@ import Security
 import DockitCore
 
 enum KeyVault {
-    private static let base: [String: Any] = [
+    private static func base(_ service: String) -> [String: Any] { [
         kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "app.dockit.dock.openai",
+        kSecAttrService as String: "app.dockit.dock." + service,
         kSecAttrAccount as String: "default"
-    ]
-    static func read() -> String? {
-        var q = base
+    ] }
+    static func read(service: String = "openai") -> String? {
+        var q = base(service)
         q[kSecReturnData as String] = true
         var output: CFTypeRef?
         guard SecItemCopyMatching(q as CFDictionary, &output) == errSecSuccess,
               let data = output as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
-    static func save(_ value: String) -> Bool {
+    static func save(_ value: String, service: String = "openai") -> Bool {
+        let base = base(service)
         let attrs: [String: Any] = [kSecValueData as String: Data(value.utf8),
           kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly]
         let status = SecItemUpdate(base as CFDictionary, attrs as CFDictionary)
@@ -25,7 +26,8 @@ enum KeyVault {
         }
         return status == errSecSuccess
     }
-    static func remove() -> Bool {
+    static func remove(service: String = "openai") -> Bool {
+        let base = base(service)
         let status = SecItemDelete(base as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
@@ -90,7 +92,7 @@ final class Applications {
             urls[key] = workspace.urlForApplication(withBundleIdentifier:bundle)
         }
         // Keep the existing run.* identity so pins and learned pairs survive upgrades.
-        for bundle in ["com.apple.Notes", "com.apple.reminders", "dev.warp.Warp-Stable"] {
+        for bundle in ["com.qoder.app", "com.qoder.ide", "com.alibaba.DingTalkMac", "com.apple.Notes", "com.apple.reminders", "dev.warp.Warp-Stable"] {
             urls[id(bundle)] = workspace.urlForApplication(withBundleIdentifier: bundle)
         }
         let additional = UserDefaults.standard.stringArray(forKey:"pinned") ?? []
@@ -124,9 +126,21 @@ final class Applications {
                 newIcons[key] = encoded; delivered.insert(key)
             }
         }
-        let extra = (pinned + live.keys.filter { !pinned.contains($0) }.sorted()).filter { $0.hasPrefix("run.") || $0 == "monitor" }
+        let discover = urls.keys.filter { urls[$0] != nil && (isQoder($0) || isDing($0)) }.sorted()
+        for key in discover where names[key] == nil { if let url = urls[key] { names[key] = fmName(url) } }
+        let extra = (pinned + Set(Array(live.keys) + discover).filter { !pinned.contains($0) }.sorted()).filter { $0.hasPrefix("run.") || $0 == "monitor" }
         return ["art":newIcons,"running":live.keys.sorted(),"installed":urls.keys.sorted(),
                 "apps":extra.map { ["id":$0,"name":names[$0] ?? $0, "pinned":pinned.contains($0)] as [String:Any] }]
+    }
+    func isQoder(_ key: String) -> Bool {
+        guard let url = urls[key], let id = Bundle(url: url)?.bundleIdentifier?.lowercased() else { return false }
+        return ["com.qoder.app","com.qoder.qoder","com.qoder.ide"].contains(id) ||
+            (id.hasPrefix("com.qoder.") && url.lastPathComponent.lowercased() == "qoder.app")
+    }
+    func isDing(_ key: String) -> Bool {
+        guard let url = urls[key], let id = Bundle(url: url)?.bundleIdentifier?.lowercased() else { return false }
+        return id == "com.alibaba.dingtalkmac" || id.hasPrefix("com.alibaba.dingtalkmac.") ||
+            (id.hasPrefix("com.alibaba.") && ["钉钉","阿里钉","DingTalk","DingTalkMac","AliDing"].contains(names[key] ?? fmName(url)))
     }
     func fmName(_ url:URL) -> String { (FileManager.default.displayName(atPath:url.path) as NSString).deletingPathExtension }
     func activate(_ key:String) {

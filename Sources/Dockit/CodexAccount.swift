@@ -245,7 +245,7 @@ final class CodexAccountUsage {
                 case "thread/archived", "thread/deleted":
                     if let id = header.params?.threadId { threads.revoke(id) }
                 case "account/updated":
-                    if header.params?.reason != "workspaceRoutingReady" { forgetThreads() }
+                    if header.params?.reason != "workspaceRoutingReady" { forgetThreads(); snapshot = nil }
                 case "account/rateLimits/updated":
                     if let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                        let params = message["params"] as? [String: Any], let snapshot = UsageSnapshot.codex(params) {
@@ -270,7 +270,7 @@ final class CodexAccountUsage {
                 if header.succeeded, let message = try? JSONSerialization.jsonObject(with: line) as? [String: Any],
                    let result = message["result"] as? [String: Any], let snapshot = UsageSnapshot.codex(result) {
                     self.snapshot = snapshot; status = "额度已更新"; failures = 0; retryAt = .distantPast
-                } else { status = "额度不可用，请确认本机 Codex 已登录"; backoff() }
+                } else { snapshot = nil; status = "额度不可用，请确认本机 Codex 已登录"; backoff() }
             } else if initialized, let job = requests[id] {
                 finish(id, job.query.reply(line, id: id))
             }
@@ -283,6 +283,7 @@ final class CodexAccountUsage {
     }
 
     private func disconnect() {
+        snapshot = nil
         generation = UUID()
         for id in Array(requests.keys) { finish(id, nil) }
         output?.fileHandleForReading.readabilityHandler = nil

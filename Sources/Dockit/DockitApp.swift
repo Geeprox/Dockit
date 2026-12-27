@@ -17,6 +17,19 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private let apps = Applications()
     private lazy var workbench = Workbench(surface: surface, apps: apps)
     private let codex = CodexAccountUsage()
+    private let localContext = ContextService()
+    private var ideaEnabled: Bool { prefs["ideaContext"] as? Bool == true }
+    private var reviewProjects: Bool { ideaEnabled && flags.ai && hasKey && prefs["aiProjects"] as? Bool == true }
+    private var qoderScreen: Bool { prefs["qoderScreen"] as? Bool == true }
+    private var dingLocal: Bool { prefs["dingLocal"] as? Bool == true }
+    private func updateLocalContext(scan: Bool = false) {
+        guard !inactive, !asleep, !ProcessInfo.processInfo.arguments.contains("--verify-layout") else { return }
+        let quiet = (rhythm == .pause || rhythm == .working || rhythm == .transition) && prefs["mode"] as? String != "focus"
+        localContext.projects.sample(app:apps.live["idea"], enabled:ideaEnabled, allowAI:reviewProjects, quiet:quiet)
+        if scan { localContext.scan(apps:apps,qoder:qoderScreen,ding:dingLocal) }
+        localContext.publish(surface:surface,running:apps.live["idea"] != nil,enabled:ideaEnabled,
+            ai:reviewProjects,quiet:quiet,qoder:qoderScreen,ding:dingLocal)
+    }
     private var meter = Monitor()
     private var memoryTrail = MemoryTrail()
     private var energy = EnergyMonitor()
@@ -120,7 +133,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         observers.forEach { $0.cancel() }
         settle?.cancel()
         inFlight?.cancel()
-        timer?.invalidate();beat?.invalidate();codex.stop();workbench.stop();NativeDock.apply(false)
+        timer?.invalidate();beat?.invalidate();codex.stop();localContext.suspend();workbench.stop();NativeDock.apply(false)
     }
 
     @objc private func reveal(_ item:NSMenuItem) {
@@ -181,13 +194,14 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             toast("钥匙串更新失败，请检查输入与访问权限。");return
         }
         resetAnalysis()
+        localContext.projects.cancelReview()
         hasKey = !delete
         if delete { latest.removeAll(); prefs["ai"] = false; UserDefaults.standard.set(prefs,forKey:"prefs") }
         surface.send("key",["hasKey":hasKey])
     }
     private func handle(_ action:String,_ obj:[String:Any]) {
         // A slow reply from a previous click is never authority to steal focus.
-        if ["openTab","openThread","take","returnApp","space","launch","powerSettings","tool","swap","repoOpen",
+        if ["openProject","openChat","openTab","openThread","take","returnApp","space","launch","powerSettings","tool","swap","repoOpen",
             "resumeApp","shelfReveal","revealFile","chooseTool","shelfAdd","repoAdd",
             "warpChoose","warpOpen","warpWindow","warpFinder","repoWarp","shelfWarp",
             "noteOpen","noteSave","reminderOpen","reminderSettings","reminderConnect"].contains(action) {
@@ -196,6 +210,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         switch action {
         case "ready":
             lastConnectionState = Data()
+            localContext.resetView()
             hasKey = KeyVault.read() != nil
             surface.send("ready",["prefs":prefs,"hasKey":hasKey,"model":Intelligence.model,"systemGlass":surface.usesSystemGlass])
             if flags.codex { codex.start() }
@@ -203,7 +218,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             sampleMoment()
             beat?.invalidate()
             beat = Timer.scheduledTimer(withTimeInterval:0.75,repeats:true) { [weak self] _ in
-                Task { @MainActor in self?.sampleMoment() }
+                Task { @MainActor in self?.sampleMoment(); self?.updateLocalContext() }
             }
             // A reloaded web view needs the cached decisions, even if no
             // evidence has changed enough to justify another request.
@@ -225,6 +240,9 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             }
             if next["threadNames"] as? Bool != prefs["threadNames"] as? Bool ||
                next["codex"] as? Bool != prefs["codex"] as? Bool { threadRequest = UUID() }
+            let rescan = ["ideaContext","aiProjects","ai","dingLocal","qoderScreen"].contains {
+                (prefs[$0] as? Bool ?? false) != (next[$0] as? Bool ?? false)
+            }
             let switched = next["mode"] as? String != prefs["mode"] as? String
             prefs = next
             if switched { changeMoment() }
@@ -234,7 +252,16 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 tick()
             }
             if invalidate { resetAnalysis() }
+            if rescan { updateLocalContext(scan:true) }
             enqueue()
+        case "openProject":
+            if ideaEnabled, let id = obj["id"] as? String {
+                localContext.projects.open(id, app:apps.urls["idea"]) { [weak self] in self?.toast($0) }
+            }
+        case "openChat":
+            if dingLocal, let id = obj["id"] as? String {
+                localContext.chat(id, apps:apps) { [weak self] in self?.toast($0) }
+            }
         case "connect":
             do {
                 switch obj["service"] as? String {
@@ -242,6 +269,11 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 case "idea": try Connectors.revealPlugin()
                 case "codex": if flags.codex { codex.refresh(manual:true); tick() }
                 case "access": Connectors.accessibility()
+                case "qoderSetup", "qoderRemove":
+                    let message = localContext.settings(remove:obj["service"] as? String == "qoderRemove")
+                    if !message.isEmpty { toast(message); updateLocalContext(scan:true) }
+                case "qoderRefresh": localContext.refresh(); updateLocalContext(scan:true)
+                case "clearProjects": localContext.projects.clear(); updateLocalContext(); toast("已清除历史，当前工程将重新记录")
                 default: return
                 }
                 syncConnections()
@@ -378,6 +410,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         guard !collecting else { refreshPending = true; return }
         collecting = true
         surface.send("apps",apps.collect())
+        updateLocalContext(scan:true)
         workbench.tick()
         syncConnections()
         let appMap = apps.apps, instances = apps.instances, track = flags.codex, root = sessions, prior = lastActivity
@@ -401,10 +434,14 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             var payload: [String:Any] = ["external":visible]
             if let ps = sample.0 {
                 meter.sample(ps,apps:appMap,cores:ProcessInfo.processInfo.activeProcessorCount)
+                if let app = apps.live["idea"], instances["idea"] == apps.instances["idea"] {
+                    localContext.projects.memory(meter.residentByPID[Int(app.processIdentifier)])
+                } else { localContext.projects.memory(nil) }
                 payload["top"] = meter.top.map(\.payload)
                 payload["hot"] = meter.hot;payload["cpu"] = meter.cpu
                 payload["mem"] = sample.1
             }
+            if sample.0 == nil { localContext.projects.memory(nil) }
             let growth = memoryTrail.sample(sample.0 == nil ? [:] : meter.appMemory, instances:instances,
                 at:Date.timeIntervalSinceReferenceDate, ram:Double(ProcessInfo.processInfo.physicalMemory)/1073741824)
             payload["growth"] = growth.map(\.payload)
@@ -414,18 +451,18 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             var usage: [String:Any] = ["tasks":activity.tasks, "completed":activity.completed, "error":codex.status,
                                       "status":"仅统计近 10 分钟能确认起止状态的本机任务"]
             let liveUsage = codex.snapshot.flatMap { value in
-                !value.stale && value.windows.contains(where:{ $0.id == "codex.primary" && !$0.expired }) ? value : nil
+                value.accountWindow() != nil ? value : nil
             }
             if flags.codex, let snapshot = liveUsage ?? activity.quota, !snapshot.stale {
                 usage["source"] = snapshot.source
                 usage["recorded"] = snapshot.recordedAt.timeIntervalSince1970
-                let primary = snapshot.windows.first { $0.id == "codex.primary" && !$0.expired }
+                let primary = snapshot.accountWindow()
                 if let primary {
                     usage["remaining"] = 100 - primary.used
                     usage["reset"] = primary.resets?.timeIntervalSince1970
                     usage["minutes"] = primary.minutes
                 } else { usage["error"] = "本时段额度不可用。" }
-                if let other = snapshot.windows.first(where:{ $0.id == "codex.secondary" && !$0.expired && $0.minutes == 10080 }) {
+                if let other = snapshot.windows.first(where:{ $0.id != primary?.id && $0.id.hasPrefix("codex.") && !$0.expired && $0.minutes == 10080 }) {
                     usage["secondary"] = 100 - other.used
                     usage["secondaryReset"] = other.resets?.timeIntervalSince1970
                 }
@@ -489,7 +526,9 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         case NSWorkspace.sessionDidBecomeActiveNotification: inactive = false
         default: return
         }
+        if asleep || inactive { localContext.suspend() }
         sampleMoment()
+        updateLocalContext(scan:true)
     }
     private func changeMoment() {
         epoch += 1

@@ -1,12 +1,17 @@
 <idea-plugin>
   <id>app.dockit.idea</id>
   <name>Dockit Build Monitor</name>
-  <version>0.8.0</version>
+  <version>0.12.0</version>
   <vendor url="https://github.com/Geeprox/Dockit">Dockit</vendor>
   <idea-version since-build="243"/>
   <depends>com.intellij.modules.lang</depends>
-  <description>Show IntelliJ project build activity in Dockit for macOS. Writes state and counters locally, without project names, source paths or build output.</description>
+  <description>Show local build status in Dockit for macOS. Optional Tools → Dockit Context shares open projects and focused file, visible line range, caret and click positions with Dockit. No code, selections, keystrokes or compiler messages. Context is off on IDE startup.</description>
   <projectListeners>
     <listener class="app.dockit.idea.BuildListener" topic="com.intellij.task.ProjectTaskListener"/>
   </projectListeners>
+  <actions>
+    <action id="Dockit.Context.Toggle" class="app.dockit.context.Capture" text="Dockit Context" description="Start or stop local sharing for this IDE session">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
+  </actions>
 </idea-plugin>

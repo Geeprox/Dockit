@@ -12,11 +12,13 @@ public struct Monitor {
     public private(set) var hot = [String]()
     public private(set) var top = [Reading]()
     public private(set) var cpu = 0.0
+    public private(set) var residentByPID = [Int:Double]()
     public private(set) var appMemory = [String:Double]()
 
     /// Group child processes by the nearest registered application.
     /// macOS ps reports %CPU per core, resident size in KiB.
     public mutating func sample(_ output: String, apps: [Int: (String, String)], cores: Int) {
+        residentByPID.removeAll(keepingCapacity: true)
         var parents = [Int: Int]()
         var rows: [(Int, Double, Double, String)] = []
         for line in output.split(separator: "\n") {
@@ -24,6 +26,7 @@ public struct Monitor {
             guard a.count == 5, let pid = Int(a[0]), let ppid = Int(a[1]),
                   let pct = Double(a[2]), pct >= 0, pct.isFinite, let kb = Double(a[3]), kb.isFinite, kb >= 0 else { continue }
             parents[pid] = ppid
+            if apps[pid] != nil { residentByPID[pid] = kb / 1048576 }
             rows.append((pid, pct, kb / 1048576, (String(a[4]) as NSString).lastPathComponent))
         }
         var readings = [String: Reading]()
