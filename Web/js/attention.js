@@ -79,7 +79,7 @@ function inlineSource(active){
 }
 function sourceLabel(t){return t.app==='chrome'?'Chrome':names(t.app)}
 function taskCount(d){return d.tasks.filter(t=>!t.waiting).length}
-function sideMeter(){return (!narrow()||!!signalDemo||!!rehearsal)&&!folded('codex')&&(!native||prefs.codex)}
+function sideMeter(){return (!narrow()||!!signalDemo||!!rehearsal)&&!folded('codex')&&(!native||prefs.codex&&!!(state.codex.tasks.length||state.codex.completed?.length||leadNotice()?.app==='codex'))}
 function briefMetric(t){
  const m=t.deadline?Math.ceil((t.deadline-Date.now())/60000):0;
  return m>0&&m<60?`<strong>${m}<small>m</small></strong>`:icon('bell',21)
@@ -103,9 +103,9 @@ function dockButton(p){
    const visible=!state.automatic&&!!state.tabs?.length;
    return `<div role="group" class="${cls} watched" ${name} ${props}><button class="source-icon" data-action="item" data-arg="chrome" aria-label="Chrome">${innerTile(p)}</button><button class="tab-count" data-action="tabs" aria-label="查看已关注的标签页" ${visible?'':'hidden'}>${visible?state.tabs.length:''}</button></div>`
  }
- if(meter){
-   return `<div role="group" class="${cls} readout-card work-card${open?' hosting':''}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="codex" aria-label="打开 Codex">${innerTile(p)}</button><span class="reading" aria-hidden="true"></span>${workStrip()}</div>`
- }
+ if(meter)return contextButton(p,cls+' readout-card work-card'+(open?' hosting':''),name,props,workStrip());
+ const context=contextButton(p,cls,name,props);
+ if(context)return context;
  if(p.id===signals.owner)return `<div role="group" class="${cls}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}">${innerTile(p)}</button></div>`;
  return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`
 }
@@ -152,7 +152,7 @@ function inspectResources(visible){
    const tile=el.querySelector('.day-mark')||el.querySelector('.tile');
    if(!tile)continue;
    const prev=tile.querySelector('.cpu-readout');
-   const row=visible&&state.top.find(row=>row.id===key);
+   const row=visible&&balanceOf(t.id)==null&&state.top.find(row=>row.id===key);
    if(row&&prev){
      prev.textContent=percent(row.cpu);
      continue

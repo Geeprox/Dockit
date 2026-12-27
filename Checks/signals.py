@@ -60,7 +60,11 @@ def exercise(page):
         return style.boxShadow!=='none' && style.backgroundColor==='rgb(255, 255, 255)'
     }).filter(Boolean).length>=3""")
     expect(find('.job-link b')).to_have_text(['2','1','1'])
+    expect(find('.id-codex .reading')).to_be_hidden()
+    expect(find('.balance')).to_have_attribute('aria-valuenow','37')
+    send('option',dict(down=True))
     expect(find('.reading:visible')).to_have_text('37%')
+    send('option',dict(down=False))
     expect(find('.id-energy,.growth-tail')).to_have_count(0)
     expect(find('body')).to_have_class(re.compile('system-glass'))
     for sel in (RUN,WAIT,DONE,'.id-codex .source-icon','.id-idea'):

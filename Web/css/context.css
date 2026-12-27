@@ -1,0 +1,99 @@
+/* One optical baseline for every extension, including system artwork. */
+#dock .item.context-card {
+ display:flex;align-items:center;isolation:isolate;position:relative;
+ font-variant-numeric:tabular-nums;letter-spacing:-.18px;gap:0;padding:0;
+ color:#172645;border-radius:calc(var(--cell)*.25)
+}
+#dock .item.context-card.expanded{
+ background:linear-gradient(138deg,#fffe 22%,#f5f8fff7 60%,#e4ebffed);
+ box-shadow:inset 0 .85px 1px #fff,inset 0 0 0 .75px #ffffff9c,0 3px 6px #1b335923,0 .65px 1px #1c2c4b22
+}
+#dock .context-card .source-icon{
+ display:block;position:relative;flex:none;width:var(--cell);height:var(--cell);border-radius:24%;padding:0
+}
+#dock .context-card.expanded .tile{filter:none}
+#dock .item.context-card.expanded:active .tile{filter:none}
+#dock .context-card .source-icon:active .app-icon{filter:brightness(.94)}
+#dock .context-card .balance{
+ position:relative;flex:0 0 7px;height:75%;margin:0 8px 0 3px;overflow:hidden;
+ background:linear-gradient(90deg,#cbd4e6,#e1e6f0 75%,#d7dfed);border-radius:10px;
+ box-shadow:inset 0 1px 1.6px #233c7140,0 1px 1px white;
+ --upper:#79c2ff;--base:#6853e6
+}
+#dock .context-card .balance[data-brand=qoder]{--upper:#53d9c3;--base:#03917e}
+#dock .context-card .balance[data-low=true]{--upper:#ffbe54;--base:#ef782c}
+#dock .context-card .balance i{
+ position:absolute;bottom:0;left:0;width:100%;border-radius:inherit;
+ background:linear-gradient(175deg,var(--upper),var(--base));
+ box-shadow:inset .85px 0 1px #fff5,inset 0 .9px .8px #fffa,inset -.5px -.5px 1px #29317535;
+ transition:height .64s cubic-bezier(.18,.83,.27,1),background-color .3s
+}
+#dock .item.context-card .reading,#dock .item .mini-rss{
+ position:absolute;z-index:3;left:calc(var(--cell)*.5);bottom:5px;translate:-50% 0;
+ pointer-events:none;border-radius:7px;font-size:11px;font-weight:640;letter-spacing:-.2px;
+ line-height:15px;white-space:nowrap;color:white;background:#131c32e6;box-shadow:0 .5px 2px #15285624;
+ text-shadow:none;padding:0 5px
+}
+#dock:not(.inspecting) .context-card .reading,#dock.inspecting .item .mini-rss{display:none}
+#dock .context-card .context-actions,#dock .context-card .idea-usage{
+ display:flex;align-items:center;position:relative;height:var(--cell);flex:1;inset:auto;
+ min-width:0;gap:0;background:none;box-shadow:none;border:0;padding:0 8px 0 2px;overflow:hidden
+}
+#dock .context-card .idea-usage{padding:0 9px 0 11px;justify-content:space-between;text-align:left}
+#dock .context-card .idea-usage>span:first-child{max-width:75px}
+#dock .context-card .rss-plot{display:block;width:57px;flex:none}
+#dock .context-card .rss-plot svg{width:100%;height:auto;display:block}
+#dock .context-card .context-link{
+ flex:1;min-width:0;display:flex;align-items:center;gap:6px;justify-content:center;
+ text-align:left;padding:0 3px;height:calc(var(--cell) - 10px);border-radius:13px;
+ color:#192645;transition:background .18s
+}
+#dock .context-card .context-link.favorite{flex-direction:column;text-align:center;gap:3px}
+#dock .context-folder{width:41px;flex:none;filter:drop-shadow(0 1px 1.4px #224e9930)}
+#dock .context-card .context-link>span{min-width:0;max-width:100%}
+#dock .context-card .context-link:not(.favorite)>span:last-child{flex:1}
+#dock .context-card .context-link b,#dock .context-card .brief small{
+ display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.35
+}
+#dock .context-card .context-link b{font-size:15px;font-weight:640}
+#dock .context-card .context-link.favorite b{font-size:11.6px;letter-spacing:-.12px}
+#dock .context-card .brief small{font-size:11.5px;color:#4b5d7b;font-weight:520;letter-spacing:.02px}
+#dock .context-card .idea-usage b{font-weight:630;font-size:21px;white-space:nowrap;color:#172542}
+#dock .context-card .idea-usage em{font-weight:570;font-size:14px;margin-left:3px;font-style:normal}
+#dock .context-card .context-link:enabled:hover{background:#7694da1a}
+#dock .context-card .context-link:disabled{opacity:.45}
+#dock .context-card .context-avatar{
+ position:relative;flex:none;display:grid;place-items:center;width:39px;height:39px;border-radius:50%;
+ color:white;font-size:18px;font-weight:650;background:linear-gradient(155deg,#79deeb,#3296d3 52%,#3963bf);
+ box-shadow:inset 0 1px 2px #ffffffa1,0 1px 2px #25267332
+}
+#dock .context-avatar i{position:absolute;top:-4px;right:-5px;background:#ffae39;border-radius:50%;width:19px;
+ height:19px;line-height:16px;text-align:center;border:1.5px solid white;font-style:normal;font-size:12px;color:#612e04}
+#dock .item.work-card .work-strip{
+ width:112px;display:flex;align-items:center;justify-content:space-evenly;gap:0;padding:0 6px 0 0
+}
+#dock .item.work-card .job-link{width:auto;min-width:0;flex:1;display:grid;place-items:center}
+#dock .item.work-card .job-stat{width:31px;height:31px}
+#dock .item.work-card .job-stat svg{display:block;top:0;left:0;width:100%;height:100%;color:#5976ed}
+#dock .item.work-card .job-stat b{font-size:14px;letter-spacing:-.35px;line-height:1;color:#2448b9}
+#dock .work-card .job-link .job-label{display:none}
+#dock .item.work-card [data-kind=waiting] .job-stat svg{color:#ffd388}
+#dock .item.work-card [data-kind=waiting] .job-stat b{color:#713701;top:-1.5px}
+#dock .item.work-card [data-kind=completed] .job-stat svg{color:#0c9d86}
+#dock .item.work-card [data-kind=completed] .job-stat b{position:absolute;right:-3px;bottom:-4px;
+ font-size:11px;color:#006954;background:#f5f9fd;border-radius:8px;padding:2px}
+#dock .item.work-card [data-count="1"][data-kind=completed] b{visibility:hidden}
+#dock .item.work-card [data-count="0"] .job-stat b{visibility:hidden}
+#dock .item.work-card [data-count="0"] .job-stat svg{color:#8496b2;opacity:.3}
+#dock .item.work-card .job-link:enabled:hover .job-stat{filter:brightness(.88)}
+@keyframes orbit-job{to{transform:rotate(360deg)}}
+@keyframes context-arrive{from{opacity:0;translate:-6px 0}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.calm) #dock .work-card [data-kind=running]:enabled svg{animation:orbit-job 3.8s linear infinite}
+ body:not(.calm) #dock .context-card .context-actions{animation:context-arrive .32s cubic-bezier(.24,.78,.2,1)}
+}
+body.calm #dock .balance i{transition:none}
+@media(prefers-reduced-motion:reduce){#dock .balance i{transition:none}}
+@media(max-width:719px){
+ body:not(.native) #stage #dock .item.work-card .work-strip{width:132px}
+}

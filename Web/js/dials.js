@@ -200,7 +200,7 @@ function updateDial(el,id,hour,immediate=false){
 }
 
 function usesDial(id){
- return circularIds.includes(id)&&folded(id)&&(id!=='clock'||state.focusUntil>0)
+ return !(id==='codex'&&native)&&circularIds.includes(id)&&folded(id)&&(id!=='clock'||state.focusUntil>0)
 }
 function dialOptions(){
  return circularIds.filter(id=>enabled(plugins.get(id)))

@@ -68,10 +68,6 @@ function travelTiles(before){
  }
  for(const p of pods)p.shell.animate([{opacity:.55},{opacity:1}],{duration:320})
 }
-function waves(){
- // A full wavelength is 80 units. Ripples never change the measured fill height.
- return [0,1].map(i=>`<svg class="meniscus" viewBox="0 0 160 96" preserveAspectRatio="none" aria-hidden="true"><path fill="currentColor" stroke="${i?'#e1f6ff':'#afcfdd'}" stroke-width="1.1" d="M0 8q20 ${i?-7:7} 40 0t40 0t40 0t40 0V100H0Z"/></svg>`).join('')
-}
 const resetAt=d=>d.reset?new Date(d.reset*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}):'';
 function describeTile(el,id){
  let text=names(id);
@@ -90,26 +86,11 @@ function describeTile(el,id){
  if(state.hot.includes(id)&&prefs.showHeat)text+='，持续高负载';
  el.setAttribute('aria-label',text)
 }
-function codexTile(){
- const d=state.codex,level=clamped(d.remaining??0,0,100);
- return `<span class="widget reservoir"><span class="water-icon" data-low="${level<27}" style="--level:${level}%">
- ${art('codex')}<span class="water" ${level?'':'hidden'}>${waves()}</span>
-</span></span>`
-}
+function codexTile(){return appIcon('codex')}
 function updateQuota(el){
- const d=state.codex,glass=el.querySelector('.water-icon');if(!glass)return false;
- const level=clamped(d.remaining??0,0,100);
- glass.dataset.low=String(level<27);
- const from=parseFloat(glass.style.getPropertyValue('--level'))||0;
- if(from!==level){
-   const liquid=glass.querySelector('.water');
-   const current=liquid.hidden||!glass.clientHeight?0:parseFloat(getComputedStyle(liquid).height)/glass.clientHeight*100;
-   liquid.hidden=false;
-   glass.style.setProperty('--level',level+'%');
-   if(!reduce())settleWater(glass,current,level);else liquid.hidden=!level
- }
  syncWork(el.closest('.item'));
- if(glance==='codex')$('#tip').innerHTML=quotaGlance(d);
+ paintContext();
+ if(glance==='codex')$('#tip').innerHTML=quotaGlance(state.codex);
  return true
 }
 function quotaGlance(d){
@@ -230,17 +211,4 @@ function externalTile(item){
  const text=`<small>${esc(item.name)}</small><b>${esc(item.value)}</b>`;
  const graphic=kind==='ring'?ring(number):kind==='trend'?spark(series,false,series.length):number!=null?`<i><em style="width:${number}%"></em></i>`:'';
  return `<span class="widget extension" data-tone="${tone}" data-kind="${kind}">${text}${graphic}</span>`
-}
-
-function settleWater(glass,from,to){
- const water=glass.querySelector('.water');
- const kick=clamped((to-from)*.083,-7,7);
- water.getAnimations().forEach(a=>a.cancel());
- const settle=water.animate([
-    {height:from+'%',transform:'skewY(0)',offset:0},
-    {height:clamped(to+kick*.64,0,100)+'%',transform:`skewY(${kick}deg)`,offset:.52},
-    {height:clamped(to-kick*.26,0,100)+'%',transform:`skewY(${-kick*.4}deg)`,offset:.76},
-    {height:to+'%',transform:'skewY(0)'}
- ],{duration:900,easing:'cubic-bezier(.26,.73,.31,1)'})
- settle.onfinish=()=>{water.hidden=!to}
 }

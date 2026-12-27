@@ -34,7 +34,7 @@ function refreshApps(data){
  }
  for(const {id,name,pinned} of data.apps){
    knownIDs.add(id);
-   register(id,name,0,tileSize,()=>appIcon(id),'app',pinned?['all','dev','design']:['all']);
+   register(id,name,0,tileSize,()=>appIcon(id),'app',pinned||/^(Qoder|钉钉|阿里钉|DingTalk)$/i.test(name)?['all','dev','design']:['all']);
  }
  register('more','更多应用',0,tileSize,()=>'<span class="widget more-apps">'+icon('more',26)+'</span>','more');
  refreshInventory();
@@ -54,7 +54,7 @@ function analyzeResult(data){
  refreshInbox();
  refreshAdvice()
 }
-const liveMessages=new Set(['rhythm','limit','deferred','aiError','reminders','warp','apps','sample','connections','invalidate','analysis','cleared','agentEvents','repositories','pairs','bookmarkExpired','threadExpired']);
+const liveMessages=new Set(['contextUpdate','rhythm','limit','deferred','aiError','reminders','warp','apps','sample','connections','invalidate','analysis','cleared','agentEvents','repositories','pairs','bookmarkExpired','threadExpired']);
 window.dockitReceive=(type,data)=>{
  const response=type==='reminders'&&data.state!==daily.due.state||
   type==='warp'&&daily.warp.position?.id!==data.position?.id||
@@ -92,6 +92,7 @@ function receiveNative(type,data){
  case 'downloads':
    if(state.open==='folder'){state.files=data.files;state.filesUnavailable=data.unavailable;updatePanel('folder')}
    break;
+ case 'contextUpdate':contextChanged(data);break;
  case 'apps':refreshApps(data);break;
  case 'sample':{
    const {codex,hot,cpu,mem,top}=data;

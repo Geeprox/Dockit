@@ -221,6 +221,18 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
               if (!rect || !back.querySelector('.small-icon') || !panel.hidden || !fly.hidden ||
                   Math.abs(row.top-rect.top) > .5 || Math.abs(row.height-rect.height) > .5) return false
               clearReturn()
+              const rail = nodeFor('codex')?.querySelector('.balance')
+              if (!rail || rail.offsetHeight !== 54 || rail.offsetTop !== 9 || rail.getAttribute('aria-valuenow') !== '37' ||
+                  nodeFor('codex').querySelector('.water')) return false
+              const idea = plugins.get('idea'), savedModes = idea.modes, priorContext = connectionsLive
+              try {
+                idea.modes = ['all']; arrangement().visibility.idea = true
+                signals.growth = []
+                connectionsLive = {idea:{name:'Fixture',series:[1.1,1.3],items:[{kind:'return',name:'Previous',line:143,id:'test'}]},qoder:{},ding:{}}
+                renderDock()
+                const link = nodeFor('idea')?.querySelector('[data-action=openProject]')
+                if (!link || !link.textContent.includes('143') || link.closest('.item').offsetHeight !== 72) return false
+              } finally { idea.modes = savedModes; connectionsLive = priorContext }
               if (!quickActions.hidden || !tip.hidden) return false
               return ['aiTabs','aiApps','aiPower'].every(key=>cardHTML('ai').includes(key))
             } finally {

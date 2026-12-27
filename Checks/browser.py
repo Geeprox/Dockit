@@ -77,7 +77,7 @@ def demo(page, url):
         assert geometry()==base,cell
     page.mouse.move(10,60)
     expect(find('.id-codex .reading')).to_have_text('37%')
-    assert find('.id-codex').bounding_box()['width']==208
+    assert find('.id-codex').bounding_box()['width']==202
     print('PASS stable 72 pt cards, 12 pt inner gutters and no magnification')
     expect(find('.hosting .jobs')).to_have_text('2')
     expect(find('.hosting')).not_to_contain_text('测试')
@@ -111,7 +111,8 @@ def demo(page, url):
     find('#panel [data-action=heat]').click()
     expect(find('.id-chrome .load-strip svg')).to_have_count(1)
     page.keyboard.down('Alt')
-    expect(find('.cpu-readout')).to_have_count(3)
+    expect(find('.cpu-readout')).to_have_count(2)
+    expect(find('.id-codex .reading')).to_be_visible()
     page.keyboard.up('Alt')
     expect(find('.cpu-readout')).to_have_count(0)
     find('.id-clock').click()
@@ -288,6 +289,7 @@ def display_change(page):
     page.set_viewport_size(dict(width=1920, height=640))
     page.evaluate("""()=>{
       dockitReceive('ready',{prefs:{motion:false,codex:true,layouts:{all:{visibility:{memo:true,due:true,warp:true}}}}});
+      dockitReceive('sample',{hot:[],growth:[],external:[],codex:{tasks:[{id:'fixture'}],remaining:51}});
       const ids=Array.from({length:13},(_,i)=>'run.fixture'+i);
       dockitReceive('apps',{installed:['finder','chrome','idea','codex',...ids],running:ids,art:{},apps:ids.map(id=>({id,name:id,pinned:true}))})
     }""")

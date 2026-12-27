@@ -2,7 +2,7 @@
 // The Dock owns a single widening memory slot. A noisy process cannot push all
 // other apps aside. The battery position is independent of the current mode.
 const signals={growth:[],power:null,charging:0,shown:'',pending:false,owner:'',seen:new Set(),last:{},jump:null};
-const laneWidth=136, growthWidth=136;
+const laneWidth=112, growthWidth=136;
 register('energy','电池',2,110,()=>powerFace(),'powerSettings',[]);
 function visiblePower(){return ['reserve','critical','ac'].includes(signals.power?.level)}
 function growthCandidate(){
@@ -12,13 +12,14 @@ function growthCandidate(){
    return p&&enabled(p)&&!p.optional&&(p.action==='app'||p.id==='codex')
  })||null
 }
-function signalSignature(){return [growthCandidate()?.id||'',visiblePower()?'power':''].join('|')}
+function signalSignature(){return [contextStamp(),growthCandidate()?.id||'',visiblePower()?'power':''].join('|')}
 function statusWidth(p){
- return p.width+(p.id==='codex'&&sideMeter()?laneWidth:0)+(p.id===signals.owner?growthWidth:0)
+ return p.width+contextWidth(p)+(p.id==='codex'&&sideMeter()?laneWidth:0)+(p.id===signals.owner?growthWidth:0)
 }
 function statusTray(tray){
  const owner=growthCandidate()?.id;
  signals.owner=tray.some(p=>p.id===owner)?owner:'';
+ contextOwner=contextualOwner(tray);
  signals.shown=signalSignature();signals.pending=false;
  if(visiblePower()){
   const at=tray.findIndex(p=>p.group>=2);
@@ -43,6 +44,7 @@ function syncStatus(){
  const changed=signals.shown!==signalSignature();
  if(changed&&canReflow()){renderDock(true);return}
  signals.pending=changed;
+ paintContext();
  const tail=dock.querySelector('.growth-tail');
  if(tail){
   const g=growthCandidate();
@@ -138,11 +140,15 @@ function taskGroups(){
  return {running:d.tasks.filter(t=>!t.waiting),waiting:d.tasks.filter(t=>t.waiting),
          completed:completed.filter(t=>!signals.seen.has(jobKey(t)))}
 }
+const jobMarks={
+ running:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.5" opacity=".15" fill="none"/><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-linecap="round" stroke-width="2.5" stroke-dasharray="53 29" fill="none"/></svg>',
+ completed:'<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="currentColor" opacity=".13"/><path d="M9 16.5l4.5 4.5 9.5-10" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" fill="none"/></svg>'
+};
 const questionShape='<svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" d="M20 1.5C9.4 1.5 1.5 7.8 1.5 16.6c0 5.3 2.9 9.6 7.7 12.3.05 1.85-1.13 4.68-2.83 6 4.3.1 7.55-1.51 9.94-3.27a24 24 0 0 0 3.69.29c10.6 0 18.5-6.35 18.5-15.32C38.5 7.8 30.6 1.5 20 1.5Z"/></svg>';
 function workStrip(){
  return '<div class="brief work-strip">'+Object.entries(jobLabels).map(([k,v])=>
   `<button class="job-link" data-kind="${k}" data-action="workLink">
-     <span class="job-stat">${k==='waiting'?questionShape:''}<b class="${k==='running'?'jobs':'job-count'}"></b></span><span class="job-label">${v}</span>
+     <span class="job-stat">${k==='waiting'?questionShape:jobMarks[k]}<b class="${k==='running'?'jobs':'job-count'}"></b></span><span class="job-label">${v}</span>
    </button>`).join('')+'</div>'
 }
 function syncWork(root=nodeFor('codex')){
@@ -150,7 +156,7 @@ function syncWork(root=nodeFor('codex')){
  const groups=taskGroups(),t=inlineItem?.app==='codex'&&
   state.queue.some(a=>keyOf(a)===keyOf(inlineItem)&&a.lane==='now')?inlineItem:null;
  const pct=root.querySelector('.reading');
- pct.textContent=percent(state.codex.remaining);pct.hidden=state.codex.remaining==null;
+ if(pct){pct.textContent=percent(state.codex.remaining);pct.hidden=state.codex.remaining==null}
  const counts=[];
  for(const b of root.querySelectorAll('.job-link')){
    const kind=b.dataset.kind,rows=groups[kind],notice=kind==='waiting'&&t;
@@ -180,7 +186,7 @@ function syncWork(root=nodeFor('codex')){
     b.classList.toggle('brief-go',!!notice)
    }
  }
- root.setAttribute('aria-label','Codex，'+counts.join('，')+(pct.hidden?'':'，剩余额度 '+pct.textContent))
+ root.setAttribute('aria-label','Codex，'+counts.join('，')+(!pct||pct.hidden?'':'，剩余额度 '+pct.textContent))
 }
 let pressedJob=null;
 dock.addEventListener('pointerdown',e=>{pressedJob=e.target.closest('.job-link')},true);

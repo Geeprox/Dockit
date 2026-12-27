@@ -109,8 +109,11 @@ function onAction(action,arg,node){
  case 'sampleGroup':nextSample(({tasks:'active',memory:'rise',battery:'read'})[arg]);break;
  case 'closeSamples':closeSamples();break;
  case 'workLink':jumpJob(node);break;
+ case 'openProject':case 'openChat':
+   if(native&&!node.disabled)post(action,{id:arg});
+   break;
  case 'openGrowth':
-   if(growthCandidate()?.id!==node.closest('[data-id]')?.dataset.id)break;
+   if(!node.classList.contains('idea-usage')&&growthCandidate()?.id!==node.closest('[data-id]')?.dataset.id)break;
    if(native)post('launch',{id:'monitor'});else if(signalDemo)sampleResult('打开活动监视器');
    break;
  case 'attentionDemo':startStory();break;

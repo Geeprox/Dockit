@@ -25,10 +25,13 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private func updateLocalContext(scan: Bool = false) {
         guard !inactive, !asleep, !ProcessInfo.processInfo.arguments.contains("--verify-layout") else { return }
         let quiet = (rhythm == .pause || rhythm == .working || rhythm == .transition) && prefs["mode"] as? String != "focus"
+        // A mouse-down changes the rhythm to engaged. Keep the click capability
+        // alive until mouse-up without using the press to authorize an API call.
+        let holding = NSEvent.pressedMouseButtons != 0 && !surface.panel.ignoresMouseEvents
         localContext.projects.sample(app:apps.live["idea"], enabled:ideaEnabled, allowAI:reviewProjects, quiet:quiet)
         if scan { localContext.scan(apps:apps,qoder:qoderScreen,ding:dingLocal) }
         localContext.publish(surface:surface,running:apps.live["idea"] != nil,enabled:ideaEnabled,
-            ai:reviewProjects,quiet:quiet,qoder:qoderScreen,ding:dingLocal)
+            ai:reviewProjects,quiet:quiet || holding,qoder:qoderScreen,ding:dingLocal)
     }
     private var meter = Monitor()
     private var memoryTrail = MemoryTrail()

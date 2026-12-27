@@ -124,8 +124,8 @@ function aiCard(){
  const tabs=prefs.aiTabs===true, apps=prefs.aiApps===true;
  const legacy=prefs.ai&&prefs.aiTabs==null&&prefs.aiApps==null&&!state.automatic&&state.tabs?.length;
  const manual=tabs||apps||prefs.signals||prefs.notifications||legacy||prefs.auto;
- const enabled=manual||prefs.aiPower;
- const first=prefs.aiTabs==null&&prefs.aiApps==null&&!prefs.ai&&!prefs.aiPower&&!prefs.signals&&!prefs.notifications;
+ const enabled=manual||prefs.aiPower||prefs.ideaContext&&prefs.aiProjects;
+ const first=!(prefs.ideaContext&&prefs.aiProjects)&&prefs.aiTabs==null&&prefs.aiApps==null&&!prefs.ai&&!prefs.aiPower&&!prefs.signals&&!prefs.notifications;
  const status=state.automatic?(state.tabTotal>state.tabs.length?'自动发现 · '+state.tabs.length+'/'+state.tabTotal:'自动发现 · '+state.tabs.length+' 页'):
    state.chromeConnected?'手选模式':'未连接';
  const current=prefs.ai&&state.aiOffline?'等待重试':prefs.ai&&state.hasKey?(enabled?'自动判断中':'未选择来源'):'自动判断已关';
@@ -144,6 +144,7 @@ function aiCard(){
   (apps&&(!prefs.codex||!state.idea)?act('open','检查应用连接'+icon('right',13),'connections','db-text judge-link'):'')+
   (legacy?note('旧版手选标题仍可参与判断。自动发现的标题需单独开启。'):'')+
   note('按用量计费。发送所选来源、前台应用名、工作模式、当地时间和操作阶段。标题可能含隐私。不会读取网页正文、按键内容或截图。')+
+  (prefs.ideaContext&&prefs.aiProjects?note('已选 IDEA 关联判断。仅发送临时文件编号、行号、停留和匹配强度，每小时最多 30 次。'):'')+
   primary+
   `<details class="judge-extra" ${state.advancedAI?'open':''}><summary>更多设置</summary>`+
   toggle('toggle','提前预判电量',!!prefs.aiPower,'aiPower')+

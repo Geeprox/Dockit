@@ -47,7 +47,7 @@ function updateTime(){
   }
   if($('#time'))$('#time').textContent=d.toLocaleString('zh-CN',{month:'long',day:'numeric',weekday:'short'})+'　'+d.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
 }
-let pods=[],waterSeen=false;
+let pods=[];
 function renderDock(animate=false){
   inspectResources(false);
   const before=animate&&!reduce()?measureTiles():null;
@@ -82,11 +82,7 @@ function renderDock(animate=false){
   for(const t of items)if(usesDial(t.id))updateDial(t.el,t.id,null,true);
   mountGrowth();syncWork();updatePower(nodeFor("energy"));
   updateTime();layout();syncPeek();
-  const glass=nodeFor('codex')?.querySelector('.water-icon');
-  if(!waterSeen&&glass&&state.codex.remaining!=null){
-    waterSeen=true;
-    if(!reduce())settleWater(glass,0,state.codex.remaining)
-  }
+  paintContext();
   if(state.open)positionPanel();
   if(before)travelTiles(before);
 }

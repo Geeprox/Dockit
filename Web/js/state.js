@@ -120,7 +120,7 @@ function visiblePlugins(mode){
   // a status overlay, or the system Finder anchor.
   const pair=arrangement(mode).mergePair&&enabled(plugins.get('duo'),mode)?pairIDs():[];
   const mirrors=Object.keys(dailyBundles).filter(id=>enabled(plugins.get(id),mode)).map(dailyKey);
-  const duplicate=p=>p.action==='app'&&mirrors.includes(p.id)||pair.includes(p.id)&&p.action==='app'&&!['finder','idea','chrome'].includes(p.id)&&!progressFor(p.id);
+  const duplicate=p=>p.action==='app'&&mirrors.includes(p.id)||pair.includes(p.id)&&p.action==='app'&&!['finder','idea','chrome',connectionsLive.qoder.id,connectionsLive.ding.id].includes(p.id)&&!progressFor(p.id);
   const rank=p=>p.id==='mode'?-1:order.includes(p.id)?order.indexOf(p.id):order.length;
   return [...plugins.values()].filter(p=>p.id!=='more'&&enabled(p,mode)&&!duplicate(p))
    .sort((a,b)=>a.group-b.group||rank(a)-rank(b))
@@ -139,11 +139,11 @@ function activePlugins(){
     const limited=tray.reduce((sum,p)=>sum+(statusWidth(p)+13)/79,0)>capacity;
     if(!limited){state.moreApps=[];return tray}
     let budget=capacity-1;
-    const priority=p=>p.id==='energy'||p.id===signals.owner?-1:fixed(p.id)||p.optional||['chrome','idea','codex'].includes(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
+    const priority=p=>p.id==='energy'||p.id===signals.owner||p.id===contextOwner||balanceOf(p.id)!=null?-1:fixed(p.id)||p.optional||['chrome','idea','codex'].includes(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
     const kept=new Set();
     for(const p of [...tray].sort((a,b)=>priority(a)-priority(b))){
        const cost=(statusWidth(p)+13)/79;
-       if(budget>=cost||p.id==='energy'||p.id===signals.owner){kept.add(p.id);budget-=cost}
+       if(budget>=cost||p.id==='energy'||p.id===signals.owner||p.id===contextOwner||balanceOf(p.id)!=null||p.id==='finder'){kept.add(p.id);budget-=cost}
     }
     state.moreApps=tray.filter(p=>!kept.has(p.id));
     const result=tray.filter(p=>kept.has(p.id));

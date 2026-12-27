@@ -4,6 +4,7 @@ const ideStatus=()=>state.idea?(phaseLabel[state.idea.phase]+(state.idea.count>1
 let service='';
 function connectionsCard(){
  const tabs=state.tabs||[],d=state.codex;
+ const {idea,qoder,ding,trusted}=connectionsLive;
  const rowButton=(id,title,detail,artwork)=>{
   const open=service===id;
   return `<button class="connection" data-action="service" data-arg="${id}" aria-expanded="${open}">${artwork}<span>${title}</span><small>${esc(detail)}</small>${icon(open?'down':'right',14)}</button>`
@@ -19,6 +20,21 @@ function connectionsCard(){
    toggle('toggle','读取本机状态',prefs.codex,'codex')+
    (prefs.codex?act('open','额度和任务','codex','btn full')+connect('codex','重新读取额度'):'')
  }</div>`:'')+
+ (native?rowButton('qoder','Qoder',qoder.status||'未启用',qoder.id?brandIcon(qoder.id):brandIcon('code'))+
+ (service==='qoder'?`<div class="service-body">${
+   (qoder.team?note('读取团队成员总额度，不代表共享上限。')+
+    connect('qoderRefresh','重新读取')+connect('qoderRemove','移除团队连接'):
+    note('个人版仅识别 Qoder 窗口中向辅助功能开放的套餐用量。请展开用量界面。未能识别或超过三分钟时收起余量条。')+
+    toggle('toggle','读取可见用量',prefs.qoderScreen,'qoderScreen')+
+    (prefs.qoderScreen&&!trusted?connect('access','打开辅助功能设置'):''))+
+   connect('qoderSetup',qoder.team?'更新团队连接':'使用团队 OpenAPI')
+ }</div>`:'')+
+ rowButton('ding','钉钉',ding.status||'未启用',ding.id?brandIcon(ding.id):brandIcon('messages'))+
+ (service==='ding'?`<div class="service-body">${
+   note('通过辅助功能识别可见会话名、选中和提醒标记。本机临时排序，退出后清除。不会发送消息。部分阿里钉版本不开放会话列表。')+
+   toggle('toggle','建议可能要打开的会话',prefs.dingLocal,'dingLocal')+
+   (prefs.dingLocal&&!trusted?connect('access','打开辅助功能设置'):'')
+ }</div>`:''):'')+
  rowButton('chrome','Chrome',chromeState,brandIcon('chrome'))+
  (service==='chrome'?`<div class="service-body">${
    tabsList+(state.automatic?
@@ -27,9 +43,15 @@ function connectionsCard(){
    go('open','设置智能接手','spark','ai')+
    connect('chrome',state.registered?'重新配置并显示文件夹':'配置本机连接并显示文件夹')
  }</div>`:'')+
- rowButton('idea','IntelliJ IDEA',ideStatus(),brandIcon('idea'))+
+ rowButton('idea','IntelliJ IDEA',prefs.ideaContext&&idea.status?idea.status:ideStatus(),brandIcon('idea'))+
  (service==='idea'?`<div class="service-body">${
-   note('IDEA 2024.3 及以上。在 Settings → Plugins → 齿轮菜单中选择 Install Plugin from Disk，选中 ZIP。执行 Build Project 后查看图标下沿。')+
+   note('IDEA 2024.3 及以上。在 Settings → Plugins → 齿轮菜单中选择 Install Plugin from Disk，选中 ZIP。每次启动 IDE 后在 Tools 中勾选 Dockit Context。')+
+   (native?toggle('toggle','工程感知与本机历史',prefs.ideaContext,'ideaContext')+
+   (prefs.ideaContext?note('最近三分钟的行号轨迹留在内存。工程位置、文件指纹与切换偏好保存在本机。')+
+    toggle('toggle','通过 Decisions 判断关联',prefs.aiProjects,'aiProjects')+
+    (prefs.aiProjects?note('启用智能接手并设置密钥后，将临时编号、行号、停留与匹配强度发送至 OpenAI，可能产生费用。不发送路径和源码。')+
+     (!prefs.ai||!state.hasKey?go('open','设置智能接手','spark','ai'):''):'')+
+     connect('clearProjects','清除工程学习记录'):''):'')+
    connect('idea','在访达中显示插件 ZIP')
  }</div>`:'')+
  rowButton('spaces','切换桌面',state.access?'已允许':'需辅助功能',`<span class="spaces-mark">${icon('widgets',17)}</span>`)+
@@ -62,7 +84,7 @@ function connectionsChanged(data){
  if(glance==='chrome')hideTip();
  state.idea=data.idea||null;
  if(JSON.stringify(old)!==JSON.stringify(state.idea)){
-   refreshItem('idea');
+   syncStatus();refreshItem('idea');
    if(glance==='idea')$('#tip').textContent='IntelliJ IDEA · '+ideStatus()
  }
  syncLocalNotices();updatePanel('connections');updatePanel('tabs');updatePanel('ai')

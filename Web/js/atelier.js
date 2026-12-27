@@ -172,7 +172,7 @@ function revealDownload(id){
 
 
 function showCompletion(){
- const target=nodeFor('codex')?.querySelector('.water-icon');
+ const target=nodeFor('codex')?.querySelector('.app-icon');
  if(!target||reduce())return;
  target.animate([{filter:'brightness(1)'},{filter:'brightness(1.17)',offset:.38},{filter:'brightness(1)'}],{duration:400,easing:'ease-out'})
 }

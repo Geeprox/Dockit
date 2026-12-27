@@ -198,7 +198,7 @@ final class CodexAccountUsage {
             self.process = process; self.input = input; self.output = output
             inFlight = Date()
             status = "正在读取额度…"
-            send(["method": "initialize", "id": 1, "params": ["clientInfo": ["name": "dockit_dock", "version": "0.9.0"]]])
+            send(["method": "initialize", "id": 1, "params": ["clientInfo": ["name": "dockit_dock", "version": "0.12.0"]]])
         } catch { status = "无法启动 Codex CLI"; disconnect(); backoff() }
     }
 

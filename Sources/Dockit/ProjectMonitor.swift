@@ -18,6 +18,8 @@ final class ProjectMonitor {
     private var calls: [Double] = []
     private var approved: String?
     private var reviewStatus = ""
+    private var recent: [String] = []
+    private var recentUntil = Date.distantPast
     private var offered: [String: Destination] = [:]
     private var back: (from: ProjectVisit, to: String, until: Double)?
     private var now: Double { Date().timeIntervalSince1970 }
@@ -45,7 +47,7 @@ final class ProjectMonitor {
         } catch { reviewStatus = "本机记录无法写入" }
     }
     func clear() {
-        tracker = ProjectTracker()
+        tracker = ProjectTracker(); recent = []; recentUntil = .distantPast
         try? FileManager.default.removeItem(at: historyURL)
         suspend()
     }
@@ -63,7 +65,7 @@ final class ProjectMonitor {
     }
     func sample(app: NSRunningApplication?, enabled: Bool, allowAI: Bool, quiet: Bool) {
         guard enabled else {
-            if loaded { suspend(); tracker = ProjectTracker(); loaded = false }
+            if loaded { suspend(); tracker = ProjectTracker(); recent = []; recentUntil = .distantPast; loaded = false }
             return
         }
         if !loaded {
@@ -74,7 +76,7 @@ final class ProjectMonitor {
         }
         let time = now
         tracker.prune(time)
-        if let b = back, time >= b.until { back = nil }
+        if let b = back, time >= b.until || (b.until - time < 90 && frame?.open.contains(b.to) != true) { back = nil }
         guard let app, !app.isTerminated else {
             if frame != nil { suspend() }
             return
@@ -86,10 +88,12 @@ final class ProjectMonitor {
             return
         }
         if frame?.pid != pid { suspend() }
+        if current.open.isEmpty { back = nil; samples = [] }
         frame = current
         if tracker.observe(current, now: time, fingerprint: {
             Data(SHA256.hash(data: Data($0.utf8))).base64EncodedString()
-        }) { save() }
+        }) { recentUntil = .distantPast; save() }
+        if let b = back, let view = current.view, view.root != b.to, view.root != b.from.view.root { back = nil }
         guard allowAI, quiet, app.isActive, let visit = tracker.trail.last, let view = current.view,
               view.root == visit.view.root, time - current.activityAt / 1000 >= 2, back == nil else {
             if !allowAI || current.view == nil { cancelReview() }
@@ -147,7 +151,11 @@ final class ProjectMonitor {
         }
         guard let frame, !frame.open.isEmpty else {
             if !running || frame != nil {
-                data["items"] = Array(tracker.history.favorites(now).lazy.filter { self.exists($0) }.prefix(2)).map {
+                if recentUntil <= Date() {
+                    recent = Array(tracker.history.favorites(now).lazy.filter { self.exists($0) }.prefix(2))
+                    recentUntil = Date().addingTimeInterval(30)
+                }
+                data["items"] = recent.map {
                     offer(.favorite($0), $0, "favorite")
                 }
             }
@@ -161,7 +169,8 @@ final class ProjectMonitor {
             data["items"] = [offer(.line(b.from), b.from.view.root, "return", b.from.line)]
         } else if quiet, back == nil, frame.view != nil, let visit = tracker.trail.last, visit.view.root == root {
             let matches = tracker.history.rank(tracker.trail, now: now)
-            let target = allowAI ? matches.first(where: { $0.root == approved }) : matches.first
+            let key = [root, visit.fingerprint, String(visit.zone), String(visit.view.clickedAt)] + matches.map(\.root)
+            let target = allowAI ? matches.first(where: { asked == key && $0.root == approved }) : matches.first
             if let target, exists(target.root), allowAI || matches.count == 1 || target.strength - matches[1].strength > 0.45 {
                 data["items"] = [offer(.related(visit, target.root), target.root, "related")]
             }
