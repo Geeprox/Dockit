@@ -42,7 +42,7 @@ function enabled(p,mode=prefs.mode){
   return arrangement(mode).visibility[p.id]??(!hidden&&p.modes.includes(mode))
 }
 function save(){
-  if(!native&&rehearsal)return;
+  if(!native&&(rehearsal||signalDemo))return;
   if(native) post('prefs',{prefs});
   else try{localStorage.setItem('dockitPrefs',JSON.stringify(prefs))}catch{}
 }
@@ -55,7 +55,7 @@ const demoQueue=()=>{
   {id:'tab-26',lane:'quiet',app:'chrome',label:'Chrome · Apple Developer',title:'NSPanel · Developer Documentation',reason:'这是当前工作用到的参考资料，没有需要你处理的请求。',target:'Chrome · 标签页 6',cta:'返回标签页'}
  ];
 };
-const demoCodex=()=>({remaining:37,minutes:300,reset:Date.now()/1000+7200,secondary:84,secondaryReset:Date.now()/1000+241920,tasks:[{title:'优化 Dock 弹簧动画',progress:76},{title:'接入天气小组件',progress:42}]});
+const demoCodex=()=>({remaining:37,minutes:300,reset:Date.now()/1000+7200,secondary:84,secondaryReset:Date.now()/1000+241920,tasks:[{id:'demo-0',title:'优化 Dock 弹簧动画',progress:76},{id:'demo-1',title:'接入天气小组件',progress:42}],completed:[]});
 const sample=n=>Array.from({length:n},(_,i)=>[32,29,30,27,25,38,34,41,36,30,32,45,62,43,45,42,37,41,52,49,66,64,65,73,64,69,46,50,47,52,46,60,61,56,55,73,64,70,69,72][i%40]);
 const state={
   overlays:native?[]:[{overlayApp:'idea',progress:63,value:'构建中'}],loadSamples:new Map(),
@@ -133,17 +133,17 @@ function trayCapacity(){
 }
 let renderedCapacity=0;
 function activePlugins(){
-  const tray=visiblePlugins(prefs.mode);
+  const tray=statusTray(visiblePlugins(prefs.mode));
   if(native){
     const capacity=renderedCapacity=trayCapacity();
-    const limited=tray.reduce((sum,p)=>sum+(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79,0)>capacity;
+    const limited=tray.reduce((sum,p)=>sum+(statusWidth(p)+13)/79,0)>capacity;
     if(!limited){state.moreApps=[];return tray}
     let budget=capacity-1;
-    const priority=p=>fixed(p.id)||p.optional||['chrome','idea','codex'].includes(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
+    const priority=p=>p.id==='energy'||p.id===signals.owner?-1:fixed(p.id)||p.optional||['chrome','idea','codex'].includes(p.id)?0:p.group===1?1:p.group===2?2:p.id==='trash'?3:p.id==='folder'?4:5;
     const kept=new Set();
     for(const p of [...tray].sort((a,b)=>priority(a)-priority(b))){
-       const cost=(p.width+13+(p.id==='codex'&&sideMeter()?79:0))/79;
-       if(budget>=cost){kept.add(p.id);budget-=cost}
+       const cost=(statusWidth(p)+13)/79;
+       if(budget>=cost||p.id==='energy'||p.id===signals.owner){kept.add(p.id);budget-=cost}
     }
     state.moreApps=tray.filter(p=>!kept.has(p.id));
     const result=tray.filter(p=>kept.has(p.id));

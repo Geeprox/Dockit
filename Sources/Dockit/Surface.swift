@@ -14,7 +14,13 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var openDroppedDirectory: ((URL) -> Void)?
     private var dropMouseDown: NSPoint?
     private var hasOpenDropTarget: Bool { shelf.handleVisible || web?.noteTextRect != nil }
-    private var glass: [NSVisualEffectView] = []
+    private var glass: [NSView] = []
+    var usesSystemGlass: Bool {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) { return true }
+        #endif
+        return false
+    }
     private var web: ShelfWebView!
     private var regions: [NSRect] = []
     var receive: (String, [String:Any]) -> Void = { _,_ in }
@@ -88,18 +94,31 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         }
     }
 
+    // One material per toolbar. WebKit owns the controls and text above
+    // the glass. Do not add another backdrop to individual readings.
+    private func trayMaterial() -> NSView {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let view = NSGlassEffectView(frame:.zero)
+            view.style = .regular
+            return view
+        }
+        #endif
+        let view = NSVisualEffectView()
+        view.material = .underWindowBackground
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.wantsLayer = true
+        view.layer?.masksToBounds = true
+        view.layer?.cornerCurve = .continuous
+        return view
+    }
+
     private func layoutGlass(_ count: Int) {
         guard let content = panel.contentView else { return }
         let trays = regions.prefix(min(4,max(count,0)))
         while glass.count < trays.count {
-            let view = NSVisualEffectView()
-            view.material = .underWindowBackground
-            view.appearance = NSAppearance(named:.aqua)
-            view.blendingMode = .behindWindow
-            view.state = .active
-            view.wantsLayer = true
-            view.layer?.masksToBounds = true
-            view.layer?.cornerCurve = .continuous
+            let view = trayMaterial()
             content.addSubview(view, positioned:.below, relativeTo:web)
             glass.append(view)
         }
@@ -107,7 +126,14 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             view.isHidden = i >= trays.count
             if !view.isHidden {
                 view.frame = trays[i]
-                view.layer?.cornerRadius = trays[i].height * 30 / 98
+                let radius = trays[i].height * 30 / 98
+                #if compiler(>=6.2)
+                if #available(macOS 26.0, *), let material = view as? NSGlassEffectView {
+                    material.cornerRadius = radius
+                    continue
+                }
+                #endif
+                view.layer?.cornerRadius = radius
             }
         }
     }
@@ -158,7 +184,8 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 probe.querySelectorAll('.db-extra:not([open]) .db-demo').length !== 3) return false
             // Verify the live routing in packaged WKWebView. No real site,
             // authorization, API key or process activation is involved.
-            const savedQueue = state.queue, moment = {...rhythm}
+            const savedQueue = state.queue, moment = {...rhythm}, usage = state.codex
+            const growth = signals.growth, energy = signals.power
             const chrome = plugins.get('chrome'), modes = chrome.modes
             try {
               chrome.modes = ['all']; arrangement().visibility.chrome = true
@@ -175,9 +202,23 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                   Math.abs(before.left-after.left) > 0.5 || Math.abs(before.width-after.width) > 0.5) return false
               prefs.mode = 'focus'; routeNotices()
               if (firstNow()) return false
-              return cardHTML('ai').includes('aiTabs') && cardHTML('ai').includes('aiApps')
+              prefs.mode = 'all'; prefs.codex = true
+              arrangement().visibility.codex = true
+              state.queue = []
+              state.codex = {remaining:37,tasks:[{id:'a'},{id:'b',waiting:true}],completed:[{id:'c'}]}
+              signals.growth = [{id:'chrome',delta:1.4,series:[1,1.6,2.4],minutes:10}]
+              signals.power = {level:'reserve',percent:18,minutes:26}
+              renderDock()
+              const counters = [...dock.querySelectorAll('.job-link b')]
+              const cells = ['chrome','energy','codex'].map(id=>nodeFor(id)?.getBoundingClientRect())
+              if (counters.map(b=>b.textContent).join('') !== '111' ||
+                  !dock.querySelector('.growth-line path') || !dock.querySelector('.reserve-meter') ||
+                  !cells.every(b=>b && b.height>0 && Math.abs(b.height-cells[0].height)<0.5 &&
+                    Math.abs(b.top-cells[0].top)<0.5) || !panel.hidden || !peek.hidden) return false
+              return ['aiTabs','aiApps','aiPower'].every(key=>cardHTML('ai').includes(key))
             } finally {
-              chrome.modes = modes; state.queue = savedQueue
+              chrome.modes = modes; state.queue = savedQueue; state.codex = usage
+              signals.growth = growth; signals.power = energy
               Object.assign(rhythm,moment); retireArrivals(new Set(state.queue.map(keyOf)))
             }
           } finally { prefs = saved; renderDock() }
@@ -189,6 +230,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 exit(1)
             }
             NSLog("Dockit WebKit bridge, aligned toolbar and nine optional cards verified, including quiet input, pause and fixed-width handoff")
+            NSLog("Verified inline growth, Codex counters and power together. System glass = %@", self.usesSystemGlass ? "yes" : "no")
             NSApp.terminate(nil)
         }
     }

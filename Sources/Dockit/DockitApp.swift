@@ -187,7 +187,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     }
     private func handle(_ action:String,_ obj:[String:Any]) {
         // A slow reply from a previous click is never authority to steal focus.
-        if ["openTab","openThread","take","returnApp","space","launch","tool","swap","repoOpen",
+        if ["openTab","openThread","take","returnApp","space","launch","powerSettings","tool","swap","repoOpen",
             "resumeApp","shelfReveal","revealFile","chooseTool","shelfAdd","repoAdd",
             "warpChoose","warpOpen","warpWindow","warpFinder","repoWarp","shelfWarp",
             "noteOpen","noteSave","reminderOpen","reminderSettings","reminderConnect"].contains(action) {
@@ -197,7 +197,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         case "ready":
             lastConnectionState = Data()
             hasKey = KeyVault.read() != nil
-            surface.send("ready",["prefs":prefs,"hasKey":hasKey,"model":Intelligence.model])
+            surface.send("ready",["prefs":prefs,"hasKey":hasKey,"model":Intelligence.model,"systemGlass":surface.usesSystemGlass])
             if flags.codex { codex.start() }
             lastRhythm = ""
             sampleMoment()
@@ -789,7 +789,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                   let url = URL(string: "codex://threads/" + id) else {
                 acknowledge(token, false); toast("请回到运行 Codex 的终端继续。"); return
             }
-            prepareReturn(to: "codex")
+            if expected == nil { prepareReturn(to: "codex") } else { clearReturn() }
             NSWorkspace.shared.open([url], withApplicationAt: app, configuration: .init()) { [weak self] opened, error in
                 let ok = error == nil && opened != nil
                 Task { @MainActor in

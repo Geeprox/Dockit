@@ -71,21 +71,21 @@ def demo(page, url):
     assert base[0][3]==98
     assert all(abs(a[1]-base[0][1]-13)<.01 and a[3]==72 for a in base[1:])
     assert base[1][0]-base[0][0]==13 and base[0][0]+base[0][2]-base[-1][0]-base[-1][2]==13
-    for cell in ['.id-chrome','.id-codex .brief-copy','.id-clock','.id-weather']:
+    for cell in ['.id-chrome','.id-codex .job-link[data-kind=running]','.id-clock','.id-weather']:
         find(cell).hover()
         page.wait_for_timeout(290)
         assert geometry()==base,cell
     page.mouse.move(10,60)
     expect(find('.id-codex .reading')).to_have_text('37%')
-    assert find('.id-codex').bounding_box()['width']==151
+    assert find('.id-codex').bounding_box()['width']==208
     print('PASS stable 72 pt cards, 12 pt inner gutters and no magnification')
     expect(find('.hosting .jobs')).to_have_text('2')
     expect(find('.hosting')).not_to_contain_text('测试')
-    find('.brief-copy').click()
+    find('#bar [data-action=open][data-arg=inbox]').click()
     expect(find('#review')).to_be_visible()
     expect(find('#swell canvas')).to_be_hidden()
     press('Escape')
-    find('.brief-copy').click()
+    find('#bar [data-action=open][data-arg=inbox]').click()
     find('#review [data-action=snooze]').click()
     expect(find('#review .deferred-row')).to_have_count(1)
     find('#review [data-action=wake]').click()

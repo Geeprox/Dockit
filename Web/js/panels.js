@@ -123,7 +123,8 @@ function aiCard(){
   act('attentionDemo','体验自动接手','','btn primary full')+note('Mac 版使用 OpenAI Decisions。可选要分析的来源，密钥保存在系统钥匙串。');
  const tabs=prefs.aiTabs===true, apps=prefs.aiApps===true;
  const legacy=prefs.ai&&prefs.aiTabs==null&&prefs.aiApps==null&&!state.automatic&&state.tabs?.length;
- const enabled=tabs||apps||prefs.aiPower||prefs.signals||prefs.notifications||legacy||prefs.auto;
+ const manual=tabs||apps||prefs.signals||prefs.notifications||legacy||prefs.auto;
+ const enabled=manual||prefs.aiPower;
  const first=prefs.aiTabs==null&&prefs.aiApps==null&&!prefs.ai&&!prefs.aiPower&&!prefs.signals&&!prefs.notifications;
  const status=state.automatic?(state.tabTotal>state.tabs.length?'自动发现 · '+state.tabs.length+'/'+state.tabTotal:'自动发现 · '+state.tabs.length+' 页'):
    state.chromeConnected?'手选模式':'未连接';
@@ -151,7 +152,7 @@ function aiCard(){
   toggle('toggle','插件提供的通知标题',prefs.notifications,'notifications')+
   toggle('toggle','跟随建议切换模式',prefs.auto,'auto')+
   note('仅接收已连接应用与插件的事件，不读取系统通知中心。自动判断最多每 10 分钟 24 次。手动分析每次最多判断 96 项。')+
-  act('analyze',state.analyzing?'分析中…':'分析一次','','btn full',!!state.analyzing||!state.hasKey||!enabled)+
+  act('analyze',state.analyzing?'分析中…':'分析一次','','btn full',!!state.analyzing||!state.hasKey||!manual)+
   `</details><div class="db-footer"><span>${state.hasKey?'已存入系统钥匙串':'密钥仅存入系统钥匙串'}</span>${key}</div>`+
   (state.suggestion&&state.suggestion!==prefs.mode?act('accept','切换到'+modes[state.suggestion][0]+'模式',state.suggestion,'btn full'):'')
 }
@@ -209,7 +210,7 @@ function cardHTML(name){
   default:return head('Dockit');
  }
 }
-const results=q=>[...plugins.values()].filter(p=>p.name.toLowerCase().includes(q.toLowerCase())).map(p=>act('item',esc(p.name)+more,p.id)).join('')||note('没有匹配的应用');
+const results=q=>[...plugins.values()].filter(p=>(p.id!=='energy'||visiblePower())&&p.name.toLowerCase().includes(q.toLowerCase())).map(p=>act('item',esc(p.name)+more,p.id)).join('')||note('没有匹配的应用');
 function positionPanel(){
  if(!state.open)return;
  const target=nodeFor(state.anchor),stageRect=stage.getBoundingClientRect();

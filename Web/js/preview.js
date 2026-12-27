@@ -3,7 +3,7 @@
 // routing logic. This page never samples the machine or submits an API call.
 const scenes={
  engaged:['输入中','idea','正在 IntelliJ IDEA 写代码','两个请求都可以等。先把这行写完。'],
- pause:['停下来','codex','已停下输入 6 秒','Codex 在等授权。点铃铛，回到那条任务。'],
+ pause:['停下来','codex','已停下输入 6 秒','Codex 在等授权。点待答，回到那条任务。'],
  change:['切应用','chrome','已切到 Codex','Chrome 里有一项审核。点铃铛，直达原标签。'],
  focus:['专注','moon','进入专注模式','没有临近的截止时间。两个请求都留在「稍后」。']
 };

@@ -76,7 +76,7 @@ function receiveNative(type,data){
   state.aiOffline=true;state.aiStatus='已到自动分析频率上限，稍后继续。'+(data.pending?'还有 '+data.pending+' 项。':'');
   mergeNotices();refreshInbox();refreshAdvice();break;
  case 'spaceResult':workSpaceResult(data);spaceResult(data);break;
- case 'takeResult':endTake(data);break;
+ case 'takeResult':finishJob(data);endTake(data);break;
  case 'returnApp':if(data.name)offerReturn(data.name,data.token);else clearReturn();break;
  case 'invalidate':{
    const ids=new Set(data.ids);
@@ -84,6 +84,7 @@ function receiveNative(type,data){
    mergeNotices();refreshInbox();break
  }
  case 'ready':
+   document.body.classList.toggle('system-glass',!!data.systemGlass);
    prefs=restoreSettings(data.prefs);state.hasKey=data.hasKey;state.model=data.model;
    if(!state.hasKey)prefs.ai=false;
    if(!prefs.codex)prefs.threadNames=false;
@@ -106,6 +107,7 @@ function receiveNative(type,data){
      state.history=[...state.history.slice(-39),cpu]
    }
    state.codex=prefs.codex?codex:{tasks:[]};
+   sampleStatus(data.growth,data.energy);
    const usageChanged=prev!==JSON.stringify(state.codex);
    const layoutKey=JSON.stringify(external.map(p=>[p.id,p.name,p.presentation]));
    if(layoutKey!==lastExternal){

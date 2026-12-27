@@ -79,30 +79,18 @@ function inlineSource(active){
 }
 function sourceLabel(t){return t.app==='chrome'?'Chrome':names(t.app)}
 function taskCount(d){return d.tasks.filter(t=>!t.waiting).length}
-function sideMeter(){return !narrow()&&!folded('codex')&&(!native||prefs.codex)}
-function meterMarkup(d){
- const tasks=taskCount(d);
- const level=d.remaining==null?'–':Math.round(d.remaining);
- return `<strong class="reading">${level}${d.remaining==null?'':'<small>%</small>'}</strong>
- <span class="jobs" data-empty="${tasks===0}"><i class="activity" aria-hidden="true"><i></i><i></i><i></i><i></i></i>${tasks}</span>`
-}
+function sideMeter(){return (!narrow()||!!signalDemo)&&!folded('codex')&&(!native||prefs.codex)}
 function briefMetric(t){
  const m=t.deadline?Math.ceil((t.deadline-Date.now())/60000):0;
  return m>0&&m<60?`<strong>${m}<small>m</small></strong>`:icon('bell',21)
-}
-function briefContent(t,meter){
- const title=t?esc(sourceLabel(t)+' · '+t.title):'Codex 额度和任务';
- const action=t?'data-action="inbox"':'data-action="open" data-arg="codex"';
- return `<button class="${t?'brief-copy':'quota-copy'}" ${action} aria-label="${title}">${meter?meterMarkup(state.codex):briefMetric(t)}</button>`+
-   (t?`<button class="brief-go" data-action="take" data-arg="${esc(t.id)}" aria-label="${esc(t.cta||'前往处理')}，${title}">${icon(meter?'bell':'open',17)}</button>`:'')
 }
 function dockButton(p){
  const open=inlineItem?.app===p.id;
  const meter=p.id==='codex'&&sideMeter();
  const first=open&&!arrivals.get(keyOf(inlineItem))?.presented;
  const cls='item id-'+p.id.split('.')[0]+(folded(p.id)?' compact':'')+(first?' new-cue':'');
- const props=`data-id="${esc(p.id)}" style="width:${p.width+(meter?79:0)}px"`;
- const name=`aria-label="${esc(p.name)}" aria-haspopup="dialog"`;
+ const props=`data-id="${esc(p.id)}" style="width:${statusWidth(p)}px"`;
+ const name=`aria-label="${esc(p.name)}"`+(meter||p.action==='app'||p.id==='energy'?'':' aria-haspopup="dialog"');
  if(p.optional)return deskButton(p,cls,props);
  if(open)acknowledgeCue(inlineItem);
  if(open&&!meter){
@@ -115,8 +103,11 @@ function dockButton(p){
    const visible=!state.automatic&&!!state.tabs?.length;
    return `<div role="group" class="${cls} watched" ${name} ${props}><button class="source-icon" data-action="item" data-arg="chrome" aria-label="Chrome">${innerTile(p)}</button><button class="tab-count" data-action="tabs" aria-label="查看已关注的标签页" ${visible?'':'hidden'}>${visible?state.tabs.length:''}</button></div>`
  }
- if(!open&&!meter)return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`;
- return `<div role="group" class="${cls} readout-card${meter?' code-meter':''}${open?' hosting':''}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}" aria-label="${esc(p.name)}" style="width:${p.width}px">${innerTile(p)}</button><div class="brief">${briefContent(open?inlineItem:null,meter)}</div></div>`
+ if(meter){
+   return `<div role="group" class="${cls} readout-card work-card${open?' hosting':''}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="codex" aria-label="打开 Codex">${innerTile(p)}</button><span class="reading" aria-hidden="true"></span>${workStrip()}</div>`
+ }
+ if(p.id===signals.owner)return `<div role="group" class="${cls}" ${name} ${props}><button class="source-icon" data-action="item" data-arg="${esc(p.id)}">${innerTile(p)}</button></div>`;
+ return `<button class="${cls}" ${name} ${props}>${innerTile(p)}</button>`
 }
 function canReflow(){
  return !(state.review||state.open||state.fly||state.drag||interacting(dock)||interacting(peek))
@@ -127,7 +118,7 @@ function updateSlot(force=false){
  if((target?keyOf(target):'')===(inlineItem?keyOf(inlineItem):'')){
    if(target){
      const go=dock.querySelector('.brief-go');
-     if(go)go.disabled=false;
+     if(go&&!go.classList.contains('job-link'))go.disabled=false;
      inlineItem=target;acknowledgeCue(target);
      const tag=dock.querySelector('.hosting.flagged .brief-go');
      if(tag&&target.deadline&&tag.innerHTML!==briefMetric(target))tag.innerHTML=briefMetric(target)
@@ -196,7 +187,7 @@ function offerReturn(name,token=''){
 let exitTimer,inlineItem=null;
 function scheduleSlot(){
  clearTimeout(exitTimer);
- exitTimer=setTimeout(()=>{flushHeld();updateSlot()},180)
+ exitTimer=setTimeout(()=>{flushHeld();if(signals.pending)syncStatus();syncWork();updateSlot()},180)
 }
 function arbDemo(type){
  if(native)return;
@@ -227,7 +218,7 @@ function overlaysFor(app,hot){
    if(phase==='running')return '<span role="progressbar" aria-label="正在构建" class="build-progress build-live"></span>';
    if(phase==='failed'||phase==='succeeded')return `<span class="build-result ${phase}" aria-label="${ideStatus()}">${icon(phase==='failed'?'x':'check',14)}</span>`
  }
- if(!hot)return '';
+ if(!hot||app===signals.owner)return '';
  const samples=state.loadSamples.get(app)||[];
  const max=Math.max(100,...samples);
  return '<span aria-hidden="true" class="load-strip">'+spark(samples.map(n=>n*100/max),true,16)+'</span>'

@@ -20,7 +20,7 @@ function refreshItem(id){
   describeTile(el,id);
   if(id==='system'&&glance==='system')$('#tip').innerHTML=systemGlance('system');
   if(id==='codex'&&!usesDial(id)&&el.querySelector('.tile').classList.contains('hot')!==(state.hot.includes(id)&&prefs.showHeat)){
-    el.innerHTML=innerTile(p);return
+    el.innerHTML=innerTile(p);syncWork(root);return
   }
   if(usesDial(id)){
     const hot=state.hot.includes(id)&&prefs.showHeat;
@@ -76,6 +76,7 @@ function renderDock(animate=false){
   document.body.classList.toggle('native',native);
   for(const t of items)describeTile(t.el,t.id);
   for(const t of items)if(usesDial(t.id))updateDial(t.el,t.id,null,true);
+  mountGrowth();syncWork();updatePower(nodeFor("energy"));
   updateTime();layout();syncPeek();
   const glass=nodeFor('codex')?.querySelector('.water-icon');
   if(!waterSeen&&glass&&state.codex.remaining!=null){
@@ -103,18 +104,8 @@ function tileCenter(id){
 }
 function hideTip(){clearTimeout(tipDelay);$('#tip').hidden=true;endGlance()}
 dock.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')steerGlance(e)});
-dock.addEventListener('pointerover',e=>{
-  const el=e.target.closest('[data-id]');
-  if(!el||e.pointerType!=='mouse')return;
-  if(el.contains(e.relatedTarget)){
-   return;
-  }
-  hideTip();
-  tipDelay=setTimeout(()=>{
-    if(!night.hidden||!horizon.hidden||!modeNotice.hidden||(el.dataset.id==='inbox'&&!peek.hidden)||state.drag||!el.isConnected||state.open||state.fly||state.review)return;
-    presentGlance(el)
-  },260);
-});
+// Dock status is readable at rest. No automatic tooltips or hover panels.
+// The weather timeline remains available via the explicit Up Arrow shortcut.
 dock.addEventListener('pointerout',e=>{
  const item=e.target.closest('[data-id]');
  if(item&&!item.contains(e.relatedTarget))hideTip();
@@ -155,7 +146,7 @@ function reportRects(live=false){
 }
 let lastDrag=0;
 dock.addEventListener('pointerdown',e=>{
- const el=e.target.closest('[data-id]');if(!el||el.dataset.id==='mode'||e.target.closest('.brief,.brief-go,.tab-count')||e.button!==0)return;
+ const el=e.target.closest('[data-id]');if(!el||el.dataset.id==='mode'||e.target.closest('.brief,.brief-go,.tab-count,.growth-tail,.reading,.id-energy')||e.button!==0)return;
  const id=el.dataset.id, start=e.clientX;
  function drag(ev){
    if(!state.drag&&Math.abs(start-ev.clientX)<9)return;

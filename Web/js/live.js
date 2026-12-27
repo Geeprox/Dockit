@@ -2,6 +2,7 @@
 // Compare screen positions before and after layout in physical pixels.
 function measureTiles(){
  const snapshot=new Map(items.filter(t=>t.el.offsetWidth).map(t=>[t.id,(t.el.querySelector('.source-icon')||t.el).getBoundingClientRect()]))
+ snapshot.owner=dock.querySelector('[data-growth]')?.dataset.id;
  snapshot.host=inlineItem?keyOf(inlineItem):'';
  snapshot.glass=dock.querySelector('.base-glass')?.getBoundingClientRect();
  return snapshot
@@ -23,6 +24,10 @@ function travelTiles(before){
   if(t.el.classList.contains('flagged')&&before.host!==after.host){
    const ease='cubic-bezier(.19,.83,.27,1)';
    t.el.querySelector('.brief-go').animate([{opacity:0,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:285,fill:'backwards',easing:ease});
+  }
+  if(t.id===signals.owner&&before.owner!==t.id){
+    t.el.animate([{clipPath:'inset(-14px '+(growthWidth-2)+'px -14px -14px round 22px)'},{clipPath:'inset(-14px round 22px)'}],{duration:450,easing:'cubic-bezier(.22,.84,.22,1)'});
+    t.el.querySelector('.growth-tail')?.animate([{translate:'-22px 0',opacity:0},{translate:'0 0',opacity:1}],{duration:390,delay:46,fill:'backwards',easing:'cubic-bezier(.22,.84,.22,1)'})
   }
   t.el.animate([start,{opacity:1}],{duration:a?430:360,delay:a?0:64,fill:'backwards',easing:'cubic-bezier(.22,.84,.22,1.06)'})
  }
@@ -68,13 +73,7 @@ function updateQuota(el){
    glass.style.setProperty('--level',level+'%');
    if(!reduce())settleWater(glass,current,level);else liquid.hidden=!level
  }
- const label=el.closest('.item').querySelector('.reading');
- const value=percent(d.remaining),count=taskCount(d);
- if(label&&(label.textContent!==value||Number(label.nextElementSibling.textContent)!==count)){
-    label.parentElement.innerHTML=meterMarkup(d);
-    const next=el.closest('.item').querySelector('.reading');
-    if(!reduce())next.animate([{opacity:.4,translate:'0 3px'},{opacity:1,translate:'0'}],{duration:250,easing:'ease-out'})
- }
+ syncWork(el.closest('.item'));
  if(glance==='codex')$('#tip').innerHTML=quotaGlance(d);
  return true
 }

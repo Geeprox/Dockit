@@ -2,7 +2,7 @@
 function menubar(){
  if(native)return;
  $('#bar').innerHTML=`<button data-action="menu" data-arg="dockit" aria-label="Dockit 菜单"><svg width="16" height="19" viewBox="0 0 24 26" fill="currentColor"><path d="M17.7 0c0 3.7-2.8 6.2-5.7 6.1C11.9 3.6 14.2.4 17.7 0ZM21 8.5c-4.1 2.3-3.4 8 1 9.5-1 3.1-3.5 7.1-5.7 7.1-1.5 0-2.4-.9-4.1-.9-1.6 0-3 .9-4.2.9C5.1 25.1 1 18.5 1 13.6 1 8.8 4 6 7.6 6c1.8 0 3.2 1.1 4.5 1.1C13.4 7.1 15 6 17 6c1.6 0 3 .8 4 2.5Z"/></svg></button>`+
- act('open','Dockit','settings','brand')+act('menu','工作模式','mode','')+act('open','待处理','inbox','')+act('attentionDemo','体验自动接手','','wide')+act('open','桌面','spaces','wide')+act('open','卡片库','library','')+act('open','演示','demo','')+
+ act('open','Dockit','settings','brand')+act('menu','工作模式','mode','')+act('open','待处理','inbox','')+act('samples','状态演示','','wide')+act('attentionDemo','智能接手','','wide')+act('open','桌面','spaces','wide')+act('open','卡片库','library','')+act('open','演示','demo','')+
  '<span class="spacer"></span>'+act('open',icon(modes[prefs.mode][1],15)+modes[prefs.mode][0],'mode','wide')+
  `<span class="status wide"><svg viewBox="0 0 28 14" width="26" height="14" fill="currentColor"><rect x="1" y="1" width="23" height="12" rx="3" stroke="currentColor" fill="none"/><rect x="3" y="3" width="17" height="8" rx="1.4"/><path d="M26 5q3 2 0 4"/></svg></span>
  <span class="status wide"><svg width="17" height="15" viewBox="0 0 20 16" stroke="currentColor" stroke-width="2.6" fill="none"><path d="M.9 5Q10-2 19.1 5M4 8.5Q10 4 16 8.5M7 12Q10 9.7 13 12M9.4 14.1h1.2"/></svg></span>
@@ -73,8 +73,13 @@ function requestMode(mode){
 function itemAction(id){
  const p=plugins.get(id);
  if(!p)return;
+ if(id==='energy'){
+   if(visiblePower()){if(native)post('powerSettings');else if(signalDemo)nextSample('plug');else toast('演示 · 打开电池设置')}
+   return
+ }
  if(state.open&&state.anchor===id){closePanel();return}
- if(id==='codex'&&native&&prefs.codex&&state.installed?.has('codex')){post('launch',{id});closePanel();return}
+ if(signalDemo){sampleResult('打开 '+names(id));return}
+ if(id==='codex'&&native&&state.installed?.has('codex')){post('launch',{id});closePanel();return}
  if(id==='folder'){showDownloads();return}
  if(id==='more'){show('more',id);return}
  if(p.action==='app'){
@@ -96,11 +101,25 @@ function revealForDemo(id){
 }
 function onAction(action,arg,node){
  if(action!=='menu')closeFly();
+ if(signalDemo&&!['samplePlay','sampleStep','sampleGroup'].includes(action)){
+   stopSamples();
+   if(['attentionDemo','workDemo','dailyDemo','replay','mode','demoReset','previewTabs','demoFocus','build','heat','switch'].includes(action)||action==='open'&&['settings','demo','mode','library','launch'].includes(arg))closeSamples()
+ }
  if(rehearsal&&!['scene','playStory'].includes(action)){
   stopStory();
   if((['replay','dailyDemo','workDemo','previewTabs','mode','demoReset','attentionDemo','build','demoFocus','context'].includes(action)||action==='open'&&['demo','library','settings','mode','spaces','launch'].includes(arg)))closeStory()
  }
  switch(action){
+ case 'samples':openSamples();break;
+ case 'samplePlay':playSamples();break;
+ case 'sampleStep':nextSample(arg);break;
+ case 'sampleGroup':nextSample(({tasks:'ask',memory:'rise',battery:'build'})[arg]);break;
+ case 'closeSamples':closeSamples();break;
+ case 'workLink':jumpJob(node);break;
+ case 'openGrowth':
+   if(growthCandidate()?.id!==node.closest('[data-id]')?.dataset.id)break;
+   if(native)post('launch',{id:'monitor'});else if(signalDemo)sampleResult('打开活动监视器');
+   break;
  case 'attentionDemo':startStory();break;
  case 'scene':showScene(arg);break;
  case 'closeStory':closeStory();break;
@@ -220,7 +239,8 @@ function onAction(action,arg,node){
    prefs.peek=true;refreshInbox(true);syncPeek(true);break;
  case 'complete':{
    if(!state.codex.tasks.length)state.codex=demoCodex();
-   const t=state.codex.tasks.shift();state.queue.push({id:String(Date.now()),lane:'later',app:'codex',label:'Codex',title:t.title+'已完成',reason:'改动已准备好，等你查看。',target:'Codex · 工作区',cta:'检查结果'});
+   const t=state.codex.tasks.shift();(state.codex.completed??=[]).unshift(t);syncWork();
+   state.queue.push({id:String(Date.now()),lane:'later',app:'codex',label:'Codex',title:t.title+'已完成',reason:'改动已准备好，等你查看。',target:'Codex · 工作区',cta:'检查结果'});
    closePanel();refreshInbox();
    showCompletion();break;
  }
@@ -284,7 +304,11 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('contextmenu',e=>{
  if(e.target.closest('#panel')||state.review)return;
- e.preventDefault();menu(e.target.closest('[data-id]')?.dataset.id||'options',null,e.clientX,e.clientY)
+ e.preventDefault();
+ if(signalDemo)return;
+ const id=e.target.closest('[data-id]')?.dataset.id;
+ if(id==='energy'){if(native&&visiblePower())post('powerSettings');return}
+ menu(id||'options',null,e.clientX,e.clientY)
 });
 document.addEventListener('keydown',e=>{
  if(e.isComposing)return;
@@ -352,6 +376,14 @@ if(native)post('ready');else{
  syncPeek(true);
  const previewRoute=()=>{
   const route=location.hash.slice(1);
+  closeSamples(false);
+  if(!route||route==='signals'||acts[route]){
+   workPreview(false,true);
+   const intro=!route&&!reduce();
+   openSamples(intro?'stable':acts[route]?route:'rise');
+   if(intro)signalDemo.intro=setTimeout(()=>{if(signalDemo&&canReflow())nextSample('rise')},850);
+   return
+  }
   if(route==='attention'){startStory();return}
   closeStory(false);
   if(!route||route==='daily'||route==='work'||route==='cards'||route==='matches'||desks[route]){workPreview(false,!route||route==='daily'||!!dailyBundles[route]);if(dailyBundles[route]){arrangement().visibility[route]=true;renderDock()}if(route==='cards'||route==='matches'||desks[route])show(route==='cards'?'library':route)}
@@ -364,6 +396,6 @@ if(native)post('ready');else{
  };
  window.addEventListener('hashchange',previewRoute);
  window.addEventListener('load',previewRoute,{once:true});
- if(!location.hash&&!reduce())window.addEventListener('load',()=>welcome(),{once:true});
+
  if(location.hash==='#moon')window.addEventListener('load',()=>moonrise(true),{once:true});
 }
