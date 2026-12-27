@@ -151,3 +151,40 @@ body.native.system-glass #stage #dock:before{display:none}
 #dock .retract{position:absolute;pointer-events:none;height:var(--cell);background:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#16191f;--muted:#565962}
 #dock .old-trace{left:100%;top:0;width:136px;--curve:#ff9c20;--hot:#ff660e}
 #dock .old-cell{left:0;top:12px;width:110px}
+
+/* One transient control beside the apps. No hover expansion, absolute
+   positioning or second glass surface. */
+#dock #quickActions{
+ flex:none;display:flex;position:relative;align-items:center;width:118px;
+ height:var(--cell);overflow:hidden;border-radius:calc(var(--cell)*.25);
+ background:linear-gradient(150deg,#fff,#f6f7f9);color:#16191f;
+ box-shadow:inset 0 1px 1px white,0 3px 6px #22263422,0 .7px 1px #1c18201c
+}
+#dock #quickActions.single{width:var(--cell)}
+#quickActions>div{display:flex;width:100%;height:100%;align-items:center}
+#quickActions button{
+ position:relative;display:flex;flex-direction:column;align-items:center;
+ justify-content:center;gap:5px;color:inherit;font-size:12px;line-height:1.22;
+ height:100%;min-width:0;padding:0 5px;border-radius:15px;outline-offset:-3px;
+ font-variant-numeric:tabular-nums
+}
+#quickActions button:first-child{flex:1}
+#quickActions button+button{flex:none;width:45px;color:#4d586b}
+#quickActions button+button:before{
+ content:"";position:absolute;left:0;height:46%;width:1px;background:#14213a1e
+}
+#quickActions button:hover{background:#3750800a}
+#quickActions button:active{background:#37508015}
+#quickActions b{font-size:12px;font-weight:565;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#quickActions .cue-mark{display:flex;align-items:center;gap:3px;color:#a34a00}
+#quickActions #returnPoint .cue-mark{color:#39475d;gap:6px}
+#quickActions .cue-mark>svg:last-child{align-self:flex-start;stroke-width:2.4}
+#quickActions .small-icon{display:grid;place-items:center;width:28px;height:28px}
+#quickActions small{display:flex;align-items:center;gap:3px;font-size:11px;font-weight:510}
+#quickActions .undo-quick{flex-direction:row;gap:10px}
+#quickActions .undo-quick span{display:grid;gap:4px;text-align:left}
+#quickActions .undo-quick b{font-size:14px}
+#quickActions .undo-quick small{color:#425367}
+#quickActions .cue-pin svg{stroke-width:1.65}
+#quickActions button:disabled{opacity:.55}
+@media (prefers-contrast:more){#dock #quickActions{background:white;box-shadow:inset 0 0 0 1px #20232a}}

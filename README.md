@@ -2,13 +2,13 @@
 
 **哪些任务等我回答，哪款应用越用越慢，电池还够用多久？**
 
-Dockit 是一款 macOS 程序坞替代品。应用图标保留原来的顺序和启动动作，数字和曲线就地更新。点任务数字直达对应会话，点内存趋势打开活动监视器。
+Dockit 是一款 macOS 程序坞替代品。应用图标保留原来的顺序和启动动作，数字和曲线就地更新。点任务数字直达对应会话，点内存趋势打开活动监视器。接手后，返回键在 Dock 内短暂出现。
 
 ![Chrome 内存增长和 Codex 的三种任务读数。网页使用示例数据](docs/images/toolbar.jpg)
 
 ## 下载 0.11 预览版
 
-[下载通用 DMG](https://github.com/Geeprox/Dockit/releases/download/v0.11.0-preview.2/Dockit-0.11.0-universal.dmg) · [下载独立网页演示](https://github.com/Geeprox/Dockit/releases/download/v0.11.0-preview.2/Dockit-0.11.html) · [安装和连接说明](docs/INSTALL.md) · [发布页和校验文件](https://github.com/Geeprox/Dockit/releases/tag/v0.11.0-preview.2)
+[下载通用 DMG](https://github.com/Geeprox/Dockit/releases/download/v0.11.0-preview.3/Dockit-0.11.0-universal.dmg) · [下载独立网页演示](https://github.com/Geeprox/Dockit/releases/download/v0.11.0-preview.3/Dockit-0.11.html) · [安装和连接说明](docs/INSTALL.md) · [发布页和校验文件](https://github.com/Geeprox/Dockit/releases/tag/v0.11.0-preview.3)
 
 适用于 macOS 14 及以上的 Apple Silicon 和 Intel Mac。将 Dockit 拖进「应用程序」，从那里启动。使用临时签名，未经 Apple 公证。系统拦截时先核实来源，再在「系统设置 → 隐私与安全性」中仅对此应用选择「仍要打开」。
 

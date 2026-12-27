@@ -16,31 +16,20 @@ const modeNotice=$('#modeNotice');
 let undoMode=null,autoAfter=0;
 function dismissModeNotice(){
  clearTimeout(undoMode?.timer);
- undoMode=null;modeNotice.hidden=true;
- reportRects()
+ undoMode=null;modeNotice.replaceChildren();placeQuick()
 }
-function placeModeNotice(){
- if(!undoMode)return;
- modeNotice.hidden=!!(state.open||state.fly||state.review||!night.hidden||!horizon.hidden);
- if(modeNotice.hidden)return;
- const left=clamped(tileCenter('mode')-32*zoom,10,innerWidth-modeNotice.offsetWidth-10);
- const other=(peek.hidden?recall:peek).getBoundingClientRect();
- const overlap=(!peek.hidden||!recall.hidden)&&left+modeNotice.offsetWidth+12>other.left&&left<other.right+12;
- modeNotice.style.left=left+'px';
- modeNotice.style.bottom=innerHeight-(overlap?other.top:dock.getBoundingClientRect().top)+13+'px'
-}
-function changeMode(v,automatic=false){
+function changeMode(v,automatic=false,silent=false){
  if(!modes[v])return;
  state.afterFocus='';
  dismissModeNotice();closePanel();
  state.deferredMode=null;
  const from=prefs.mode;
  prefs.mode=v;apply(true);
- if(!automatic){toast('已切换到'+modes[v][0]+'模式');return}
+ if(!automatic){if(!silent)toast('已切换到'+modes[v][0]+'模式');return}
  autoAfter=Date.now()+120000;
  undoMode={from,timer:setTimeout(dismissModeNotice,12000)};
- modeNotice.innerHTML=`<i class="theme-${v}">${icon(modes[v][1],16)}</i><span>已切到${modes[v][0]}模式</span>${act('undoMode','撤销','','undo-mode')}`;
- placeModeNotice();reportRects()
+ modeNotice.innerHTML=undoAction('undoMode','',modes[v][1],modes[v][0],'撤销模式切换');
+ placeQuick()
 }
 function suggestMode(mode){
  state.suggestion=mode;
@@ -93,7 +82,7 @@ function finishFocus(){state.focusUntil=0;changeMode(state.beforeTimer||'all')}
 function refreshInbox(force=false){
  updateSlot(force);
  refreshItem('inbox');refreshItem('codex');
- layout();syncPeek();if(state.review)drawInbox();
+ layout();syncPeek(force);if(state.review)drawInbox();
 }
 function revealForDemo(id){
  if(id==='palette')changeMode('design');
@@ -152,8 +141,7 @@ function onAction(action,arg,node){
  case 'undoMode':
    if(undoMode){
      autoAfter=Date.now()+120000;
-     changeMode(undoMode.from);
-     toast('已恢复'+modes[prefs.mode][0]+'布局，2 分钟内不自动切换')
+     changeMode(undoMode.from,false,true)
    }
    break;
  case 'compact':
@@ -181,8 +169,10 @@ function onAction(action,arg,node){
   if(native&&returnToken&&returnToken===arg&&!desk.ticket)post('pinReturn',{token:arg});
   break;
  case 'returnApp':
+  if(!returnName||arg!==returnToken)break;
   if(native)post('returnApp',{token:arg});
-  else{closePanel();toast('演示 · 已回到 '+(state.handoff?.origin||'IntelliJ IDEA'))}
+  else if(rehearsal)sampleResult('已回到 '+returnName);
+  else{closePanel();toast('演示 · 已回到 '+returnName)}
   clearReturn();break;
  case 'welcome':closePanel();welcome();break;
  case 'build':
@@ -240,7 +230,7 @@ function onAction(action,arg,node){
  case 'demoReset':
    if(state.review)foldReview(true);
    closePanel();mutedPeek='';state.dismissed.clear();state.queue=demoQueue();state.snooze=[];state.codex=demoCodex();
-   prefs.peek=true;refreshInbox(true);syncPeek(true);break;
+   prefs.peek=true;refreshInbox(true);break;
  case 'complete':{
    if(!state.codex.tasks.length)state.codex=demoCodex();
    const t=state.codex.tasks.shift();(state.codex.completed??=[]).unshift(t);syncWork();
@@ -267,13 +257,12 @@ function onAction(action,arg,node){
     toast('这条提醒已更新。');refreshInbox();break
    }
    const plan=action==='snooze'?laterPlan(t,!!node?.closest('#peek')):null;
-   if(action==='snooze'&&(!plan||(node&&node.textContent!==plan.label))){
+   if(action==='snooze'&&(!plan||(node&&(node.dataset.plan||node.textContent)!==plan.label))){
      refreshInbox();break
    }
    if(action==='take'&&native){beginTake(t);break}
    state.queue=state.queue.filter(item=>item.id!==arg);
    if(action==='snooze'){
-    if(!state.review)tuckReminder();
     state.snooze.push({t,until:plan.until,focus:!!plan.focus});mutedPeek='';
    }else{
     state.dismissed.add(keyOf(t));
@@ -281,6 +270,7 @@ function onAction(action,arg,node){
     foldReview(true);
     state.handoff={...t,origin:rehearsal&&rhythm.front==='codex'?'Codex':'IntelliJ IDEA'};
     sampleResult('已定位到 '+(t.target||t.label));
+    if(rehearsal&&t.app==='chrome')offerReturn(state.handoff.origin,'',rhythm.front);
     if(t.app==='codex')showCompletion()
    }
    refreshInbox(true);

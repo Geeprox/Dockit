@@ -106,12 +106,12 @@ jobs:
           unzip -tq Dockit-0.11.0-universal.zip
           unzip -tq Dockit-IntelliJ.zip
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Dockit 0.11 · macOS Preview 2" \
+            --title "Dockit 0.11 · macOS Preview 3" \
             --notes "macOS 14+ · Apple Silicon / Intel
 
           下载 DMG，将 Dockit 拖进「应用程序」。预览版使用临时签名，未经 Apple 公证。确认下载来源后，可在系统设置的「隐私与安全性」里对这个应用选择「仍要打开」。
 
-          直接看 Dock。连续增长的应用会显示十分钟内存变化，点曲线打开活动监视器。趋势只提示增长，不诊断泄漏。启用本机 Codex 后，点运行、待答或完成数字直达会话。电池续航偏短时自动出现，接上电源后收起。macOS 26 使用原生 Liquid Glass 外框。此修订增强了浅色背景上运行标记的对比度。
+          直接看 Dock。连续增长的应用会显示十分钟内存变化，点曲线打开活动监视器。趋势只提示增长，不诊断泄漏。启用本机 Codex 后，点运行、待答或完成数字直达会话。电池续航偏短时自动出现，接上电源后收起。macOS 26 使用原生 Liquid Glass 外框。接手后的返回键、暂缓和模式切换的撤销键都收进 Dock 同一行。
 
           这三项都能离线运行。可在「智能接手」的「更多设置」另外开启电量预判，允许 Decisions 使用电量、预计分钟、放电功率及工作模式与节奏。紧急提醒保留本地判断。
 

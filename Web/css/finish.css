@@ -104,43 +104,13 @@ body[data-finish=peach]{--frost:rgba(69,51,50,.62);--pane:rgba(47,34,33,.89);--a
 }
 
 /* Give text and press targets a stable, higher contrast plane. */
-#peek,#recall,#panel:not([data-name=folder]),#fly,#review,#tip,#tip.glance,#toast,#modeNotice{
+#panel:not([data-name=folder]),#fly,#review,#tip,#tip.glance,#toast{
  background:linear-gradient(155deg,#ffffff0e,transparent 55%),var(--pane);
  border:1px solid var(--edge);border-top-color:#ffffff47;
  box-shadow:inset 0 1px 0 #ffffff09,var(--float-shadow);
  -webkit-backdrop-filter:blur(32px) saturate(.62);backdrop-filter:blur(32px) saturate(.62)
 }
-#peek{border-radius:20px}
-#peek:hover{translate:none}
-#peek:after,#panel.anchored:after{display:none}
-#peek .peek-open{width:min(270px,calc(100vw - 24px));padding:10px 12px 10px 13px;gap:11px}
-#peek .small-icon{width:32px;height:32px;filter:saturate(.68)}
-#peek .summary{gap:2px}
-#peek strong{font-weight:550;font-size:14px;letter-spacing:.03px}
-#peek small{font-size:11.5px;color:#d6dee7}
-#peek em{color:var(--warm);font-weight:500;letter-spacing:.1px}
-#peek .expand{background:none;width:19px;margin-left:0;opacity:.58;transition:translate .2s}
-#peek:hover .expand{translate:2px 0;background:none}
-#peek .peek-options>div{padding-right:0}
-#peek.to-left .peek-options>div{padding-left:0;padding-right:0}
-#peek .peek-options button{border-radius:14px;background:#ffffff15;font-weight:520;font-size:12px;padding:8px 11px;min-height:32px}
-#peek .peek-options .now{background:#e9eff4;color:#1f242d;box-shadow:none;margin:0}
-#peek .peek-options button:hover{background:#ffffff30}
-#peek .peek-options .now:hover{background:white}
-#recall{display:flex;align-items:center;gap:8px;position:fixed;z-index:5;border-radius:19px;padding:6px 7px 6px 15px;font-size:13px;font-variant-numeric:tabular-nums}
-#recall .undo-defer{background:#fff2;color:white;border-radius:14px;padding:6px 11px;font-weight:540;margin-left:5px}
-#recall .undo-defer:hover{background:#fff4}
-.glancing #recall{opacity:0;pointer-events:none}
-@media(min-width:720px) and (hover:hover){
- #peek .peek-options{transition:grid-template-columns .29s cubic-bezier(.2,.75,.32,1),opacity .16s}
- #peek:is(:hover,:focus-within) .peek-options{grid-template-columns:1fr;transition-delay:.08s}
- #peek:not(.to-left) .peek-options .now{margin-right:11px}
- #peek.to-left .peek-options button:first-child{margin-left:11px}
- #peek .peek-options button{max-width:132px;overflow:hidden;text-overflow:ellipsis}
-}
-@media(max-width:719px),(hover:none){
- #peek .peek-options>div{padding:1px 12px 11px}
-}
+#panel.anchored:after{display:none}
 #review .btn.primary,#panel .btn.primary{background:#e8eff5;color:#171e26;box-shadow:inset 0 1px .5px #ffffff8c;font-weight:560}
 #review .btn.primary:hover,#panel .btn.primary:hover{background:white}
 #review .why{color:#ccd9e4}
@@ -178,7 +148,6 @@ body.calm *{scroll-behavior:auto}
 .workload .working{display:block;width:6px;height:6px;margin:0 4px 0 1px;border-radius:50%;background:#b1dfed;box-shadow:0 0 0 2px #c1edf21a}
 .id-codex:hover .working{animation:working 1.2s ease-in-out infinite alternate}
 @keyframes working{from{box-shadow:0 0 0 1px #c1edf22b}to{box-shadow:0 0 0 4px #c1edf209}}
-.tucking{pointer-events:none;position:fixed;display:flex;align-items:center;padding:10px 12px 10px 13px;gap:11px;background:#242933ef;border:1px solid #ffffff3b;border-radius:22px;z-index:8;white-space:nowrap;overflow:hidden;font-weight:560}
 #panel .chart .trace{color:#acd6e5}
 #panel .orange{color:var(--warm)}
 #panel button.proc:disabled{opacity:1}
@@ -211,11 +180,3 @@ body.calm *{scroll-behavior:auto}
  #review h3{font-size:15px}
  #review .actions button{font-size:12px}
 }
-
-.tucking .small-icon{height:32px;width:32px;filter:saturate(.68)}
-.tucking .summary{min-width:0;display:grid;gap:2px;flex:1}
-.tucking .summary>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tucking small{font-size:11.5px;font-weight:400;color:#d6dee7}
-.tucking em{font-style:normal;color:var(--warm);margin-left:9px;font-weight:500}
-.tucking strong{font-weight:550;font-size:14px}
-.tucking .expand{display:grid;place-items:center;width:19px;margin-left:6px;opacity:.58}

@@ -549,7 +549,8 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             returnUntil = Date().addingTimeInterval(15)
             let token = UUID()
             returnID = token
-            surface.send("returnApp",["name":name,"token":token.uuidString])
+            let previous = apps.live.first { $0.value.processIdentifier == source.processIdentifier }?.key
+            surface.send("returnApp",["name":name,"token":token.uuidString,"app":previous ?? ""])
             DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
                 guard let self, self.returnSource != nil, self.returnID == token else { return }
                 self.clearReturn()

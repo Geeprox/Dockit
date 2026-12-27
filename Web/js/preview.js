@@ -17,7 +17,7 @@ function stopStory(){
 }
 function closeStory(redraw=true){
  if(!rehearsal)return;
- stopStory();
+ stopStory();clearReturn();
  $('#story')?.remove();
  const before=rehearsal;
  rehearsal=null;arrivals.clear();

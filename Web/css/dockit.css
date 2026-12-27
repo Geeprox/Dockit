@@ -1,19 +1,6 @@
 /* Dockit's fixed place inside the Dock. */
 #stage{z-index:3}
 .priority{display:grid;place-items:center;position:absolute;right:-3px;top:-3px;background:linear-gradient(140deg,#fff9dc,#ffd48c);color:#713600;border-radius:50%;height:21px;min-width:21px;box-shadow:inset 0 1px 1px #fffc,0 2px 5px #05173a60;font-size:13px;font-weight:650}
-#peek{position:fixed;z-index:2;display:flex;gap:11px;align-items:center;max-width:calc(100% - 20px);padding:11px 13px;border-radius:23px;overflow:hidden;text-align:left;color:#fff;
- background:linear-gradient(116deg,#9ddaff35,transparent 73%),#111d36ab;box-shadow:inset 0 1px 1px #fff5,inset 0 0 1px 1px #e3f1ff55,inset 0 -8px 19px #5788ed20,0 4px 12px #0411362a,0 14px 34px #06133440;
- -webkit-backdrop-filter:blur(35px) saturate(168%);backdrop-filter:blur(35px) saturate(168%);transform-origin:var(--pin) bottom;transition:translate .25s}
-#peek:after{content:"";position:absolute;bottom:-1px;left:var(--pin);height:2px;width:84px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,#95edff,transparent);box-shadow:0 -2px 16px #66d3ff}
-#peek:hover{translate:0 -3px}
-#peek .small-icon{height:36px;width:36px;filter:drop-shadow(0 2px 3px #02042846)}
-#peek .summary{min-width:0;display:grid;gap:2px;flex:1}
-#peek small,#peek strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(226px,100%);text-align:left}
-#peek small{color:#e4ebff;font-size:12px}
-#peek em{font-style:normal;color:#ffdfab;margin-left:9px}
-#peek strong{font-size:15px;font-weight:580}
-#peek .expand{width:29px;height:29px;display:grid;place-items:center;border-radius:50%;background:#ffffff20;margin-left:6px}
-#peek:hover .expand{background:#ffffff38}
 #swell{position:fixed;inset:0;z-index:2;isolation:isolate;--opacity:0;display:flex;justify-content:center;align-items:start}
 #swell canvas,#swell .veil{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
 #swell .veil{background:linear-gradient(180deg,#0c123457,#1e235c35 46%,#091e47a1);-webkit-backdrop-filter:blur(11px) saturate(122%);backdrop-filter:blur(11px) saturate(122%);opacity:var(--opacity)}
@@ -70,7 +57,6 @@
  #review .actions{gap:8px}
  #review .btn{font-size:13px}
  #review .review-foot{font-size:11px}
- #peek{max-width:calc(100vw - 20px)}
 }
 @media(max-height:620px){
  #review{padding:12px 15px;border-radius:24px}
@@ -111,7 +97,6 @@
 .focus-badge{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font-weight:650;font-size:13px;letter-spacing:.4px;background:#193883f5;border:1px solid #c4eeff99;padding:1px 7px;box-shadow:0 1px 3px #1234;border-radius:10px;font-variant-numeric:tabular-nums}
 
 
-#peek{width:max-content}
 #bar{white-space:nowrap}
 @media(min-width:720px) and (max-width:914px){
  #bar{padding-inline:7px}

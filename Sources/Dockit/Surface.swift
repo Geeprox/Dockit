@@ -215,6 +215,13 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                   !dock.querySelector('.growth-line path') || !dock.querySelector('.reserve-meter') ||
                   !cells.every(b=>b && b.height>0 && Math.abs(b.height-cells[0].height)<0.5 &&
                     Math.abs(b.top-cells[0].top)<0.5) || !panel.hidden || !peek.hidden) return false
+              offerReturn('IntelliJ IDEA','fixture','idea')
+              const back = dock.querySelector('#returnPoint [data-action=returnApp]')
+              const rect = back?.getBoundingClientRect(), row = chromeBox()
+              if (!rect || !back.querySelector('.small-icon') || !panel.hidden || !fly.hidden ||
+                  Math.abs(row.top-rect.top) > .5 || Math.abs(row.height-rect.height) > .5) return false
+              clearReturn()
+              if (!quickActions.hidden || !tip.hidden) return false
               return ['aiTabs','aiApps','aiPower'].every(key=>cardHTML('ai').includes(key))
             } finally {
               chrome.modes = modes; state.queue = savedQueue; state.codex = usage
@@ -230,7 +237,7 @@ final class Surface: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
                 exit(1)
             }
             NSLog("Dockit WebKit bridge, aligned toolbar and nine optional cards verified, including quiet input, pause and fixed-width handoff")
-            NSLog("Verified inline growth, Codex counters and power together. System glass = %@", self.usesSystemGlass ? "yes" : "no")
+            NSLog("Verified inline growth, Codex counters, power and return action together. System glass = %@", self.usesSystemGlass ? "yes" : "no")
             NSApp.terminate(nil)
         }
     }

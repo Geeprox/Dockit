@@ -62,14 +62,14 @@ body.native #dock .app-icon img.system-art{width:122%;height:122%;margin:-11%}
 #swell.starting{pointer-events:none}
 #swell #review{position:fixed;transform-origin:center bottom;padding:16px 18px;border-radius:26px;width:min(400px,calc(100vw - 24px))}
 .reviewing #bar{opacity:1}
-body:not([data-finish=graphite]) :is(#review,#panel:not([data-name=folder]),#peek,#toast,#tip,#tip.glance,#fly,#recall,#modeNotice){
+body:not([data-finish=graphite]) :is(#review,#panel:not([data-name=folder]),#toast,#tip,#tip.glance,#fly){
  background:var(--pane);color:#14213a;border:1px solid var(--edge);box-shadow:0 1px 2px #23345b2b,0 12px 40px -8px #10214952,inset 0 1px 1px white;
  -webkit-backdrop-filter:blur(26px) saturate(1.28);backdrop-filter:blur(26px) saturate(1.28)}
-body:not([data-finish=graphite]) :is(#review,#panel,#fly,#tip,#peek,#recall,#modeNotice) :is(.line,.btn,.task,.round,.proc,.mini-task,.glance-title,.mode-label,.why,.end,.note,.message,.reason,details summary,.finish,.mode-option,.dial-row,.hour-slot,.static,b,small,em,.sub,.two-lines,.secondary,.actions,.origin span,.origin small,.task-title,.online,.focus-line,.stack,.review-foot,.switch,.more,.deferred-row,.caught-up p,.quota strong,.two-lines small,.rain-chance,.sky-caption,.progress,nav button){color:#223653}
-body:not([data-finish=graphite]) :is(#panel,#review,#peek,#fly) :is(.btn,.mode-option,.task,.finish,.round,.peek-options button){background-color:#264f820f}
-body:not([data-finish=graphite]) :is(#panel,#review,#peek,#fly) :is(.btn.primary,.peek-options .now,button.line:hover,button.task:hover,.btn:hover){color:white;background:#0677ed}
-body:not([data-finish=graphite]) :is(#panel,#review,#peek,#fly) button.line:hover *{color:white}
-body:not([data-finish=graphite]) :is(#panel,#review,#peek,#fly) :is(.switch.on,.btn.primary:hover){background:#0778ef}
+body:not([data-finish=graphite]) :is(#review,#panel,#fly,#tip) :is(.line,.btn,.task,.round,.proc,.mini-task,.glance-title,.mode-label,.why,.end,.note,.message,.reason,details summary,.finish,.mode-option,.dial-row,.hour-slot,.static,b,small,em,.sub,.two-lines,.secondary,.actions,.origin span,.origin small,.task-title,.online,.focus-line,.stack,.review-foot,.switch,.more,.deferred-row,.caught-up p,.quota strong,.two-lines small,.rain-chance,.sky-caption,.progress,nav button){color:#223653}
+body:not([data-finish=graphite]) :is(#panel,#review,#fly) :is(.btn,.mode-option,.task,.finish,.round){background-color:#264f820f}
+body:not([data-finish=graphite]) :is(#panel,#review,#fly) :is(.btn.primary,button.line:hover,button.task:hover,.btn:hover){color:white;background:#0677ed}
+body:not([data-finish=graphite]) :is(#panel,#review,#fly) button.line:hover *{color:white}
+body:not([data-finish=graphite]) :is(#panel,#review,#fly) :is(.switch.on,.btn.primary:hover){background:#0778ef}
 body:not([data-finish=graphite]) #review :is(nav,article,.caught-up,.message,.deferred,.deferred-row){background:#587bb011}
 body:not([data-finish=graphite]) #review nav button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #1246}
 body:not([data-finish=graphite]) #review .origin h3{color:#14213a}
@@ -87,9 +87,6 @@ body:not([data-finish=graphite]) .switch:not(.on){background:#a6b4c8}
 }
 @media(max-width:470px){#bar #time{display:none}}
 
-#returnPoint{position:fixed;z-index:5}
-.rewind{max-width:calc(100vw - 20px);border:1px solid #fffd;border-radius:22px;padding:8px 13px 8px 10px;display:flex;gap:4px;align-items:center;font-size:13px;color:#123563;font-weight:550;background:#f5f8ffef;box-shadow:var(--float-shadow)}
-body.glancing #returnPoint{visibility:hidden}
 #swell.starting canvas{opacity:.56}
 #swell.starting .veil{display:none}
 body:not([data-finish=graphite]) #review article .message{background:none}

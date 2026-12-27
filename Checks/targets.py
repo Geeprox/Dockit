@@ -160,6 +160,62 @@ def run(page):
     print('PASS completed loading and expired focus timer preserve the current interaction')
 
 
+def quick_actions(page):
+    """Routine handoff, return and undo commands stay in the same 72 pt row."""
+    find=page.locator
+    js=page.evaluate
+    def send(k,v):
+        js('([k,v])=>dockitReceive(k,v)',[k,v])
+
+    def visible(id_):
+        button=find('#dock #quickActions #'+id_+' button:first-child')
+        expect(button).to_be_visible()
+        assert js("""id=>{
+          const action=document.getElementById(id),r=action.getBoundingClientRect(),
+            b=dock.querySelector('.item').getBoundingClientRect();
+          return Math.abs(r.y-b.y)<.5&&Math.abs(r.height-b.height)<.5&&
+            quickActions.querySelectorAll(':scope > :not([hidden])').length===1&&
+            !quickActions.querySelector('[title]')&&panel.hidden&&fly.hidden&&tip.hidden&&
+            !state.review&&document.querySelector('#toast').hidden
+        }""",id_),id_
+        return button
+
+    page.mouse.move(5,5)
+    send('ready',dict(prefs=dict(codex=True,motion=False),hasKey=True))
+    send('apps',dict(art={},apps=[],installed=['finder','chrome','idea','codex'],running=['chrome','idea']))
+    event=dict(id='remote',app='run.other',priority=2,lane='now',kind='app.needsInput',
+               title='Do not render this title',label='Terminal',actionable=True)
+    send('analysis',dict(mode='all',queue=[event]))
+    visible('peek')
+    assert 'Do not render' not in find('#peek').inner_text()
+    find('#peek [data-action=snooze]').click()
+    visible('recall').click()
+    visible('peek')
+    assert js('!state.snooze.length&&firstNow().id==="remote"')
+    page.mouse.move(5,5)
+    send('analysis',dict(mode='all',queue=[]))
+    assert js('quickActions.hidden')
+    for split in [True,False]:
+        js('split=>{prefs.segmented=split;renderDock()}',split)
+        send('returnApp',dict(name='IntelliJ IDEA',app='idea',token='source-1'))
+        button=visible('returnPoint')
+        expect(button).to_have_attribute('aria-label','回到 IntelliJ IDEA')
+        expect(button.locator('.small-icon')).to_have_count(1)
+        button.hover()
+        before=js("outputs.filter(m=>m.action==='returnApp').length")
+        page.mouse.down()
+        send('returnApp',dict(name='Google Chrome',app='chrome',token='source-2'))
+        page.mouse.up()
+        assert js("outputs.filter(m=>m.action==='returnApp').length")==before
+        visible('returnPoint').click()
+        assert js("quickActions.hidden&&outputs.filter(m=>m.action==='returnApp').at(-1).token==='source-2'")
+        page.mouse.move(5,5)
+    js("changeMode('dev',true)")
+    visible('modeNotice').click()
+    assert js("prefs.mode==='all'&&quickActions.hidden&&document.querySelector('#toast').hidden")
+    print('PASS app-less reminders, snooze and undo, original return icon, stale target and automatic mode undo all inside the Dock')
+
+
 if __name__=='__main__':
     with serve() as url,sync_playwright() as playwright:
         browser=launch_browser(playwright)
@@ -167,6 +223,8 @@ if __name__=='__main__':
             page=new_page(browser,url,True)
             page.set_viewport_size(dict(width=1440,height=640))
             run(page)
+            page.close()
+            quick_actions(new_page(browser,url,True))
         finally:
             browser.close()
             if errors:

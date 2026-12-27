@@ -1,5 +1,6 @@
 'use strict';
 const glyphs = {
+  back:'M9 5 3.5 10.5 9 16M4 10.5h10.25A6.25 6.25 0 0 1 20.5 16.75V19',
   open:'M6 18 18 6M6 6h12v12', arrow:'M4 12h16m-6-6 6 6-6 6',
   left:'m15 5-7 7 7 7', right:'m9 5 7 7-7 7',down:'m6 9 6 6 6-6',
   x:'m6 6 12 12M18 6 6 18', check:'m4 12 5 5L20 6', plus:'M5 12h14M12 5v14',

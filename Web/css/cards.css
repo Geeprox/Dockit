@@ -109,10 +109,6 @@
 .db-chime.hosted.listening .db-icon{translate:-6px 0}
 .db-chime.hosted .db-num{bottom:8px;right:6px;min-width:22px;border-radius:13px;background:linear-gradient(135deg,#fff9df,#ffda88);color:#8c4701;text-align:center;line-height:22px;font-size:13px;letter-spacing:0;box-shadow:0 1px 2px #82401535,inset 0 .7px 0 #fff}
 .db-chime.hosted.listening .db-led{right:12px}
-#returnPoint{display:flex;align-items:center;gap:4px}
-#returnPoint .db-ctl{background:#f7fafff0;color:#1457a0;height:34px;width:34px;box-shadow:var(--float-shadow)}
-#returnPoint .db-ctl:hover{background:#fff}
-#returnPoint .rewind{max-width:calc(100vw - 60px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.calm .db-papers{transition:none}
 
 .db-stub{position:relative}

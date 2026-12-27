@@ -24,45 +24,22 @@ function laterPlan(t,quick=false,now=Date.now()){
  }
  return {until:now+300000,label:'5 分钟后提醒'}
 }
-function deferButton(t,quick=false){
- const plan=laterPlan(t,quick);
- return plan?act('snooze',plan.label,t.id,quick?'lazy':'btn'):''
+function deferButton(t){
+ const plan=laterPlan(t);
+ return plan?act('snooze',plan.label,t.id,'btn'):''
 }
 function hideRecall(){
  clearTimeout(recallTimer);
- if(!recall.hidden){recall.hidden=true;recall.replaceChildren();reportRects()}
-}
-// Collapse the visible ticket into its real anchor. The outgoing layer never participates
-// in layout, hit testing or accessibility and is discarded on interruption.
-function tuckReminder(){
- if(reduce()||peek.hidden||document.hidden)return;
- const a=peek.querySelector('.peek-open'),b=nodeFor('inbox')?.getBoundingClientRect();
- if(!a||!b)return;
- const r=a.getBoundingClientRect(),piece=document.createElement('div');
- piece.className='tucking';piece.inert=true;piece.setAttribute('aria-hidden','true');
- piece.append(...a.children);
- Object.assign(piece.style,{top:r.top+'px',left:r.left+'px',width:r.width+'px',height:r.height+'px'});
- document.body.append(piece);
- const x=b.left+b.width/2-r.left-r.width/2,y=b.top+b.height/2-r.top-r.height/2;
- const move=piece.animate([{opacity:1,transform:'none'},
-   {opacity:.95,transform:`translate(${x*.48}px,${y*.36}px) scale(.58,.71)`,offset:.5},
-   {opacity:0,transform:`translate(${x}px,${y}px) scale(.1,.32)`}
- ],{duration:295,fill:'forwards',easing:'cubic-bezier(.26,.19,.3,1)'});
- move.onfinish=move.oncancel=()=>piece.remove()
+ if(recall.firstElementChild){recall.replaceChildren();placeQuick()}
 }
 function showRecall(t,until){
  if(firstNow()||state.open||state.review)return;
- recall.innerHTML=`${icon('check',15)}<span>已暂缓</span>${act('wake','撤销',t.id,'undo-defer')}`;
+ recall.innerHTML=undoAction('wake',t.id,'clock',clockLabel(until),'撤销暂缓');
  recall.setAttribute('aria-label',clockLabel(until)+' 再提醒');
- recall.hidden=false;
- placePeek();reportRects();
- if(!reduce()){
-   recall.animate([{opacity:0,translate:'0 6px'},{opacity:1,translate:'0 0'}],{duration:230,delay:150,fill:'backwards',easing:'cubic-bezier(.18,.78,.24,1)'});
-   nodeFor('inbox')?.querySelector('.dockit-mark')?.animate([{opacity:.3},{opacity:1}],{duration:310,delay:110,fill:'backwards',easing:'ease-out'})
- }
+ placeQuick();
  clearTimeout(recallTimer);
  recallTimer=setTimeout(function expire(){
-   if(recall.matches(':hover,:focus-within')){recallTimer=setTimeout(expire,1000);return}
+   if(interacting(recall)){recallTimer=setTimeout(expire,1000);return}
    hideRecall()
  },6500)
 }
@@ -73,87 +50,87 @@ function lens(){
  const lines=Array.from({length:7},(_,i)=>`<path style="--i:${i}" opacity="${1-.09*i}" d="M${10+i*.9} ${30+i*2.65} C${25+i*1.7} ${37+i*2.7} ${26+i*1.6} ${9+i*3.1} ${54-i*.8} ${23+i*3}"/>`).join('');
  return `<span class="dockit-mark" aria-hidden="true">${wake?icon('clock',21)+'<b>'+clockLabel(wake)+'</b>':`<svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8">${lines}</svg>`}</span>${n?`<span class="priority">${n}</span>`:''}`
 }
-function peekCopy(t){
- const label=[t.label,t.title,t.short].filter(Boolean).join('，');
- return `<button class="peek-open" data-action="inbox" aria-label="${esc(label)}，展开接手提醒">${brandIcon(t.app)}<span class="summary"><small>${esc(t.label)}<em>${esc(t.short||'需要接手')}</em></small><strong>${esc(t.title)}</strong></span><span class="expand">${icon('right',15)}</span></button>
- <div class="peek-options"><div>${deferButton(t,true)}${act('take',esc(t.cta||'去处理'),t.id,'now')}</div></div>`
+// A single temporary action card shares the Dock's height, hit testing
+// and keyboard traversal. Only the highest-priority action is visible.
+const quickActions=$('#quickActions');
+function quickButton(action,arg,label,content,cls=''){
+ return `<button class="${cls}" aria-label="${esc(label)}" data-action="${action}" data-arg="${esc(arg)}">${content}</button>`
 }
-function updatePeek(t){
- if(displayed!==keyOf(t)||interacting(peek))return;
- const group=peek.querySelector('.peek-options>div');
- if(!group)return;
- const button=group.querySelector('.lazy'),plan=laterPlan(t,true);
- if(!plan)button?.remove();
- else if(!button)group.insertAdjacentHTML('afterbegin',deferButton(t,true));
- else if(button.textContent!==plan.label)button.textContent=plan.label;
- const stamp=peek.querySelector('em');
- if(stamp.textContent!==(t.short||'需要接手'))stamp.textContent=t.short||'需要接手';
- const buttonLabel=[t.label,t.title,t.short,'展开接手提醒'].filter(Boolean).join('，');
- const open=peek.querySelector('.peek-open');
- if(open.getAttribute('aria-label')!==buttonLabel)open.setAttribute('aria-label',buttonLabel)
+function undoAction(action,arg,glyph,label,description){
+ return quickButton(action,arg,label+'，'+description,icon(glyph,23)+
+    `<span><b>${esc(label)}</b><small>${icon('back',13)}撤销</small></span>`,'undo-quick')
+}
+function peekCopy(t){
+ const source=t.label||names(t.app);
+ const label=[source,t.title,t.short,t.cta||'去处理'].filter(Boolean).join('，');
+ const mark=plugins.has(t.app)||state.art[t.app]?brandIcon(t.app):icon('bell',23);
+ return quickButton('take',t.id,label,`<span class="cue-mark">${mark}${icon('open',12)}</span><b class="cue-label">${esc(source)}</b>`,'cue-go')+
+   quickButton('snooze',t.id,'稍后提醒',icon('clock',19)+'<small></small>','cue-later')
+}
+function updatePeek(t,initial=false){
+ if(displayed!==keyOf(t)||(!initial&&interacting(peek)))return;
+ const b=peek.querySelector('.cue-later'),plan=laterPlan(t,true);
+ if(!b)return;
+ b.hidden=!plan;
+ if(plan){
+   b.dataset.plan=plan.label;
+   b.setAttribute('aria-label',plan.label);
+   b.querySelector('small').textContent=plan.label==='5 分钟后提醒'?'5 分钟':clockLabel(plan.until)
+ }
+ peek.querySelector('.cue-go').setAttribute('aria-label',[t.label,t.title,t.short,t.cta||'去处理'].filter(Boolean).join('，'))
 }
 function anchor(){
  return {x:tileCenter(inlineItem?.app||firstNow()?.app||'inbox'),y:dock.getBoundingClientRect().top+6*zoom};
 }
-function placePeek(){
- placeReturn();
- if(interacting(peek))return;
- const {x,y}=anchor();
- if(!recall.hidden){
-    recall.style.left=clamped(x-recall.offsetWidth/2,10,innerWidth-recall.offsetWidth-10)+'px';
-    recall.style.bottom=(innerHeight-y+19*zoom)+'px'
+function placeQuick(){
+ const blocked=state.open||state.fly||state.review||!night.hidden||!horizon.hidden;
+ const next=blocked?null:!peek.hidden?peek:returnName?returnPoint:recall.firstElementChild?recall:undoMode?modeNotice:null;
+ const compact=!!next&&next===returnPoint&&next.childElementCount===1;
+ const resize=quickActions.hidden!==!next||(!quickActions.hidden&&quickActions.classList.contains('single')!==compact);
+ const before=resize&&quickActions.isConnected&&!reduce()?measureTiles():null;
+ for(const child of [returnPoint,recall,modeNotice])child.hidden=child!==next;
+ quickActions.classList.toggle('single',compact);
+ quickActions.hidden=!next;
+ if(resize&&dock.contains(quickActions)){
+   layout();
+   if(before)travelTiles(before)
  }
- const core=(peek.firstElementChild?.offsetWidth||peek.offsetWidth)+2;
- const toLeft=innerWidth-core/2-x<240&&!narrow()&&!matchMedia('(hover:none)').matches;
- const base=clamped(x-core/2,10,innerWidth-core-10);
- const left=clamped(base-(toLeft?peek.offsetWidth-core:0),10,innerWidth-peek.offsetWidth-10);
- peek.classList.toggle('to-left',toLeft);
- peek.style.left=left+'px';
- peek.style.bottom=(innerHeight-y+19*zoom)+'px';
- peek.style.setProperty('--pin',clamped(x-left,24,peek.offsetWidth-24)+'px');
- placeModeNotice();
+ if(next&&quickActions.dataset.active!==next.id&&!reduce()){
+   next.animate([{opacity:0,clipPath:'inset(0 48% round 18px)'},{opacity:1,clipPath:'inset(0 round 18px)'}],
+      {duration:260,easing:'cubic-bezier(.2,.78,.23,1)'})
+ }
+ quickActions.dataset.active=next?.id||''
 }
 function syncPeek(force=false){
- placeReturn();
  const item=firstNow();
  const key=item?keyOf(item):'';
+ if(!force&&!state.review&&!state.open&&!state.fly&&interacting(dock)&&item&&peek.hidden&&!inlineItem){
+  held.peek=true;placeQuick();return
+ }
  if(!force&&!state.review&&!state.open&&!state.fly&&interacting(peek)){
   held.peek=true;
   const valid=state.queue.some(t=>t.lane==='now'&&keyOf(t)===displayed);
   for(const b of peek.querySelectorAll('button'))b.disabled=!valid;
   if(!valid){
-   const label=peek.querySelector('.summary');
+   const label=peek.querySelector('.cue-label');
    if(label){label.style.width=label.offsetWidth+'px';label.textContent='来源已变化'}
    displayed=''
   }
   return
  }
- for(const b of peek.querySelectorAll('.peek-options button'))b.disabled=false;
- if(key||state.review||state.open)for(const piece of $$('.tucking'))piece.remove();
+ for(const b of peek.querySelectorAll('button'))b.disabled=false;
  if(!key){mutedPeek='';displayed='';peek.replaceChildren()}
  const blocked=!night.hidden||!horizon.hidden||!item||!prefs.peek||state.open||state.fly||state.review||inlineItem||inlineSource(items.map(t=>plugins.get(t.id)).filter(Boolean))||(!force&&key===mutedPeek);
  peek.hidden=blocked;
- if(!state.snooze.some(s=>recall.querySelector('button')?.dataset.arg===s.t.id)||item||state.open||state.review||state.fly||!horizon.hidden||!night.hidden||!state.snooze.length)hideRecall();
+ if(!state.snooze.some(s=>recall.querySelector('button')?.dataset.arg===s.t.id)||item)hideRecall();
  document.body.classList.toggle('has-peek',!blocked);
- if(blocked){placeReturn();placeModeNotice();reportRects();return}
+ if(blocked){placeQuick();return}
  acknowledgeCue(item);
  if(displayed===key&&!force)updatePeek(item);
  if(displayed!==key||force){
    displayed=key;
    peek.innerHTML=peekCopy(item);
-   if(!reduce()){
-     peek.getAnimations().forEach(a=>a.cancel());
-     peek.animate([
-       {clipPath:'inset(72% 35% 0 35% round 28px)',opacity:0},
-       {clipPath:'inset(12% 6% 0 6% round 25px)',opacity:.96,offset:.55},
-       {clipPath:'inset(-30% -20% -30% -20% round 23px)',opacity:1}
-     ],{duration:330,easing:'cubic-bezier(.16,.73,.22,1)'});
-     peek.querySelectorAll('.small-icon,.summary,.expand').forEach((el,i)=>el.animate([
-       {transform:'translateY(7px)',opacity:0},
-       {transform:'translateY(-.4px)',opacity:1,offset:.64},
-       {transform:'none',opacity:1}
-     ],{duration:270,delay:35+i*23,fill:'backwards',easing:'cubic-bezier(.16,.72,.23,1)'}))
-   }
+   updatePeek(item,true);
    clearTimeout(peekTimeout);
    if(native)peekTimeout=setTimeout(function expire(){
      if(displayed!==key)return;
@@ -161,11 +138,7 @@ function syncPeek(force=false){
      mutedPeek=key;syncPeek()
    },8500);
  }
- placePeek();reportRects();
-}
-if(typeof ResizeObserver==='function'){
- const monitor=new ResizeObserver(()=>{if(!peek.hidden){placePeek();reportRects()}});
- monitor.observe(peek);
+ placeQuick()
 }
 function updateDeadline(t,now){
  if(!Number.isFinite(t.deadline))return false;
@@ -187,7 +160,7 @@ function wakeReminders(now,id){
  for(const {t} of ready)updateDeadline(t,now);
  state.queue.unshift(...ready.map(s=>s.t));
  mutedPeek='';
- refreshInbox()
+ refreshInbox(id!==undefined)
 }
 function clockLabel(stamp){
  return new Date(stamp).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false})
@@ -396,5 +369,5 @@ function welcome(){
  }
  tick(start)
 }
-window.addEventListener('resize',()=>{placePeek();if(state.review)requestAnimationFrame(reframe)});
+window.addEventListener('resize',()=>{if(state.review)requestAnimationFrame(reframe)});
 new ResizeObserver(()=>{if(state.review)reframe()}).observe(review);

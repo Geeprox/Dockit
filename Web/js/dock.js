@@ -71,6 +71,10 @@ function renderDock(animate=false){
   const buttons=dock.querySelectorAll('.item');
   items=active.map((p,i)=>({id:p.id,group:p.group,el:buttons[i]}));
   pods=Array.from(dock.querySelectorAll('.pod')).map(el=>({shell:el.firstElementChild,items:items.filter(t=>t.el.parentElement===el)}));
+  // Reuse the action buttons across rebuilds. They belong to an existing
+  // glass tray and never create an extra native window or hit region.
+  const appPod=pods.filter(p=>p.items.some(t=>t.group<=1)).at(-1)||pods.at(-1);
+  (appPod?.shell.parentElement||dock).append(quickActions);
   document.body.dataset.finish=prefs.finish;
   document.body.classList.toggle('calm',reduce());
   document.body.classList.toggle('native',native);
@@ -94,7 +98,6 @@ function layout(){
   stage.style.setProperty('--zoom',zoom);
   stage.style.width=dockWidth+'px';
   for(const t of items)t.center=t.el.offsetLeft+(t.el.offsetParent===dock?0:t.el.parentElement.offsetLeft)+t.el.offsetWidth/2;
-  placePeek();
   if(native)reportRects();
 }
 function tileCenter(id){
@@ -138,7 +141,7 @@ function reportRects(live=false){
  releaseTimer=setTimeout(()=>{
    releaseTimer=0;
    const trays=dock.classList.contains('split')?pods.map(p=>p.shell):[dock];
-   const rects=[...trays,...items.map(t=>t.el),panel,fly,peek,recall,modeNotice,returnPoint,...(state.review?[review]:[])].filter(n=>!n.hidden).map(n=>{
+   const rects=[...trays,...items.map(t=>t.el),panel,fly,...(state.review?[review]:[])].filter(n=>!n.hidden).map(n=>{
      const {x,y,width,height}=n.getBoundingClientRect();return [x,y,width,height];
    });
    post('rects',{rects,...shelfGeometry(),trays:trays.length,expanded:!!(state.open||state.fly||state.review),spaces:state.open==='spaces'});

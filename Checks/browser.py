@@ -192,8 +192,12 @@ def simulated(page):
     assert page.evaluate("outputs.filter(m=>m.action==='take').map(m=>m.id)") == ['a']
     page.mouse.move(10, 60)
     send('returnApp', {'name': 'IDE'})
-    find('#returnPoint button').click()
-    assert page.evaluate("outputs.some(m=>m.action==='returnApp')")
+    target=find('#dock #returnPoint button')
+    expect(target).to_be_visible()
+    target.click()
+    assert page.evaluate("outputs.some(m=>m.action==='returnApp') && quickActions.hidden")
+    # The return button now occupies the Dock itself. Leave to allow the next reflow.
+    page.mouse.move(10, 60)
     analyze(dict(chrome, kind='tab.active'), dict(codex, kind='app.completed'))
     assert page.evaluate("state.queue.every(t=>t.lane==='quiet')")
     analyze(dict(chrome, actionable=False))
