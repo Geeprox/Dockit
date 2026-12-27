@@ -4,7 +4,7 @@
 
 Dockit 是一款 macOS 程序坞替代品。应用图标保留原来的顺序和启动动作，数字和曲线就地更新。点任务数字直达对应会话，点内存趋势打开活动监视器。接手后，返回键在 Dock 内短暂出现。
 
-![Chrome 内存增长和 Codex 的三种任务读数。网页使用示例数据](docs/images/toolbar.jpg)
+![IDEA 关联工程、Qoder 和 Codex 余量条。界面使用模拟数据](docs/images/context.jpg)
 
 ## 下载 0.12 预览版
 

@@ -54,8 +54,14 @@ def handoffs(page):
     assert TITLE not in js('JSON.stringify(outputs)')
     page.keyboard.press('Escape')
     release()
-    base=geom()
+    # The empty account only needs the app icon and an inset rail. Starting
+    # a task adds its controls once; subsequent priority changes must not move them.
+    idle=geom()
+    assert find('.id-codex').bounding_box()['width']==90
     sample()
+    base=geom()
+    assert base[0][2]-idle[0][2]==112
+    assert find('.id-codex').bounding_box()['width']==202
     assert not buttons() and js("state.queue[0].hold.includes('优先级')")
     analysis(event,task)
     assert js("state.queue.length===2&&rowsFor('later').length===2&&state.queue[0].label.endsWith('Local task label')")
@@ -92,6 +98,7 @@ def handoffs(page):
     sample(False)
     analysis(task)
     assert not js("state.queue.length")
+    assert geom()==idle
     print('PASS successful receipt required, stale receipt ignored, no repeat nudge and no resurrection of a finished task')
 
     moment('pause','finder',3)
