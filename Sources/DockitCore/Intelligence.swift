@@ -77,6 +77,12 @@ public struct DecisionGate {
         next = now.addingTimeInterval(5)
         return true
     }
+    public mutating func reserveEnergy(now:Date = Date()) -> Bool {
+        calls.removeAll { now.timeIntervalSince($0) >= 600 }
+        guard now >= next, !limited(at:now) else { return false }
+        calls.append(now); next = now.addingTimeInterval(5)
+        return true
+    }
     public mutating func retry(now: Date = Date()) {
         previous = nil
         next = now.addingTimeInterval(60)
@@ -132,6 +138,9 @@ public enum Intelligence {
         let part: [String:Any] = ["type":"input_json", "data":data]
         let message: [String:Any] = ["role":"user", "content":[part]]
         let body: [String:Any] = ["model":model, "input":[message], "questions":questions]
+        return try makeRequest(key:key,body:body)
+    }
+    static func makeRequest(key:String,body:[String:Any]) throws -> URLRequest {
         var request = URLRequest(url:URL(string:"https://api.openai.com/v1/decisions")!,timeoutInterval:10)
         request.httpMethod = "POST"
         request.setValue("Bearer " + key, forHTTPHeaderField:"Authorization")
@@ -232,11 +241,14 @@ public enum Intelligence {
     }
     public static func run(key: String, context: Context, moment: WorkMoment = .working) async throws -> Decision {
         let request = try request(key:key, context:context, moment:moment)
+        return try parse(await send(request),context:context)
+    }
+    public static func send(_ request:URLRequest) async throws -> Data {
         let session = URLSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }
         let (data,response) = try await session.data(for:request)
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard code == 200 else { throw IntelligenceError.http(code) }
-        return try parse(data,context:context)
+        return data
     }
 }

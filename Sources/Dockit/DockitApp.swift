@@ -18,6 +18,11 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     private lazy var workbench = Workbench(surface: surface, apps: apps)
     private let codex = CodexAccountUsage()
     private var meter = Monitor()
+    private var memoryTrail = MemoryTrail()
+    private var energy = EnergyMonitor()
+    private var energyReview = EnergyReview()
+    private var energyCall: Task<Void,Never>?
+    private var allowEnergyReview: Bool { hasKey && flags.ai && prefs["aiPower"] as? Bool == true }
     private var downloadURLs: [URL] = []
     private var loadingDownloads = false
     private var status: NSStatusItem!
@@ -215,7 +220,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             guard let next = obj["prefs"] as? [String:Any] else { return }
             let previous = flags
             let invalidate = (prefs["aiTabs"] as? Bool != next["aiTabs"] as? Bool) ||
-                ["ai","signals","notifications","aiApps","codex"].contains { field in
+                ["ai","signals","notifications","aiApps","aiPower","codex"].contains { field in
                 (prefs[field] as? Bool ?? false) != (next[field] as? Bool ?? false)
             }
             if next["threadNames"] as? Bool != prefs["threadNames"] as? Bool ||
@@ -263,7 +268,14 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             guard flags.codex, let id else { _ = codex.pinThread(nil); return }
             if !codex.pinThread(id) { surface.send("threadExpired", ["id": id]) }
         case "openThread":
-            if let id = obj["id"] as? String { focusThread(id, waitingOnly: false) }
+            if let id = obj["id"] as? String {
+                if let kind = obj["kind"] as? String {
+                    guard ["waiting","running","completed"].contains(kind), let turn = obj["turn"] as? String,
+                          let nonce = obj["nonce"] as? String, UUID(uuidString:nonce) != nil else { return }
+                    takeReceipt = (selection,nonce)
+                    focusThread(id, waitingOnly:kind == "waiting", expected:kind, turn:turn)
+                } else { focusThread(id, waitingOnly:false) }
+            }
         case "key","forget":updateKey(action == "forget")
         case "analyze":analyze(manual:true)
         case "take":
@@ -291,6 +303,9 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 if id == "codex", apps.urls[id] == nil { toast("未找到 Codex 桌面应用，请在原来的终端继续。") }
                 else { apps.activate(id) }
             }
+        case "powerSettings":
+            if let settings = URL(string:"x-apple.systempreferences:com.apple.Battery-Settings.extension"),
+               !NSWorkspace.shared.open(settings) { toast("请打开系统设置中的电池。") }
         case "downloads":
             guard !loadingDownloads else { return }
             loadingDownloads = true
@@ -365,10 +380,10 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         surface.send("apps",apps.collect())
         workbench.tick()
         syncConnections()
-        let appMap = apps.apps, track = flags.codex, root = sessions, prior = lastActivity
+        let appMap = apps.apps, instances = apps.instances, track = flags.codex, root = sessions, prior = lastActivity
         Task {
             let sample = await Task.detached(priority:.utility) {
-                return (Probes.processes(), Probes.memory(), track ? Activity.recent(in:root, previous:prior) : Activity(), Probes.widgets())
+                return (Probes.processes(), Probes.memory(), track ? Activity.recent(in:root, previous:prior) : Activity(), Probes.widgets(), BatteryReader.read())
             }.value
             defer {
                 collecting = false
@@ -390,10 +405,13 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 payload["hot"] = meter.hot;payload["cpu"] = meter.cpu
                 payload["mem"] = sample.1
             }
+            let growth = memoryTrail.sample(sample.0 == nil ? [:] : meter.appMemory, instances:instances,
+                at:Date.timeIntervalSinceReferenceDate, ram:Double(ProcessInfo.processInfo.physicalMemory)/1073741824)
+            payload["growth"] = growth.map(\.payload)
             let activity = flags.codex && track ? sample.2 : Activity()
             lastActivity = activity
             if flags.codex { codex.observeTasks(activity.tasks) }
-            var usage: [String:Any] = ["tasks":activity.tasks, "error":codex.status,
+            var usage: [String:Any] = ["tasks":activity.tasks, "completed":activity.completed, "error":codex.status,
                                       "status":"仅统计近 10 分钟能确认起止状态的本机任务"]
             let liveUsage = codex.snapshot.flatMap { value in
                 !value.stale && value.windows.contains(where:{ $0.id == "codex.primary" && !$0.expired }) ? value : nil
@@ -413,6 +431,16 @@ final class DockitApp: NSObject, NSApplicationDelegate {
                 }
             } else if codex.snapshot?.stale == true { usage["error"] = "额度已过期，正在等待新数据。" }
             payload["codex"] = usage
+            let battery = energy.sample(sample.4,at:Date.timeIntervalSinceReferenceDate)
+            if let battery {
+                if !battery.canReview { resetEnergyReview() }
+                payload["energy"] = energyReview.display(battery,now:Date.timeIntervalSinceReferenceDate).payload
+            } else {
+                resetEnergyReview()
+                if let source = sample.4, source.plugged {
+                    payload["energy"] = ["level":"ac","percent":source.percent] as [String:Any]
+                } else { payload["energy"] = ["level":"absent"] }
+            }
             surface.send("sample",payload)
             if ProcessInfo.processInfo.arguments.contains("--verify-layout") {
                 surface.verifyLayout()
@@ -420,6 +448,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             // Never leave stale links on screen after a source was closed or revoked.
             if !latest.isEmpty { reconcile(context()) }
             if flags.ai && hasKey { analyze() }
+            if let battery { reviewEnergy(battery) }
         }
     }
 
@@ -545,7 +574,28 @@ final class DockitApp: NSObject, NSApplicationDelegate {
             self?.analyze()
         }
     }
+    private func resetEnergyReview() {
+        energyCall?.cancel(); energyCall = nil
+        energyReview.discard()
+    }
+    private func reviewEnergy(_ battery:EnergyStatus) {
+        let now = Date.timeIntervalSinceReferenceDate
+        guard allowEnergyReview, rhythm != .away, rhythm != .switching, inFlight == nil,
+              energyCall == nil, energyReview.due(battery,now:now), gate.reserveEnergy(),
+              let key = KeyVault.read(),
+              let request = try? EnergyReview.request(battery,key:key,moment:rhythm,
+                    mode:prefs["mode"] as? String ?? "all") else { return }
+        let token = energyReview.begin(battery,now:now)
+        energyCall = Task { [weak self] in
+            let vote = try? await EnergyReview.parse(Intelligence.send(request))
+            guard let self, !Task.isCancelled, allowEnergyReview else { return }
+            energyCall = nil
+            energyReview.accept(vote,token:token)
+            // Apply only on the next local sample, after checking AC and current load.
+        }
+    }
     private func resetAnalysis() {
+        resetEnergyReview()
         revision += 1
         settle?.cancel()
         inFlight?.cancel()
@@ -708,7 +758,7 @@ final class DockitApp: NSObject, NSApplicationDelegate {
     }
     // Verify a live task or a user-selected thread still listed by the local
     // client. Explicitly use Codex, regardless of the custom scheme handler.
-    private func focusThread(_ id: String, waitingOnly: Bool) {
+    private func focusThread(_ id: String, waitingOnly: Bool, expected: String? = nil, turn: String? = nil) {
         let token = selection
         guard flags.codex, let uuid = UUID(uuidString: id), uuid.uuidString.lowercased() == id else {
             acknowledge(token, false); return
@@ -717,18 +767,20 @@ final class DockitApp: NSObject, NSApplicationDelegate {
         let root = sessions, prior = lastActivity
         Task {
             var valid = await Task.detached(priority: .userInitiated) {
-                Activity.recent(in: root, previous: prior).tasks.contains {
+                let current = Activity.recent(in: root, previous: prior)
+                if let expected, let turn { return current.matches(id:id,kind:expected,turn:turn) }
+                return current.tasks.contains {
                     $0["id"] as? String == id && (!waitingOnly || $0["waiting"] as? Bool == true)
                 }
             }.value
-            if !valid && !waitingOnly && flags.codex { valid = await codex.verifyThread(id) }
+            if expected == nil && !valid && !waitingOnly && flags.codex { valid = await codex.verifyThread(id) }
             guard token == selection, NSWorkspace.shared.frontmostApplication?.processIdentifier == foreground else {
                 acknowledge(token, false); return
             }
             guard valid && flags.codex else {
                 acknowledge(token, false)
                 guard flags.codex else { return }
-                if !waitingOnly {
+                if !waitingOnly && expected == nil {
                     toast("无法核实这条会话，请检查本机 Codex 连接。")
                 } else { toast("任务状态已更新。") }
                 tick(); return

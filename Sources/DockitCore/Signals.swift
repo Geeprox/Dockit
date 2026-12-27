@@ -39,6 +39,7 @@ public struct Activity {
     // Per-sample I/O counter for the bounded-read regression checks.
     private(set) var bytesRead = 0
     public var tasks: [[String:Any]] = []
+    public var completed: [[String:Any]] = []
     public var quota: UsageSnapshot?
     public init() {}
     public struct Tail {
@@ -50,6 +51,8 @@ public struct Activity {
     private struct State {
         var active = false
         var pending = Set<Int>()
+        var finished: Date?
+        var turn = UUID()
         var quota: UsageSnapshot?
 
         var tail: Tail { Tail(active: active, waiting: active && !pending.isEmpty, quota: quota) }
@@ -155,9 +158,14 @@ public struct Activity {
             let p = row.payload
             switch (row.type, p.type) {
             case ("event_msg","task_started"):
-                state.pending.removeAll(); state.active = true
-            case ("event_msg","task_complete"), ("event_msg","turn_aborted"), ("event_msg","task_cancelled"):
+                state = State(active:true,quota:state.quota)
+            case ("event_msg","task_complete"):
+                // Only an explicit, dated completion qualifies. A quiet file can
+                // also mean a long-running command or a disconnected session.
                 state.pending.removeAll(); state.active = false
+                state.finished = row.timestamp.flatMap { fractional.date(from:$0) ?? standard.date(from:$0) }
+            case ("event_msg","turn_aborted"), ("event_msg","task_cancelled"):
+                state = State(quota:state.quota)
             case ("response_item","function_call"):
                 // Async questions return an immediate acknowledgement. Their
                 // presence alone does not mean that work has stopped.
@@ -247,6 +255,14 @@ public struct Activity {
         return Cursor(version: version, checkFrom: start + check, fingerprint: fingerprint(data[check...]),
                       resume: start + end, needsNewline: skip, state: state)
     }
+    public func matches(id:String, kind:String, turn:String) -> Bool {
+        let rows = kind == "completed" ? completed : tasks
+        return rows.contains { job in
+            guard job["id"] as? String == id, job["turn"] as? String == turn else { return false }
+            return kind == "completed" || (kind == "waiting" && job["waiting"] as? Bool == true)
+                || (kind == "running" && job["waiting"] as? Bool == false)
+        }
+    }
     public static func recent(in root: URL, now: Date = Date(), previous: Activity? = nil) -> Activity {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier:"en_US_POSIX")
@@ -286,9 +302,13 @@ public struct Activity {
                quota.recordedAt > (result.quota?.recordedAt ?? .distantPast) {
                 result.quota = quota
             }
-            guard tail.active else { continue }
             let key = id.uuidString.lowercased()
-            result.tasks.append(["title":"本机任务 · " + key.suffix(6),"id":key,"waiting":tail.waiting])
+            if tail.active {
+                result.tasks.append(["title":"本机任务 · " + key.suffix(6),"id":key,"waiting":tail.waiting,
+                                     "turn":cursor.state.turn.uuidString])
+            } else if let date = cursor.state.finished, (-5...600).contains(now.timeIntervalSince(date)) {
+                result.completed.append(["id":key,"turn":cursor.state.turn.uuidString,"finished":date.timeIntervalSince1970])
+            }
         }
         return result
     }

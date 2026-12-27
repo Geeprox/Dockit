@@ -12,6 +12,7 @@ public struct Monitor {
     public private(set) var hot = [String]()
     public private(set) var top = [Reading]()
     public private(set) var cpu = 0.0
+    public private(set) var appMemory = [String:Double]()
 
     /// Group child processes by the nearest registered application.
     /// macOS ps reports %CPU per core, resident size in KiB.
@@ -21,7 +22,7 @@ public struct Monitor {
         for line in output.split(separator: "\n") {
             let a = line.split(maxSplits: 4, whereSeparator: \.isWhitespace)
             guard a.count == 5, let pid = Int(a[0]), let ppid = Int(a[1]),
-                  let pct = Double(a[2]), pct >= 0, pct.isFinite, let kb = Double(a[3]), kb.isFinite else { continue }
+                  let pct = Double(a[2]), pct >= 0, pct.isFinite, let kb = Double(a[3]), kb.isFinite, kb >= 0 else { continue }
             parents[pid] = ppid
             rows.append((pid, pct, kb / 1048576, (String(a[4]) as NSString).lastPathComponent))
         }
@@ -40,6 +41,7 @@ public struct Monitor {
             readings[id] = row
         }
         cpu = min(100, readings.values.reduce(0.0) { $0 + $1.cpu } / Double(max(1, cores)))
+        appMemory = readings.filter { !$0.key.hasPrefix("pid-") }.mapValues(\.mem)
         let above = readings.values.filter { $0.cpu >= 90 || $0.mem >= 4 }
         streak = Dictionary(uniqueKeysWithValues: above.map { ($0.id, min((streak[$0.id] ?? 0) + 1, 3)) })
         hot = streak.filter { $0.value >= 3 }.keys.sorted()

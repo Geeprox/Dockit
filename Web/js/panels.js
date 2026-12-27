@@ -123,8 +123,8 @@ function aiCard(){
   act('attentionDemo','体验自动接手','','btn primary full')+note('Mac 版使用 OpenAI Decisions。可选要分析的来源，密钥保存在系统钥匙串。');
  const tabs=prefs.aiTabs===true, apps=prefs.aiApps===true;
  const legacy=prefs.ai&&prefs.aiTabs==null&&prefs.aiApps==null&&!state.automatic&&state.tabs?.length;
- const enabled=tabs||apps||prefs.signals||prefs.notifications||legacy||prefs.auto;
- const first=prefs.aiTabs==null&&prefs.aiApps==null&&!prefs.ai&&!prefs.signals&&!prefs.notifications;
+ const enabled=tabs||apps||prefs.aiPower||prefs.signals||prefs.notifications||legacy||prefs.auto;
+ const first=prefs.aiTabs==null&&prefs.aiApps==null&&!prefs.ai&&!prefs.aiPower&&!prefs.signals&&!prefs.notifications;
  const status=state.automatic?(state.tabTotal>state.tabs.length?'自动发现 · '+state.tabs.length+'/'+state.tabTotal:'自动发现 · '+state.tabs.length+' 页'):
    state.chromeConnected?'手选模式':'未连接';
  const current=prefs.ai&&state.aiOffline?'等待重试':prefs.ai&&state.hasKey?(enabled?'自动判断中':'未选择来源'):'自动判断已关';
@@ -145,6 +145,8 @@ function aiCard(){
   note('按用量计费。发送所选来源、前台应用名、工作模式、当地时间和操作阶段。标题可能含隐私。不会读取网页正文、按键内容或截图。')+
   primary+
   `<details class="judge-extra" ${state.advancedAI?'open':''}><summary>更多设置</summary>`+
+  toggle('toggle','提前预判电量',!!prefs.aiPower,'aiPower')+
+  note('仅在续航偏低时另发电量、预计分钟、可用的放电功率和工作状态。紧急提醒始终在本机判断。')+
   toggle('toggle','插件提供的任务状态',prefs.signals,'signals')+
   toggle('toggle','插件提供的通知标题',prefs.notifications,'notifications')+
   toggle('toggle','跟随建议切换模式',prefs.auto,'auto')+

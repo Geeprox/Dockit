@@ -78,6 +78,7 @@ final class Applications {
     var live: [String: NSRunningApplication] = [:]
     var names: [String: String] = [:]
     var apps: [Int: (String, String)] = [:]
+    var instances: [String:String] = [:]
     private var delivered = Set<String>()
     private let workspace = NSWorkspace.shared
     private func id(_ bundle: String) -> String {
@@ -102,6 +103,7 @@ final class Applications {
             urls[key] = url
             names[key] = fmName(url)
         }
+        var processes = [String:[String]]()
         for app in workspace.runningApplications.filter({ $0.activationPolicy == .regular && $0.processIdentifier != getpid() }) {
             guard let bundle = app.bundleIdentifier, let url = app.bundleURL, let name = app.localizedName else { continue }
             let key = id(bundle)
@@ -109,7 +111,9 @@ final class Applications {
                 urls[key] = url; names[key] = name; live[key] = app
             }
             apps[Int(app.processIdentifier)] = (key, name)
+            processes[key, default: []].append("\(app.processIdentifier)-\(app.launchDate?.timeIntervalSince1970 ?? 0)")
         }
+        instances = processes.mapValues { $0.sorted().joined(separator: ",") }
         var newIcons = [String:String]()
         for (key,url) in urls where !delivered.contains(key) {
             let image = workspace.icon(forFile:url.path)
