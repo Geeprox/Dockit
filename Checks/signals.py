@@ -54,6 +54,11 @@ def exercise(page):
     send('rhythm',dict(phase='pause',front='idea',epoch=1))
     sample()
     base=geometry(page)
+    # The white running marks also need a dark boundary on white desktops.
+    assert js("""Array.from(dock.querySelectorAll('.running'),el=>{
+        const style=getComputedStyle(el);
+        return style.boxShadow!=='none' && style.backgroundColor==='rgb(255, 255, 255)'
+    }).filter(Boolean).length>=3""")
     expect(find('.job-link b')).to_have_text(['2','1','1'])
     expect(find('.reading:visible')).to_have_text('37%')
     expect(find('.id-energy,.growth-tail')).to_have_count(0)

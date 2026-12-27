@@ -66,7 +66,7 @@ done
 
 ```sh
 gh workflow run macos.yml --ref main -f mac=macos-26 \
-  -f release_tag=v0.11.0-preview.1 \
+  -f release_tag=v0.11.0-preview.2 \
   -f dmg_sha256="${DMG_SHA256:?请先核对并设置发布包的 SHA-256}"
 ```
 

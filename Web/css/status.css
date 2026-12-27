@@ -7,6 +7,11 @@ body:not([data-finish=graphite]) #dock .base-glass{
  -webkit-backdrop-filter:blur(26px) saturate(154%) brightness(1.08);
  backdrop-filter:blur(26px) saturate(154%) brightness(1.08)
 }
+/* The desktop may be near white, including under a native glass tray.
+   A dark hairline and a light centre keep the running mark visible on both. */
+#dock .item .running{
+ background:#fff;box-shadow:0 0 0 .8px #13223b99,0 1px 2px #14243b4f
+}
 #dock .item[data-growth],#dock .work-card,#dock .id-energy{
  --ink:#16191f;--muted:#565962;
  display:flex;align-items:center;isolation:isolate;position:relative;
