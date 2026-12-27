@@ -199,8 +199,9 @@ def preview(p,url):
         assert find('#dock').bounding_box()==before,phase
     find('[data-action=scene][data-arg=change]').click()
     find('.brief-go').click()
-    expect(find('#panel')).to_contain_text('Chrome · Dockit #48')
-    expect(find('#panel [data-action=returnApp]')).to_have_text('回到 Codex')
+    expect(find('#sample-summary')).to_contain_text('Chrome · Dockit #48')
+    expect(find('#panel')).to_be_hidden()
+    expect(find('#returnPoint button')).to_have_count(0)
     p.keyboard.press('Escape')
     find('[data-action=closeStory]').click()
     expect(find('#story')).to_have_count(0)

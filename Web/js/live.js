@@ -4,11 +4,42 @@ function measureTiles(){
  const snapshot=new Map(items.filter(t=>t.el.offsetWidth).map(t=>[t.id,(t.el.querySelector('.source-icon')||t.el).getBoundingClientRect()]))
  snapshot.owner=dock.querySelector('[data-growth]')?.dataset.id;
  snapshot.host=inlineItem?keyOf(inlineItem):'';
+ snapshot.trace=dock.querySelector('.growth-detail');
+ snapshot.cell=dock.querySelector('.power-shell');
  snapshot.glass=dock.querySelector('.base-glass')?.getBoundingClientRect();
  return snapshot
 }
+// Retract the old art inside the slot as the adjacent apps return. It has
+// no controls, owns no layout space and disappears even on an interruption.
+function retractStatus(before,after){
+ if(narrow())return;
+ const shrink=(parent,face,cls,frames,duration)=>{
+   const ink=document.createElement('span');
+   ink.className='retract '+cls;
+   ink.setAttribute('aria-hidden','true');ink.inert=true;
+   ink.append(face);parent.prepend(ink);
+   const motion=ink.animate(frames,{duration,easing:'cubic-bezier(.21,.84,.23,1)',fill:'both'});
+   motion.onfinish=motion.oncancel=()=>ink.remove()
+ };
+ if(before.trace&&before.owner&&!after.owner&&nodeFor(before.owner)){
+  const app=nodeFor(before.owner);
+  shrink(app,before.trace,'old-trace',[
+    {clipPath:'inset(0 0 0 0 round 0 18px 18px 0)',opacity:1},
+    {clipPath:'inset(0 100% 0 0 round 0 18px 18px 0)',opacity:0}
+  ],365)
+ }
+ if(before.cell&&!after.cell&&before.get('energy')){
+  const old=before.get('energy'),box=dock.getBoundingClientRect();
+  const x=(old.x-box.x)/zoom-1;
+  shrink(dock,before.cell,'old-cell',[
+    {translate:x+'px 0',clipPath:'inset(0 0 round 18px)',opacity:1},
+    {translate:x+'px 0',clipPath:'inset(0 50% round 18px)',opacity:0}
+  ],259)
+ }
+}
 function travelTiles(before){
  const after=measureTiles();
+ retractStatus(before,after);
  const a0=before.glass,b0=after.glass;
  if(a0?.width&&b0?.width&&Math.abs(a0.width-b0.width)>.5){
    const ratio=a0.width/b0.width;
@@ -24,6 +55,10 @@ function travelTiles(before){
   if(t.el.classList.contains('flagged')&&before.host!==after.host){
    const ease='cubic-bezier(.19,.83,.27,1)';
    t.el.querySelector('.brief-go').animate([{opacity:0,translate:'0 4px'},{opacity:1,translate:'0 0'}],{duration:285,fill:'backwards',easing:ease});
+  }
+  if(t.id==='energy'&&!a){
+    t.el.animate([{clipPath:'inset(0 50% round 18px)'},{clipPath:'inset(-6px -6px round 18px)'}],
+       {duration:395,fill:'backwards',easing:'cubic-bezier(.21,.84,.21,1)'})
   }
   if(t.id===signals.owner&&before.owner!==t.id){
     t.el.animate([{clipPath:'inset(-14px '+(growthWidth-2)+'px -14px -14px round 22px)'},{clipPath:'inset(-14px round 22px)'}],{duration:450,easing:'cubic-bezier(.22,.84,.22,1)'});

@@ -76,17 +76,21 @@ function risePath(g){
  </svg>`
 }
 function updateGrowth(btn,g){
- const next=JSON.stringify(g);if(btn.dataset.sample===next)return;
- const initial=!btn.dataset.sample;
+ const absolute=inspectLoads&&Number.isFinite(g.current);
+ const next=JSON.stringify([g,absolute]);if(btn.dataset.sample===next)return;
  btn.dataset.sample=next;btn.dataset.urgent=String(!!g.urgent);
- const gb=g.delta*1073741824/1e9;
+ const gb=(absolute?g.current:g.delta)*1073741824/1e9;
  const value=gb<1?Math.round(gb*1000):Number(gb.toFixed(1)),unit=gb<1?'MB':'GB';
- btn.setAttribute('aria-label',names(g.id)+' 内存 '+g.minutes+' 分钟增加 '+value+' '+unit+'，打开活动监视器');
- btn.querySelector('.growth-number').innerHTML='+'+value+'<small>'+unit+'</small>';
- const line=btn.querySelector('.growth-line');
- line.classList.toggle('arrived',initial);
- line.innerHTML=risePath(g);
- btn.querySelector('.growth-time').textContent='内存 · '+Math.round(g.minutes)+' 分钟'
+ const caption=absolute?'当前内存':'内存 · '+Math.round(g.minutes)+' 分钟';
+ btn.setAttribute('aria-label',names(g.id)+' '+caption+(absolute?' ':'增加 ')+value+' '+unit+'，打开活动监视器');
+ btn.querySelector('.growth-number').innerHTML=(absolute?'':'+')+value+'<small>'+unit+'</small>';
+ btn.querySelector('.growth-time').textContent=caption;
+ const line=btn.querySelector('.growth-line'),series=JSON.stringify(g.series);
+ if(line.dataset.series!==series){
+  line.classList.toggle('arrived',!line.dataset.series);
+  line.dataset.series=series;
+  line.innerHTML=risePath(g)
+ }
 }
 function mountGrowth(){
  const root=nodeFor(signals.owner),g=growthCandidate();if(!root||!g)return;
@@ -96,7 +100,7 @@ function mountGrowth(){
  updateGrowth(root.querySelector('.growth-tail'),g)
 }
 function powerFace(){
- const ticks=Array.from({length:36},(_,i)=>`<path d="M26 3v${i%3===0?4.8:3.4}" transform="rotate(${215+i*290/35} 26 26)"/>`).join('');
+ const ticks=Array.from({length:36},(_,i)=>`<path style="--phase:${i}" d="M26 3v${i%3===0?4.8:3.4}" transform="rotate(${215+i*290/35} 26 26)"/>`).join('');
  return `<span class="power-shell">
    <svg class="reserve-meter" viewBox="0 0 52 52" fill="none" aria-hidden="true">
     <g stroke-linecap="round" stroke-width="1.9">${ticks}</g>
@@ -111,12 +115,14 @@ function updatePower(root){
  const el=root.querySelector('.power-shell');if(!el)return;
  const pct=clamped(Math.round(p.percent),0,100);
  const reason=p.level==='ac'?'已接电':p.minutes?'约 '+Math.round(p.minutes)+' 分钟':p.level==='critical'?'立即接电':'电量偏低';
- if(el.dataset.level===p.level&&el.dataset.sample===JSON.stringify(p))return;
- el.dataset.sample=JSON.stringify(p);el.dataset.level=p.level;
+ const watts=inspectLoads&&p.watts&&p.level!=='ac';
+ const stamp=JSON.stringify([p,!!watts]);
+ if(el.dataset.sample===stamp)return;
+ el.dataset.sample=stamp;el.dataset.level=p.level;
  el.querySelector('.charge-fluid').setAttribute('width',Math.max(1.65,15.2*pct/100));
  const ticks=el.querySelectorAll('.reserve-meter g:first-child path');
  ticks.forEach((part,i)=>part.classList.toggle('filled',i<Math.max(1,Math.round(pct*ticks.length/100))));
- el.querySelector('strong').innerHTML=pct+'<small>%</small>';
+ el.querySelector('strong').innerHTML=watts?p.watts+'<small> W</small>':pct+'<small>%</small>';
  const time=p.minutes>99?Math.floor(p.minutes/60)+'小时':Math.round(p.minutes)+' 分钟';
  el.querySelector('.power-values>small').textContent=p.minutes&&p.level!=='ac'?time:reason;
  root.setAttribute('aria-label','电量 '+pct+'%，'+reason+(p.watts?'，放电约 '+p.watts+' 瓦':'')+'，打开电池设置')
@@ -167,6 +173,7 @@ function syncWork(root=nodeFor('codex')){
    b.disabled=!!held||!count;
    b.setAttribute('aria-label',held?'状态已更新':label+(count?'，直达会话':''));
    b.dataset.count=String(count);
+   if(kind==='waiting')b.classList.toggle('invited',!!notice||!!signalDemo);
    if(!held){
     b.dataset.key=key;
     b.dataset.arg=notice?t.id:kind;
@@ -195,7 +202,7 @@ function jumpJob(b){
    post('openThread',{id:target.id,kind,turn:target.turn,nonce})
  }else{
    finishJob({nonce,ok:true});
-   if(signalDemo)sampleResult('已定位到「'+target.title+'」')
+   sampleResult('已定位到「'+target.title+'」')
  }
 }
 function finishJob({nonce,ok}){

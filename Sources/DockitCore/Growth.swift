@@ -5,10 +5,11 @@ import Foundation
 public struct Growth {
     public let id: String
     public let series: [Double]
+    public let current: Double
     public let urgent: Bool
     public var delta: Double { series.last! - series.first! }
     public var payload: [String: Any] {
-        ["id":id, "series":series, "delta":delta, "minutes":series.count - 1, "urgent":urgent]
+        ["id":id, "series":series, "current":current, "delta":delta, "minutes":series.count - 1, "urgent":urgent]
     }
 }
 
@@ -58,7 +59,7 @@ public struct MemoryTrail {
             }
             if let series = track.observe(value,time:time,ram:ram) {
                 let urgent = value > ram*0.33 && value-series[0] > ram*0.08
-                flags.append(Growth(id:id,series:series,urgent:urgent))
+                flags.append(Growth(id:id,series:series,current:value,urgent:urgent))
             }
             tracks[id] = track
         }

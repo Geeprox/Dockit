@@ -43,13 +43,14 @@ function startStory(){
    }
   }
   const tabs=Object.entries(scenes).map(([k,v])=>`<button data-action="scene" data-arg="${k}" aria-pressed="false">${v[0]}</button>`).join('');
-  $('main').insertAdjacentHTML('afterbegin',`<section id="story" aria-label="工作状态演示">
-   <header><span>智能接手 · 示例</span><div></div>
+  document.body.insertAdjacentHTML('beforeend',`<section id="story" class="demo-bar" aria-label="工作状态演示">
+   <header><strong>Dockit</strong><span>模拟数据</span></header>
+   <nav aria-label="模拟工作状态">${tabs}</nav>
+   <div id="sample-summary" class="sample-summary" role="status"></div>
+   <div class="sample-actions">
      <button data-action="playStory" aria-label="按顺序播放">${icon('play',15)}</button>
      <button data-action="closeStory" aria-label="结束演示">${icon('x',14)}</button>
-   </header>
-   <div class="story-copy" aria-live="polite"></div>
-   <nav aria-label="模拟工作状态"><i></i>${tabs}</nav>
+   </div>
   </section>`)
  }
  showScene('engaged')
@@ -60,13 +61,10 @@ function showScene(id,playing=false){
  if(state.review)foldReview(true);
  closePanel();clearReturn();mutedPeek='';hideTip();
  const story=$('#story'),index=Object.keys(scenes).indexOf(id);
- const [,app,title,why]=scenes[id];
+ const [,,title,why]=scenes[id];
  rehearsal.id=id;
- story.style.setProperty('--scene',String(index));
  for(const b of story.querySelectorAll('[data-action=scene]'))b.setAttribute('aria-pressed',String(b.dataset.arg===id));
- const copy=story.querySelector('.story-copy');
- copy.innerHTML=`<span class="story-icon">${app==='moon'?icon('moon',24):art(app)}</span><span><strong>${title}</strong><p>${why}</p></span>`;
- if(!reduce())copy.animate([{opacity:.48,translate:'0 3px'},{opacity:1,translate:'0 0'}],{duration:260,easing:'ease-out'});
+ sampleResult(title+'　'+why);
  state.running=['finder','idea','chrome','codex'];
  state.automatic=true;
  state.connection='preview';

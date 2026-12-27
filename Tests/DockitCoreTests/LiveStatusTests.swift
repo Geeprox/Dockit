@@ -18,6 +18,14 @@ final class LiveStatusTests:XCTestCase {
         XCTAssertEqual(cue.delta,1.2,accuracy:0.01)
         XCTAssertEqual(cue.series.count,11)
         XCTAssertFalse(cue.urgent)
+        // The Option reading is the most recent sample, not a one-minute minimum.
+        var trail = MemoryTrail()
+        for (i,value) in rising.enumerated() {
+            _ = trail.sample(["A":value],instances:["A":"pid"],at:Double(i)*60,ram:32)
+        }
+        let next = try XCTUnwrap(trail.sample(["A":3.2],instances:["A":"pid"],at:742,ram:32).first)
+        XCTAssertEqual(next.payload["current"] as? Double,3.2)
+        XCTAssertEqual(next.delta,1.2,accuracy:0.01)
         XCTAssertTrue(trace(rising+[1]).isEmpty)
         XCTAssertTrue(trace(rising+[2.44,2.44]).isEmpty)
         XCTAssertTrue(trace(Array(repeating:6.5,count:16)).isEmpty)

@@ -71,6 +71,9 @@ function scrollSpaces(e){
  if(now<spaceEdge||(gap<=170&&wheelSum===null))return;
  wheelSum+=e.deltaY*(e.deltaMode?24:1);
  if(Math.abs(wheelSum)<25)return;
+ if(grip&&(signalDemo||rehearsal)){
+   sampleResult(wheelSum<0?'切到左侧桌面':'切到右侧桌面');wheelSum=null;spaceEdge=now+410;return
+ }
  if(grip&&state.open!=='spaces')show('spaces');
  stepSpace(Math.sign(wheelSum));wheelSum=null;spaceEdge=now+410
 }

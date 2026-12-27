@@ -1,4 +1,4 @@
-# Dockit 0.10 验证说明
+# Dockit 0.11 验证说明
 
 ## 已执行
 
@@ -6,12 +6,13 @@
 
 | 检查 | 结果与限制 |
 | --- | --- |
-| `swift test -j 4` | Linux 上 101 项通过，含自动发现与手选的授权边界、候选排序、模型返回的紧急度和打扰时机、过期请求、静默约束、项目、许可及自选卡片 |
-| macOS CI | [Intel](https://github.com/Geeprox/Dockit/actions/runs/51957438708) 和 [Apple Silicon](https://github.com/Geeprox/Dockit/actions/runs/51957447255) 首轮接手构建分别通过了 100 项 Swift 测试，包含 macOS 专项。[发布构建](https://github.com/Geeprox/Dockit/actions/runs/51959825277)在 Intel 上通过了补全后的 102 项测试。另测临时 Git 仓库、过滤器隔离、文件引用、模拟 Codex 管道、备忘录分享服务可用性、未授权提醒事项和 Warp 目录。双架构合并、临时签名检查、DMG 校验及启动后原生 WebKit 中的卡片等高与提示出现前后宽度检查。后续构建详见 [Actions 日志](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml) |
+| `swift test -j 4` | Linux 上 109 项通过，含自动发现与手选的授权边界、候选排序、模型返回的紧急度和打扰时机、过期请求、静默约束、项目、许可及自选卡片 |
+| macOS CI | [Intel Mac 上的原生检查](https://github.com/Geeprox/Dockit/actions/runs/52060762853) 覆盖三种读数同时出现、同高与无详情层。最终预览包以[标记构建](https://github.com/Geeprox/Dockit/actions/workflows/macos.yml)为准 |
 | `python3 Checks/native_bridge.py` | 隔离目录中的 DockitTabs 通过模拟 Chrome 消息、连接隔离、标题变更、一次性切换和回执检查 |
 | `node Checks/chrome.mjs` | 模拟 Chrome 标签、授权和窗口事件，运行真实扩展后台与已编译的本机桥。覆盖同名标签、排除站点、撤权、切换失败和候选数上限 |
 | `python3 Checks/popup.py` | 用模拟扩展接口打开实际弹窗，在 Chromium / WebKit 中检查首次拒绝、再授权、站点排除和关闭 |
-| `python3 Checks/attention.py` | 自动来源授权、分级、输入与暂停、切换、专注、四场景演示及按键接手 |
+| `python3 Checks/attention.py` | 来源授权、输入与暂停、专注、自动排序、时机降级和四种工作状态 |
+| `python3 Checks/signals.py` | 三类计数、确认和失效回执、误点保护、按住 Option 原位切换、接电恢复、窄屏和无二级浮层 |
 | `python3 Checks/browser.py` | 源码网页通过接手、暂缓、唤回、返回、热度、天气、表盘、桌面和模拟原生消息检查。模拟 23 个入口在 1200 至 2560 点宽的显示区域间切换，检查主入口、溢出列表与卡片高度 |
 | `python3 Checks/workbench.py` | 九张卡片与八种视口、应用匹配与独立授权、项目简称与各自编辑器、文件操作、历史筛选、回程签时钟、失效和重连 |
 | `python3 Checks/daily.py` | 四款开发应用组合、折叠工具、撤销、速记来源与回执、粘贴容量、首行空行、选区与滚动位置、系统授权状态、目录 ID、Chrome 标题筛选与重连、Codex 双窗口与原位留签。4 种窗口宽度下共 36 次按下与抬起之间的目标变更 |
@@ -32,6 +33,7 @@ python3 Checks/native_bridge.py
 node Checks/chrome.mjs
 python3 Checks/popup.py
 python3 Checks/attention.py
+python3 Checks/signals.py
 python3 Checks/browser.py
 python3 Checks/workbench.py
 python3 Checks/targets.py
@@ -60,12 +62,12 @@ done
 
 ## 检查已经发布的 DMG
 
-在 GitHub Actions 中打开「Dockit macOS」的「Run workflow」。可选 Apple Silicon 上的 `macos-15` 或 `macos-26`。只需构建和运行代码时，保留标签与摘要为空。要另测公开下载的版本，请一起填写 `release_tag` 和从发布记录核对过的 `dmg_sha256`。例如，0.10 第一个预览版使用以下命令。
+在 GitHub Actions 中选择「Dockit macOS → Run workflow」。可选 Apple Silicon 上的 `macos-15` 或 `macos-26`。只需构建和运行代码时保留标签与摘要为空。另测公开下载的版本时，一起填写 `release_tag` 和从发布记录核对过的 `dmg_sha256`。示例如下。
 
 ```sh
 gh workflow run macos.yml --ref main -f mac=macos-26 \
-  -f release_tag=v0.10.0-preview.1 \
-  -f dmg_sha256=a3ad57c7c83e59a997ed50fbbe02e441d9aaacabada349cf9eec019ba10f2990
+  -f release_tag=v0.11.0-preview.1 \
+  -f dmg_sha256="${DMG_SHA256:?请先核对并设置发布包的 SHA-256}"
 ```
 
 检查会先比对公开文件的 SHA-256，验证磁盘映像，再只读挂载，复制到临时应用目录并卸载映像。随后核对标识、版本、签名和三个可执行文件的架构，再用 `--verify-layout` 实际启动。此流程不会发布版本。它不覆盖从浏览器下载所附加的隔离属性、Gatekeeper 首次打开提示和个人账户的权限交互。

@@ -44,12 +44,12 @@ body:not([data-finish=graphite]) #dock .base-glass{
  letter-spacing:-1px;color:inherit;text-align:center;padding:0;font-variant-numeric:tabular-nums
 }
 #dock .work-card .job-label{color:var(--muted);font-size:11px;line-height:16px;font-weight:515;letter-spacing:.2px}
-#dock .work-card [data-kind=waiting]:enabled b{color:#9c4900}
-#dock .work-card [data-kind=waiting]:enabled .job-label{color:#934b0a}
+#dock .work-card [data-kind=waiting].invited:enabled b{color:#9c4900}
+#dock .work-card [data-kind=waiting].invited:enabled .job-label{color:#934b0a}
 #dock .work-card .job-link.brief-go:enabled .job-stat svg{color:#ffcf80}
 #dock .work-card .job-link:disabled{color:#868b95}
 #dock .work-card .job-link:disabled .job-label{color:#686d75}
-#dock .work-card .job-link:disabled svg{display:none}
+#dock .work-card .job-link:disabled svg,#dock .work-card .job-link:not(.invited) svg{display:none}
 #dock .work-card .job-link:enabled:hover .job-label{color:#0b0d12;font-weight:620}
 #dock .work-card .job-link:enabled:hover b{color:#1260c9}
 #dock .work-card [data-kind=waiting]:enabled:hover b{color:#6f3200}
@@ -110,13 +110,13 @@ body:not([data-finish=graphite]) #dock .base-glass{
 @keyframes traceLight{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes echoLight{0%,100%{transform:scale(.8);opacity:.2}55%{transform:scale(1.45);opacity:.01}}
 @keyframes speak{0%{opacity:0;translate:0 3px}100%{opacity:1;translate:0 0}}
-@keyframes refill{from{stroke:var(--accent)}to{stroke:var(--soft)}}
+@keyframes refill{0%,100%{stroke:var(--soft)}45%{stroke:var(--accent)}}
 @media(prefers-reduced-motion:no-preference){
  body:not(.calm) .arrived .echo{animation:echoLight 2.4s .45s cubic-bezier(.24,.61,.28,1) 2}
  body:not(.calm) .arrived .signal-trace{stroke-dasharray:1;animation:traceLight .62s .04s cubic-bezier(.23,.8,.2,1) both}
  body:not(.calm) .job-link:enabled .job-stat svg{animation:speak .26s ease-out both}
  body:not(.calm) .reserve-meter path{transition:stroke .4s}
- body:not(.calm) .power-shell[data-level=ac] .reserve-meter g:first-child path:not(.filled){animation:refill .92s ease-out both}
+ body:not(.calm) .power-shell[data-level=ac] .reserve-meter g:first-child path:not(.filled){animation:refill .8s calc(var(--phase)*23ms) ease-in-out both}
 }
 @media(prefers-contrast:more){
  #dock .item:is(.work-card,.id-energy,[data-growth]){--muted:#17181b;box-shadow:inset 0 0 0 1px #555;background:white}
@@ -143,45 +143,6 @@ body.native.system-glass #stage #dock:not(.split),body.native.system-glass #stag
  background:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:transparent
 }
 body.native.system-glass #stage #dock:before{display:none}
-
-/* Offline-only scenario controls replace the fake menu bar while rehearsing.
-   The area between this strip and the Dock belongs entirely to the desktop. */
-body:has(#samples) #bar{display:none}
-#samples{
- position:fixed;inset:0 0 auto;display:flex;align-items:center;gap:26px;padding:0 25px;
- height:56px;color:white;font:500 13px/1.35 -apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
- background:linear-gradient(180deg,#101b423b,transparent);
- text-shadow:0 1px 5px #10215145
-}
-#samples header,#samples nav,#samples footer,.sample-actions{display:flex;align-items:center;gap:19px}
-#samples header{gap:10px;padding-right:4px}
-#samples strong{font-size:18px;letter-spacing:-.6px}
-#samples header span{font-size:11px;font-weight:450;opacity:.85}
-#samples button{height:32px;text-shadow:inherit;color:inherit;position:relative;opacity:.76}
-#samples button[aria-pressed=true],#samples button:hover{opacity:1}
-#samples button[aria-pressed=true]{font-weight:630}
-#samples nav button[aria-pressed=true]:after{content:'';left:4px;right:4px;bottom:0;height:2px;border-radius:1px;background:currentColor;position:absolute}
-#samples footer{border-left:1px solid #fff7;padding-left:22px}
-#samples footer button[aria-pressed=true]:before{content:'';position:absolute;width:4px;height:4px;border-radius:50%;background:white;left:-8px;top:calc(50% - 2px)}
-#sample-summary{margin-left:auto;font-size:12px;white-space:nowrap;font-weight:480;overflow:hidden;text-overflow:ellipsis}
-.sample-actions{gap:7px}
-.sample-actions button{display:grid;place-items:center;width:26px}
-@media(max-width:840px){
- #samples{gap:18px;padding:0 14px}
- #samples nav,#samples footer{gap:15px}
- #sample-summary{font-size:11px}
-}
-@media(max-width:719px){
- #samples{height:auto;display:grid;grid-template-columns:1fr auto;gap:0 4px;padding:6px 15px 25px;background:linear-gradient(#0a174688,transparent)}
- #samples header{grid-column:1;grid-row:1}
- #samples nav{grid-row:2;grid-column:1;gap:22px}
- #samples footer{grid-row:3;grid-column:1 / -1;border:0;padding:0 0 0 9px;gap:22px}
- #sample-summary{grid-row:4;grid-column:1 / -1;margin:4px 0 0}
- .sample-actions{grid-row:1;grid-column:2}
-}
-@media(max-height:439px){
- #samples header,#sample-summary{display:none}
- #samples{display:flex;gap:12px;flex-wrap:wrap;padding:6px 12px}
- #samples footer{gap:14px}
- #samples button{height:26px}
-}
+#dock .retract{position:absolute;pointer-events:none;height:var(--cell);background:#fff;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;color:#16191f;--muted:#565962}
+#dock .old-trace{left:100%;top:0;width:136px;--curve:#ff9c20;--hot:#ff660e}
+#dock .old-cell{left:0;top:12px;width:110px}

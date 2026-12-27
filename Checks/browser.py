@@ -91,10 +91,10 @@ def demo(page, url):
     find('#review [data-action=wake]').click()
     press('Escape')
     find('.brief-go').click()
-    expect(find('#panel[data-name=handoff]')).to_be_visible()
-    find('#panel [data-action=returnApp]').click()
+    assert page.evaluate("state.handoff.app==='codex' && state.handoff.id==='test'")
     expect(find('#panel')).to_be_hidden()
-    print('PASS review, defer, wake, handoff and return')
+    expect(find('#returnPoint button')).to_have_count(0)
+    print('PASS review, defer, wake and direct handoff without a second surface')
     page.mouse.move(10, 70)
     for scene, source in [('rush', 'chrome'), ('focus', None), ('quiet', None), ('test', 'codex')]:
         page.goto(url + '#' + scene)
@@ -104,7 +104,7 @@ def demo(page, url):
         if scene == 'rush':
             expect(find('.flagged .brief-go')).to_contain_text('4m')
             find('.brief-go').click()
-            press('Escape')
+            expect(find('#panel')).to_be_hidden()
             page.mouse.move(10, 70)
             expect(find('.hosting')).to_have_attribute('data-id', 'codex')
     find('#bar [data-arg=demo]').click()

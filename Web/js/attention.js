@@ -72,14 +72,14 @@ function leadNotice(){
 }
 function inlineSource(active){
  const t=leadNotice();
- if(!t||narrow())return null;
+ if(!t||narrow()&&!rehearsal)return null;
  const p=active.find(p=>p.id===t.app);
  if(!p||!(p.action==='app'||p.id==='codex')||usesDial(p.id))return null;
  return t
 }
 function sourceLabel(t){return t.app==='chrome'?'Chrome':names(t.app)}
 function taskCount(d){return d.tasks.filter(t=>!t.waiting).length}
-function sideMeter(){return (!narrow()||!!signalDemo)&&!folded('codex')&&(!native||prefs.codex)}
+function sideMeter(){return (!narrow()||!!signalDemo||!!rehearsal)&&!folded('codex')&&(!native||prefs.codex)}
 function briefMetric(t){
  const m=t.deadline?Math.ceil((t.deadline-Date.now())/60000):0;
  return m>0&&m<60?`<strong>${m}<small>m</small></strong>`:icon('bell',21)
@@ -143,6 +143,9 @@ function inspectResources(visible){
  if(!visible&&!inspectLoads)return;
  inspectLoads=visible;
  dock.classList.toggle('inspecting',visible);
+ const g=growthCandidate(),tail=dock.querySelector('.growth-tail');
+ if(tail&&g&&g.id===signals.owner)updateGrowth(tail,g);
+ updatePower(nodeFor('energy'));
  for(const t of items){
    const el=t.el.querySelector('.source-icon')||t.el;
    const key=dailyBundles[t.id]?dailyKey(t.id):t.id;

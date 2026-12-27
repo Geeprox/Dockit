@@ -202,10 +202,6 @@ function cardHTML(name){
     const item=state.external.find(v=>'ext.'+v.id===state.anchor);
     return item?head(item.name)+row('当前',esc(item.value))+note(item.detail)+(item.progress!=null?row('进度',percent(item.progress)):''):head('已断开');
   }
-  case 'handoff':{
-    const t=state.handoff;
-    return head(t.label,'',brandIcon(t.app))+'<h3>'+esc(t.title)+'</h3>'+note(t.reason)+row('已定位',esc(t.target||t.label))+note('演示会定位到对应任务。真实确认操作留在来源应用中。')+act('returnApp','回到 '+esc(t.origin||'IntelliJ IDEA'),'','btn primary full')+act('open','其他提醒','inbox','btn full')
-  }
   case 'launch':return head('查找应用','',icon('search'))+'<input class="search" id="search" placeholder="输入应用或组件名称" aria-label="查找应用"><div id="results">'+results('')+'</div>';
   default:return head('Dockit');
  }

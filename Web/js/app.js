@@ -78,7 +78,8 @@ function itemAction(id){
    return
  }
  if(state.open&&state.anchor===id){closePanel();return}
- if(signalDemo){sampleResult('打开 '+names(id));return}
+ if(signalDemo||rehearsal){sampleResult('打开 '+names(id));return}
+ if(id==='codex'&&!native){showCompletion();return}
  if(id==='codex'&&native&&state.installed?.has('codex')){post('launch',{id});closePanel();return}
  if(id==='folder'){showDownloads();return}
  if(id==='more'){show('more',id);return}
@@ -101,6 +102,9 @@ function revealForDemo(id){
 }
 function onAction(action,arg,node){
  if(action!=='menu')closeFly();
+ if((signalDemo||rehearsal)&&action==='open'&&arg==='spaces'){
+   sampleResult('左右切换桌面');return
+ }
  if(signalDemo&&!['samplePlay','sampleStep','sampleGroup'].includes(action)){
    stopSamples();
    if(['attentionDemo','workDemo','dailyDemo','replay','mode','demoReset','previewTabs','demoFocus','build','heat','switch'].includes(action)||action==='open'&&['settings','demo','mode','library','launch'].includes(arg))closeSamples()
@@ -113,7 +117,7 @@ function onAction(action,arg,node){
  case 'samples':openSamples();break;
  case 'samplePlay':playSamples();break;
  case 'sampleStep':nextSample(arg);break;
- case 'sampleGroup':nextSample(({tasks:'ask',memory:'rise',battery:'build'})[arg]);break;
+ case 'sampleGroup':nextSample(({tasks:'active',memory:'rise',battery:'read'})[arg]);break;
  case 'closeSamples':closeSamples();break;
  case 'workLink':jumpJob(node);break;
  case 'openGrowth':
@@ -275,7 +279,9 @@ function onAction(action,arg,node){
     state.dismissed.add(keyOf(t));
     if(action==='dismiss'){refreshInbox(true);break}
     foldReview(true);
-    state.handoff={...t,origin:rehearsal&&rhythm.front==='codex'?'Codex':'IntelliJ IDEA'};show('handoff',t.app);offerReturn(state.handoff.origin)
+    state.handoff={...t,origin:rehearsal&&rhythm.front==='codex'?'Codex':'IntelliJ IDEA'};
+    sampleResult('已定位到 '+(t.target||t.label));
+    if(t.app==='codex')showCompletion()
    }
    refreshInbox(true);
    if(plan)showRecall(t,plan.until);
@@ -305,7 +311,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('contextmenu',e=>{
  if(e.target.closest('#panel')||state.review)return;
  e.preventDefault();
- if(signalDemo)return;
+ if(signalDemo||rehearsal)return;
  const id=e.target.closest('[data-id]')?.dataset.id;
  if(id==='energy'){if(native&&visiblePower())post('powerSettings');return}
  menu(id||'options',null,e.clientX,e.clientY)
