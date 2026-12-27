@@ -2,7 +2,7 @@ name: Dockit macOS
 on:
   push:
     branches: [main]
-    tags: ['v0.11.0-preview.*']
+    tags: ['v0.12.0-preview.*']
   workflow_dispatch:
     inputs:
       mac:
@@ -89,7 +89,7 @@ jobs:
           retention-days: 14
 
   preview:
-    if: startsWith(github.ref, 'refs/tags/v0.11.0-preview.')
+    if: startsWith(github.ref, 'refs/tags/v0.12.0-preview.')
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -103,21 +103,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          unzip -tq Dockit-0.11.0-universal.zip
+          python3 - <<'PY'
+          from io import BytesIO
+          from pathlib import Path
+          from zipfile import ZipFile
+          with ZipFile('Dockit-0.12.0-universal.zip') as app:
+              path = 'Dockit.app/Contents/Resources/'
+              assert app.read(path+'Dockit-IntelliJ.zip') == Path('Dockit-IntelliJ.zip').read_bytes()
+              assert b'contextUpdate' in app.read(path+'Web/js/native.js')
+          with ZipFile('Dockit-IntelliJ.zip') as plugin:
+              with ZipFile(BytesIO(plugin.read('Dockit-IntelliJ/lib/dockit-idea.jar'))) as jar:
+                  assert 'app/dockit/context/Capture.class' in jar.namelist()
+                  assert 'app/dockit/idea/BuildListener.class' in jar.namelist()
+          PY
+          unzip -tq Dockit-0.12.0-universal.zip
           unzip -tq Dockit-IntelliJ.zip
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease \
-            --title "Dockit 0.11 · macOS Preview 3" \
+            --title "Dockit 0.12 · macOS Preview ${GITHUB_REF_NAME##*.}" \
             --notes "macOS 14+ · Apple Silicon / Intel
 
           下载 DMG，将 Dockit 拖进「应用程序」。预览版使用临时签名，未经 Apple 公证。确认下载来源后，可在系统设置的「隐私与安全性」里对这个应用选择「仍要打开」。
 
-          直接看 Dock。连续增长的应用会显示十分钟内存变化，点曲线打开活动监视器。趋势只提示增长，不诊断泄漏。启用本机 Codex 后，点运行、待答或完成数字直达会话。电池续航偏短时自动出现，接上电源后收起。macOS 26 使用原生 Liquid Glass 外框。接手后的返回键、暂缓和模式切换的撤销键都收进 Dock 同一行。
+          IntelliJ IDEA 2024.3+ 请升级随包的 Dockit-IntelliJ.zip，在 Dockit 的「应用连接」开启工程感知，并在每次 IDE 启动后勾选 Tools → Dockit Context。支持常用工程、主进程内存、跨工程建议与两分钟按行返回。默认使用本机历史，另行选择 Decisions 才会发送编号、行号、时间与关联强度。
 
-          这三项都能离线运行。可在「智能接手」的「更多设置」另外开启电量预判，允许 Decisions 使用电量、预计分钟、放电功率及工作模式与节奏。紧急提醒保留本地判断。
+          Codex 与 Qoder 的余量条上下各留 9 点。按住 Option 查看百分比。Codex 依赖已登录的本机客户端。Qoder 团队连接需组织 OpenAPI 凭证，个人版尝试通过辅助功能识别可见用量。
 
-          Chrome 首次连接或升级请在「应用连接」中重新配置，加载或重新加载扩展，点扩展图标开启「自动发现」。再在「智能接手」中设置本人 OpenAI API 密钥并选择允许分析的来源。选中的 Chrome 标题可能含有隐私，密钥存于本机钥匙串。基础功能不需要密钥。
-
-          只想试操作？下载 Dockit-0.11.html，在本机浏览器中打开。网页使用示例数据，无需安装应用。
+          钉钉会话建议在本机运行，无需 DWS。需单独开启并授权辅助功能。Qoder 个人版及阿里钉的可读性取决于客户端开放的控件。
 
           [安装与连接说明](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/INSTALL.md)" \
-            Dockit-0.11.0-universal.dmg Dockit-0.11.0-universal.zip Dockit-IntelliJ.zip Dockit-0.11.html SHA256SUMS
+            Dockit-0.12.0-universal.dmg Dockit-0.12.0-universal.zip Dockit-IntelliJ.zip Dockit-0.12.html SHA256SUMS

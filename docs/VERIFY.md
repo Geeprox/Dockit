@@ -1,6 +1,12 @@
-# Dockit 0.11 验证说明
+# Dockit 0.12 验证说明
 
-## 已执行
+## 0.12 增量检查
+
+- `swift test -j 4` 覆盖 118 项，包括工程文件和行号范围、短期轨迹过期、本机学习与选择、Decisions 脱敏和拒答、Qoder 额度、Codex 窗口选择、同名群与主进程内存。
+- `python3 Checks/context.py` 在 Chromium 和 Playwright WebKit 中用模拟桥接数据检查 72 点卡片、余量条上下各 9 点留白、16 个任务、工程返回、指针下按钮失效、直接打开会话与未知读数。
+- 安装包 `--verify-layout` 在真实 WKWebView 中检查图标内没有水面、余量条尺寸及按行返回按钮。不会触发账户授权或打开真实工程。IDEA 实机焦点、真实账户和阿里钉控件结构要在用户设备上核对。
+
+## 0.11 基线记录
 
 本轮使用 Linux、Swift 6.1.2、Chromium、Playwright WebKit 26.5 和 GitHub Actions 托管的 Mac。下列测试相互独立。
 

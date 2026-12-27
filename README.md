@@ -6,9 +6,9 @@ Dockit 是一款 macOS 程序坞替代品。应用图标保留原来的顺序和
 
 ![Chrome 内存增长和 Codex 的三种任务读数。网页使用示例数据](docs/images/toolbar.jpg)
 
-## 下载 0.11 预览版
+## 下载 0.12 预览版
 
-[下载通用 DMG](https://github.com/Geeprox/Dockit/releases/download/v0.11.0-preview.3/Dockit-0.11.0-universal.dmg) · [下载独立网页演示](https://github.com/Geeprox/Dockit/releases/download/v0.11.0-preview.3/Dockit-0.11.html) · [安装和连接说明](docs/INSTALL.md) · [发布页和校验文件](https://github.com/Geeprox/Dockit/releases/tag/v0.11.0-preview.3)
+[下载通用 DMG](https://github.com/Geeprox/Dockit/releases/download/v0.12.0-preview.1/Dockit-0.12.0-universal.dmg) · [下载独立网页演示](https://github.com/Geeprox/Dockit/releases/download/v0.12.0-preview.1/Dockit-0.12.html) · [安装和连接说明](docs/INSTALL.md) · [发布页和校验文件](https://github.com/Geeprox/Dockit/releases/tag/v0.12.0-preview.1)
 
 适用于 macOS 14 及以上的 Apple Silicon 和 Intel Mac。将 Dockit 拖进「应用程序」，从那里启动。使用临时签名，未经 Apple 公证。系统拦截时先核实来源，再在「系统设置 → 隐私与安全性」中仅对此应用选择「仍要打开」。
 
@@ -16,12 +16,18 @@ Dockit 是一款 macOS 程序坞替代品。应用图标保留原来的顺序和
 
 | 读数 | 交互 |
 | --- | --- |
-| Codex | 图标水位给出当前额度。运行、待答和完成三个数字各自直达会话。终止任务不会计入完成 |
+| Codex | 右侧余量条优先显示五小时额度。按住 Option 查看百分比。活动环、问答和完成标记各自直达会话。终止任务不会计入完成 |
 | Chrome | 一次授权自动发现，或只选指定网页。右键浏览标签，点金色铃铛直达待处理页。切换前核对连接、标签 ID、页面标识和标题 |
-| IntelliJ IDEA | 构建中显示活动条，结束后显示结果。失败时可直接返回 IDE |
+| IntelliJ IDEA | 升级插件后可按工程状态显示常用工程或主进程内存。启用工程感知后，学习跨工程跳转并保留两分钟按行返回入口。构建中显示活动条 |
+| Qoder | 团队 OpenAPI 或可选辅助功能读取可见套餐额度。无有效数据时隐藏指示条 |
+| 钉钉 | 经授权识别可见会话，在本机建议可能需要打开的对象。取决于具体客户端开放的控件，无需 DWS |
 | 内存 | 近十分钟持续增长才展开。点曲线打开活动监视器，按住 Option 看最新采样值 |
 | 电池 | 续航偏短时自动出现。按住 Option 看可用的放电功率，接电后短暂确认并收回 |
 | 相邻桌面 | 滚动时钟旁的分隔线，或点击后用方向键切换。需要辅助功能和系统默认的 Control + 方向键 |
+
+## 试用工程感知
+
+升级随包的 Dockit-IntelliJ.zip，在「应用连接 → IntelliJ IDEA」启用工程感知，每次启动 IDE 后勾选 Tools → Dockit Context。默认使用本地历史。开启 Decisions 需另行选择「通过 Decisions 判断关联」，允许发送匿名文件编号、行号、停留时间及候选匹配强度。详见[连接步骤与本机数据范围](docs/INSTALL.md#intellij-idea)。
 
 ## 开启自动接手
 
@@ -117,6 +123,6 @@ Chrome 扩展在浏览器内用网址过滤和复核目标，不读取页面正�
 
 ## 项目进度
 
-0.11 在 GitHub 托管的 Mac 上试运行。启动测试会检查卡面能否一起呈现，交互用模拟回执验证。需要在真实账户和笔记本上进一步核对会话跳转、功耗估算和误报率。
+0.12 在 GitHub 托管的 Mac 上试运行。启动测试会检查卡面能否一起呈现，交互用模拟回执验证。需要在真实账户和笔记本上进一步核对会话跳转、功耗估算和误报率。
 
 [产品取舍与迭代路线](docs/DESIGN.md) · [参考片逐段研究](docs/REFERENCES.md) · [帧差与动作分析](docs/MOTION-STUDY.md) · [视觉验收](design-qa.md) · [第三方声明](THIRD_PARTY_NOTICES.md)
